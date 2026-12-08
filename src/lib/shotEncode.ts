@@ -1,9 +1,4 @@
-/**
- * Turns the frame strip of a shop shot into an image. WKWebView cannot encode WebP, and the PNG
- * of a 16-frame strip on the main thread made tiles and scrolling wait for it. Where
- * OffscreenCanvas exists (WebView2, recent WebKit) a worker encodes it; otherwise (the WebKit of
- * the Intel build) the main thread does.
- */
+
 
 type Reply = { id: number; blob?: Blob; error?: string }
 const pending = new Map<number, (b: Blob | null) => void>()
@@ -23,7 +18,7 @@ function encodeWorker(): Worker | null {
       done(e.data.blob ?? null)
     }
     w.onerror = () => {
-      // The worker did not start: the main thread encodes from now on, waiting shots get null and encode there.
+      
       worker = null
       w.terminate()
       for (const done of pending.values()) done(null)
@@ -46,7 +41,7 @@ function encodeHere(canvas: HTMLCanvasElement): Promise<Blob | null> {
   })
 }
 
-/** Кадр, уже снятый с холста (createImageBitmap в такте отрисовки), — в картинку в worker'е. */
+
 export async function encodeBitmap(bitmap: ImageBitmap): Promise<Blob | null> {
   const w = encodeWorker()
   if (w) {
@@ -56,7 +51,7 @@ export async function encodeBitmap(bitmap: ImageBitmap): Promise<Blob | null> {
       w.postMessage({ id, bitmap }, [bitmap])
     })
     if (blob) return blob
-    // The worker failed after taking the bitmap: it is gone, nothing left to encode here.
+    
     return null
   }
   try {
@@ -82,7 +77,7 @@ export async function encodeStrip(canvas: HTMLCanvasElement): Promise<Blob | nul
       })
       if (blob) return blob
     } catch {
-      // The bitmap failed: encode here.
+      
     }
   }
   return encodeHere(canvas)

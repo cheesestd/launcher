@@ -35,7 +35,7 @@ export interface PrelaunchState {
   pct: number
   mode: 'launch' | 'repair'
   label?: string | null
-  /** Игра запущена, ждём её окно: сборка, кнопка карточки — «Остановить». */
+  
   waiting?: string
 }
 
@@ -51,7 +51,7 @@ export interface ToastAction {
 interface UiState {
   logged: boolean
   screen: ScreenId
-  /** Переход на экран идёт в фоне (код экрана загружен, он ещё рисуется): старый экран притушен. */
+  
   navPending: boolean
   toastMsg: string
   toastKind: ToastKind
@@ -121,9 +121,9 @@ export const useUi = create<UiState>((set, get) => ({
   },
   prelaunch: { open: false, sub: 'Fabulously Optimized · Fabric', stage: 0, msg: null, pct: 0, mode: 'launch' },
   setLogged: (v) => set({ logged: v }),
-  // Код экрана уже в памяти: рисуем его переходом (старый экран остаётся, пока новый не готов, и
-  // притушен — нажатие видно сразу). Кода ещё нет — переключаем сразу: вместо пустого ожидания
-  // человек видит скелетон, пока чанк грузится.
+  
+  
+  
   setScreen: (s) => {
     screenClicked(s, get().screen)
     if (!screenReady(s)) return set({ screen: s, navPending: false })
@@ -132,8 +132,8 @@ export const useUi = create<UiState>((set, get) => ({
   },
   showToast: (msg, kind, sound, action) => {
     const k = kind || (ERROR_RE.test(msg) ? 'error' : 'ok')
-    // A build name or a server answer can be arbitrarily long; the toast is a
-    // notice, not a place to read one, so it carries a bounded text.
+    
+    
     set({ toastMsg: clipText(tx(msg), TOAST_TEXT_MAX), toastKind: k, toastShow: true, toastAction: action || null })
     if (sound !== false) playSound(sound || (k === 'error' ? 'error' : 'success'))
     clearTimeout(toastTimer)
@@ -167,7 +167,7 @@ export const useUi = create<UiState>((set, get) => ({
       set({ modals: { ...get().modals, [id]: { open: false, vis: false } } })
     }, 240)
   },
-  // A card opened afresh must not inherit the label of a launch that was cancelled mid-update.
+  
   setPrelaunch: (p) => {
     const cur = get().prelaunch
     set({ prelaunch: { ...cur, ...(p.open && !cur.open ? { label: null } : {}), ...p } })

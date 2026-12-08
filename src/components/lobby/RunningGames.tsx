@@ -5,8 +5,8 @@ import { syncRunningGame, useGame } from '../../state/game'
 import { showToast } from '../../state/ui'
 import { tx, useT } from '../../i18n'
 
-/// One tab per running game, so with two builds open each can be stopped on its own:
-/// the big button only ever stops the build it shows.
+
+
 export function RunningGames() {
   const t = useT()
   const list = useGame((s) => s.list)

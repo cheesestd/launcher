@@ -1,8 +1,8 @@
 import { writeText } from '@tauri-apps/plugin-clipboard-manager'
 import { hasTauri } from '../ipc/tauri'
 
-// The launcher runs on http://tauri.localhost, which is not a secure context, so
-// navigator.clipboard is unavailable; in WebView2 it can also hang without a user gesture.
+
+
 const TIMEOUT_MS = 1500
 
 function withTimeout<T>(p: Promise<T>): Promise<T> {

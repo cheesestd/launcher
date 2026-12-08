@@ -1,7 +1,7 @@
-// Live connection to the Epoch server (wss://api.epoch.net/v2/realtime, Centrifugo) for friends, statuses, calls and chats.
-// Opens only after Epoch account login. The API gives the socket token on request at /realtime/token. Channels: friends, presence, calls,
-// inbox, hosting, account, party, rooms. The install id is sent only if statistics are on.
-// Клиент сокета (≈60 КБ) приходит отдельным чанком: окно открывается без него, сокет поднимается следом.
+
+
+
+
 import type { Centrifuge } from 'centrifuge'
 import { hasTauri } from '../ipc/tauri'
 import { getEpochAccount, useAccounts } from '../state/accounts'
@@ -55,7 +55,7 @@ let generation = 0
 let opening = false
 let retryTimer: ReturnType<typeof setTimeout> | undefined
 let catchUpTimer: ReturnType<typeof setTimeout> | undefined
-// Ошибки выдачи токена растут вдвое с разбросом: 28.11.2026 /realtime/token под 503 бил фиксированной минутой от всех сразу.
+
 const errorBackoff = createBackoff({ baseMs: REALTIME_ERROR_RETRY_MS, capMs: 600_000 })
 let watching = false
 let relay: RelaySink | null = null
@@ -92,7 +92,7 @@ function catchUp() {
   catchUpHandlers.forEach((h) => safely(h))
 }
 
-/** Fires once per (re)connect whose missed publications the server could not replay. */
+
 export function onRealtimeCatchUp(handler: Handler): () => void {
   catchUpHandlers.add(handler)
   return () => void catchUpHandlers.delete(handler)
@@ -108,7 +108,7 @@ export function onRealtime(topic: RealtimeTopic, handler: Handler): () => void {
   return () => void handlers.get(topic)?.delete(handler)
 }
 
-/** Receives the publication itself, for topics whose pokes carry their payload. */
+
 export function onRealtimeData(topic: RealtimeTopic, handler: DataHandler): () => void {
   let set = dataHandlers.get(topic)
   if (!set) {
@@ -123,19 +123,19 @@ export function isRealtimeLive(): boolean {
   return live
 }
 
-/** The server counts this launcher as online from the socket itself, so periodic beats are not needed. */
+
 export function isPresenceTracked(): boolean {
   return socketPresence(live, presenceMode)
 }
 
-/** A state change over the live socket; rejects whenever it is not up or the server refuses, so the caller falls back to HTTP. */
+
 export async function realtimeRpc(method: string, data: unknown): Promise<unknown> {
   const c = client
   if (!c || !live) throw new Error('realtime is not live')
   return (await c.rpc(method, data)).data
 }
 
-/** Fires when the HTTP beat timer has to start or may stop while the socket stays as it is. */
+
 export function onPresenceModeChange(handler: LiveHandler): () => void {
   presenceHandlers.add(handler)
   return () => void presenceHandlers.delete(handler)
@@ -157,19 +157,19 @@ export function onRealtimeLiveChange(handler: LiveHandler): () => void {
   return () => void liveHandlers.delete(handler)
 }
 
-/** Fires after every (re)connect, once the server-side subscriptions are known. */
+
 export function onRealtimeSettled(handler: Handler): () => void {
   settledHandlers.add(handler)
   return () => void settledHandlers.delete(handler)
 }
 
-/** The main window hands friend publications to the overlay so it needs no socket of its own. */
+
 export function setRealtimeRelay(sink: RelaySink | null) {
   relay = sink
   sink?.({ kind: 'live', live })
 }
 
-/** Overlay side of the relay: a relayed message behaves as if it came from a local socket. */
+
 export function injectRealtime(message: RelayMessage) {
   if (message.kind === 'live') setLive(message.live)
   else if (message.kind === 'catchup') catchUp()
@@ -206,7 +206,7 @@ function teardown() {
 
 function retryLater(ms: number) {
   clearTimeout(retryTimer)
-  // Разброс ±20%: без него все лаунчеры возвращаются одной волной.
+  
   retryTimer = setTimeout(() => {
     retryTimer = undefined
     sync()
@@ -231,7 +231,7 @@ async function open(who: string) {
   const mine = ++generation
   opening = true
   owner = who
-  // Чанк с клиентом качается, пока идёт запрос разрешения.
+  
   const libLoad = import('centrifuge')
   libLoad.catch(noted('realtime-lib'))
   let grant: RealtimeGrant
@@ -274,18 +274,18 @@ async function open(who: string) {
     name: REALTIME_CLIENT_NAME,
     getToken: async () => {
       const next = await fetchGrant()
-      // The rollout share can change between tokens, so every refresh re-decides socket presence.
+      
       if (client === c) applyGrant(next)
       if (!next.enabled) throw new UnauthorizedError('realtime disabled')
       return next.token
     },
-    // Every launcher reconnects after a server restart; a wide backoff keeps that from becoming a wave.
+    
     minReconnectDelay: 2_000,
     maxReconnectDelay: 300_000,
   })
   c.on('connected', () => {
     setLive(true)
-    // Server-side subscriptions are reported right after 'connected' in the same call.
+    
     queueMicrotask(() => settle(c))
   })
   c.on('connecting', () => setLive(false))
@@ -333,7 +333,7 @@ function watch() {
   useAccounts.subscribe(sync)
 }
 
-/** Keeps the connection up while at least one window part needs it; the returned function lets go. */
+
 export function retainRealtime(): () => void {
   holders += 1
   watch()

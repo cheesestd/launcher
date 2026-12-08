@@ -1,10 +1,6 @@
 import type { HardwareHint } from './deviceTier'
 
-/**
- * Железо по данным ядра (device_specs), помнится между запусками: «лёгкий режим» и видеофон
- * решаются при первом кадре, а IPC отвечает позже. Первый запуск на новом ПК узнаёт железо
- * в простое и переключает режим сразу после; все следующие стартуют уже с ответом.
- */
+
 
 const KEY = 'm-hw-hint'
 
@@ -15,13 +11,13 @@ function valid(v: unknown): v is HardwareHint {
   return !!h && Array.isArray(h.gpus) && typeof h.ramMb === 'number' && typeof h.threads === 'number' && typeof h.os === 'string' && typeof h.osVersion === 'string'
 }
 
-/** Сведения, записанные до появления числа ядер, получают 0 («неизвестно») до первого обновления из ядра. */
+
 export function normalizeHardware(v: unknown): HardwareHint | null {
   if (!valid(v)) return null
   return { ...v, cores: typeof v.cores === 'number' && v.cores > 0 ? v.cores : 0 }
 }
 
-/** Что известно с прошлых запусков (синхронно), либо null. */
+
 export function cachedHardware(): HardwareHint | null {
   if (cached !== undefined) return cached
   cached = null
@@ -33,7 +29,7 @@ export function cachedHardware(): HardwareHint | null {
   return cached
 }
 
-/** Спросить ядро (один раз за запуск, ответ ядро помнит само) и запомнить; null — не вышло (браузер, сбой IPC). */
+
 export async function learnHardware(): Promise<HardwareHint | null> {
   try {
     const { deviceSpecs } = await import('../ipc/commands')

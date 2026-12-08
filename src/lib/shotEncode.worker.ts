@@ -1,4 +1,4 @@
-// Encodes the frame strip of a shop shot off the main thread (shotEncode.ts).
+
 
 type Ask = { id: number; bitmap: ImageBitmap }
 
@@ -15,7 +15,7 @@ scope.onmessage = (e) => {
       const g = canvas.getContext('2d')
       if (!g) throw new Error('offscreen 2d context unavailable')
       g.drawImage(bitmap, 0, 0)
-      // WebKit cannot encode WebP and returns PNG: the type comes from the blob, not from the request.
+      
       scope.postMessage({ id, blob: await canvas.convertToBlob({ type: 'image/webp', quality: 0.9 }) })
     } catch (err) {
       scope.postMessage({ id, error: err instanceof Error ? err.message : String(err) })

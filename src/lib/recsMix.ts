@@ -1,30 +1,10 @@
-/**
- * Смеситель ленты «Рекомендуем» — одна и та же логика на epoch.net/katalog и
- * в библиотеке Epoch Launcher (оригинал — `src/lib/recs-mix.ts` сайта, правки
- * держать одинаковыми). Разбор приёмов — analysis/2026-09-30_recs-tiktok.md
- * в папке проекта.
- *
- * Что делает, по приёмам ленты «Для тебя»:
- * - эксплуатация — разделы, куда человек ходит, лайкает и что ставит, весят
- *   больше; личная подборка (запросы по истории) идёт первой очередью;
- * - исследование — доля мест (≈30 %) отдана случайным качественным материалам
- *   из разделов, которые человек видит реже всего;
- * - свежесть — зерно случайности «пользователь + день»: у каждого своя лента,
- *   и каждый день она новая; показанное за последние дни и нажатое за две
- *   недели не повторяется, пока есть из чего выбирать;
- * - разнообразие — не больше двух карточек одного раздела подряд и не больше
- *   доли `maxShare` на ленту;
- * - порог качества — у карточки есть обложка или значок и заметное число
- *   скачиваний (проверяет вызывающий, поле `ok`).
- *
- * Здесь только чистые функции: одинаковый вход даёт одинаковый выход.
- */
+
 
 export interface FeedItem<T> {
-  /** `раздел/слаг` — ключ для повторов и журнала показов. */
+  
   key: string
   section: string
-  /** Прошла порог качества. */
+  
   ok: boolean
   data: T
 }
@@ -37,41 +17,41 @@ export interface FeedPick<T> {
 }
 
 export interface MixWeights {
-  /** Доля мест под исследование. */
+  
   explore: number
-  /** Вероятность взять личное, когда оно есть. */
+  
   personal: number
-  /** Спад веса по месту в популярном: больше — ближе к верху списка. */
+  
   decay: number
-  /** Степень веса раздела по интересу: 0 — все разделы поровну. */
+  
   affinityPower: number
-  /** Доля одного раздела в ленте, не больше. */
+  
   maxShare: number
 }
 
 export interface MixInput<T> {
-  /** Популярное по разделам, от самого популярного. */
+  
   sections: Record<string, FeedItem<T>[]>
   personal: FeedItem<T>[]
   n: number
   seed: string
   weights: MixWeights
-  /** Интерес к разделу, 1 — нейтрально. */
+  
   affinity?: Record<string, number>
-  /** Сколько карточек раздела человек видел за последние дни. */
+  
   exposure?: Record<string, number>
-  /** Показанное и нажатое недавно — не повторять, пока хватает другого. */
+  
   recent?: Set<string>
-  /** Уже стоит на странице (голова ленты). */
+  
   taken?: Set<string>
 }
 
-/** Больше двух карточек одного раздела подряд не ставим. */
+
 export const MAX_RUN = 2
 
-/* ---------- детерминированная случайность ---------- */
 
-/** FNV-1a, 32 бита. */
+
+
 export function hashStr(s: string): number {
   let h = 0x811c9dc5
   for (let i = 0; i < s.length; i += 1) {
@@ -81,7 +61,7 @@ export function hashStr(s: string): number {
   return h >>> 0
 }
 
-/** mulberry32: быстрый ГПСЧ с зерном, [0, 1). */
+
 export function rng(seed: number): () => number {
   let a = seed >>> 0
   return () => {
@@ -105,7 +85,7 @@ function weighted<T>(list: T[], weight: (x: T) => number, r: number): T | null {
   return list[list.length - 1] ?? null
 }
 
-/* ---------- смеситель ---------- */
+
 
 export function mixFeed<T>(inp: MixInput<T>): FeedPick<T>[] {
   const { weights: w, n } = inp
@@ -114,8 +94,8 @@ export function mixFeed<T>(inp: MixInput<T>): FeedPick<T>[] {
   const used = new Set<string>(inp.taken ?? [])
   const aff = (s: string) => Math.max(0.05, inp.affinity?.[s] ?? 1)
 
-  // Свежее впереди, недавно показанное — в хвосте раздела: оно вернётся, только
-  // когда свежего не осталось (лента не пустеет у того, кто листает каждый день).
+  
+  
   const pools: Record<string, FeedItem<T>[]> = {}
   for (const [s, list] of Object.entries(inp.sections)) {
     const ok = list.filter((x) => x.ok)
@@ -125,7 +105,7 @@ export function mixFeed<T>(inp: MixInput<T>): FeedPick<T>[] {
   const alive = (x: FeedItem<T>) => !used.has(x.key)
   const secs = Object.keys(pools).filter((s) => pools[s]!.length)
 
-  // Недосмотренные разделы: меньше всего интереса и показов — там и исследуем.
+  
   const seen = inp.exposure ?? {}
   const totalSeen = Object.values(seen).reduce((a, b) => a + b, 0) || 1
   const underSeen = [...secs]
@@ -147,7 +127,7 @@ export function mixFeed<T>(inp: MixInput<T>): FeedPick<T>[] {
     const cand = underSeen.filter((s) => allowed(s) && fresh(s).length)
     if (!cand.length) return null
     const list = fresh(cand[Math.floor(rand() * cand.length)]!)
-    // Исследуем среди свежего раздела на равных, без веса популярности.
+    
     const unseen = list.filter((x) => !recent.has(x.key))
     const from = unseen.length ? unseen : list
     return from[Math.floor(rand() * from.length)] ?? null
@@ -155,7 +135,7 @@ export function mixFeed<T>(inp: MixInput<T>): FeedPick<T>[] {
   const pickPersonal = (): FeedItem<T> | null => {
     const cand = personal.filter((x) => alive(x) && allowed(x.section)).slice(0, 3)
     if (!cand.length) return null
-    // Три верхних личных на выбор: тот же вход не даёт каждый день одно и то же.
+    
     return cand[Math.floor(rand() * cand.length)] ?? null
   }
   const pickPopular = (): FeedItem<T> | null => {
@@ -193,48 +173,44 @@ export function mixFeed<T>(inp: MixInput<T>): FeedPick<T>[] {
   return out
 }
 
-/* ---------- A/B ---------- */
+
 
 export type RecsVariant = 'a' | 'b'
 
-/** Эксперимент смешивания: смена имени — новое распределение по группам. */
+
 export const RECS_EXPERIMENT = 'recs_v1'
 
-/**
- * Две группы весов. A — исследование 30 %, как в ТЗ владельца; B — лента
- * «сытнее»: вдвое меньше исследования, личного и любимых разделов больше.
- * Сравниваем по CTR ленты и доле кликов из исследования (analysis/…recs-tiktok.md).
- */
+
 export const RECS_WEIGHTS: Record<RecsVariant, MixWeights> = {
   a: { explore: 0.3, personal: 0.5, decay: 0.12, affinityPower: 1, maxShare: 0.4 },
   b: { explore: 0.15, personal: 0.7, decay: 0.2, affinityPower: 1.6, maxShare: 0.4 },
 }
 
-/** Группа стабильна для пары «пользователь + эксперимент». */
+
 export function variantOf(uid: string, exp = RECS_EXPERIMENT): RecsVariant {
   return hashStr(`${exp}:${uid}`) % 2 === 0 ? 'a' : 'b'
 }
 
-/** Номер местных суток: лента меняется в полночь по часам человека. */
+
 export function dayIndex(now: Date = new Date()): number {
   return Math.floor((now.getTime() - now.getTimezoneOffset() * 60000) / 86400000)
 }
 
 export const feedSeed = (uid: string, day: number, variant: RecsVariant) => `${uid}:${day}:${variant}`
 
-/* ---------- журнал показов и нажатий ---------- */
+
 
 export interface RecsLog {
   v: 1
-  /** `раздел/слаг` → номер суток последнего показа. */
+  
   seen: Record<string, number>
-  /** `раздел/слаг` → номер суток последнего нажатия. */
+  
   clicks: Record<string, number>
 }
 
 export const RECS_LOG_KEY = 'mk-recs-log'
 export const RECS_UID_KEY = 'mk-recs-uid'
-/** Показанное не повторяем три дня, нажатое — две недели. */
+
 export const SEEN_DAYS = 3
 export const CLICK_DAYS = 14
 const LOG_MAX = 400
@@ -275,7 +251,7 @@ export function logClick(log: RecsLog, key: string, today: number): RecsLog {
   return { v: 1, seen: log.seen, clicks: prune({ ...log.clicks, [key]: today }, today, CLICK_DAYS) }
 }
 
-/** Что не повторять сегодня: показанное за SEEN_DAYS и нажатое за CLICK_DAYS суток. */
+
 export function recentKeys(log: RecsLog, today: number): Set<string> {
   const out = new Set<string>()
   for (const [k, d] of Object.entries(log.seen)) if (today - d < SEEN_DAYS && today !== d) out.add(k)
@@ -283,7 +259,7 @@ export function recentKeys(log: RecsLog, today: number): Set<string> {
   return out
 }
 
-/** Показы по разделам за неделю — для выбора недосмотренных. */
+
 export function exposureOf(log: RecsLog, today: number): Record<string, number> {
   const out: Record<string, number> = {}
   for (const [k, d] of Object.entries(log.seen)) {
@@ -294,11 +270,7 @@ export function exposureOf(log: RecsLog, today: number): Record<string, number> 
   return out
 }
 
-/**
- * Интерес к разделам: заходы, лайки и установки. Установка — самый сильный
- * сигнал (человек взял материал), лайк — сильнее захода. Нейтрально — 1,
- * любимый раздел — до 5.
- */
+
 export function affinityOf(signals: { visits?: Record<string, number>; likes?: string[]; installs?: Record<string, number> }): Record<string, number> {
   const score: Record<string, number> = {}
   const add = (s: string, v: number) => (score[s] = (score[s] ?? 0) + v)

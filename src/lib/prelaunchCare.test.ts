@@ -21,7 +21,7 @@ describe('ramAdvice: перед запуском большой сборки', (
   })
 })
 
-// ПК с 4 ГБ: куча молча урезалась до ~1,9 ГБ при любом числе модов. Теперь об этом говорим до запуска.
+
 describe('ramAdvice: сборка тяжелее ПК с 4 ГБ', () => {
   const pc4: RamCheck = { heapMb: 1900, needMb: 4096, fitMb: 1900, totalMb: 3900, availableMb: 2200, mods: 60, manual: false, packOwned: false, ownArgsMb: 0, packMinMb: 0, packMaxMb: 0 }
 

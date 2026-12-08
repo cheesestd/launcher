@@ -4,6 +4,7 @@ import { tx, useT } from '../i18n'
 import { Installs } from '../components/Installs'
 import { RunningGames } from '../components/lobby/RunningGames'
 import { LobbyFigure } from '../components/lobby/LobbyFigure'
+import { EmoteBubble } from '../components/lobby/EmoteBubble'
 import { SkinCta } from '../components/lobby/SkinCta'
 import { Recommend } from '../components/lobby/Recommend'
 import { LobbyAmbience } from '../components/lobby/LobbyAmbience'
@@ -27,19 +28,14 @@ import { isDayZero } from '../lib/retention'
 
 import { usePlayStats } from '../state/playStats'
 import { stopRunningGame, useGame } from '../state/game'
-// Пиксельный слой главного экрана. Пока файл не подключён в main.tsx,
-// импорт стоит здесь — иначе полки стоят без своих правил.
+
+
 import '../styles/pixel/play.css'
 import '../styles/pixel/lobby.css'
 import '../styles/epoch-lobby.css'
 import '../styles/pixel/retention.css'
 
-/* На лобби один вход в каждый раздел: режим открывает плашка «Что играем
-   сегодня», скин — плитка слева, настройки — шестерёнка справа сверху. */
 
-/** Основной фон лобби: выбранная картинка, ролик или живая «Сцена».
- *  Пиксельные квадратики рисует PixelField поверх любой картинки — как было
- *  в шаблоне на всех обоях. */
 function LobbyBackdrop({ on }: { on: boolean }) {
   const cur = useWallpaper((s) => s.wpCur)
   const custom = useWallpaper((s) => s.custom)
@@ -67,17 +63,17 @@ export function Play({ on }: { on: boolean }) {
   const t = useT()
   const profiles = useProfiles((s) => s.profiles)
   const wp = useWallpaper()
-  // Основной фон лобби — статичная картинка.
+  
   const hero = useHeroWallpaper(false)
   const playStats = usePlayStats((s) => s.stats)
   const statsLoaded = usePlayStats((s) => s.loaded)
   const running = useGame((s) => s.list)
   const gameStopping = useGame((s) => s.stopping)
-  // Ход подготовки к запуску — прямо на кнопке: скачиваем → запускаем → в игре.
+  
   const prelaunch = useUi((s) => s.prelaunch)
   const hoursOf = (name: string) => playStats.builds.find((b) => b.key === name) || null
 
-  // Часы на «Играть»: статистику лобби грузит само, не ждёт «Во что играем».
+  
   useEffect(() => {
     if (on) void usePlayStats.getState().refresh()
   }, [on])
@@ -94,7 +90,7 @@ export function Play({ on }: { on: boolean }) {
     return () => document.removeEventListener('click', onDoc)
   }, [wp.popOpen])
 
-  // «Мой скин» по высоте равен баннеру справа.
+  
   useEffect(() => {
     if (!on) return
     let ro: ResizeObserver | null = null
@@ -134,17 +130,17 @@ export function Play({ on }: { on: boolean }) {
     }
   }, [on])
 
-  // «Что играем сегодня» — только то, что человек выбрал сам (в каталоге
-  // режимов или запуском). Ничего не подставляем: «Играть» без выбора ведёт
-  // в каталог, а не молча запускает сборку дня (владелец 23.09.2026).
-  // Первый день (игра ни разу не запускалась): одна сборка и одна «Играть»
-  // вместо каталога — сразу наш сервер или свежая ванилла (ресёрч 06.10.2026:
-  // половина ушедших в день установки так и не запустила игру).
+  
+  
+  
+  
+  
+  
   const dayZero = isDayZero({ ...playStats, loaded: statsLoaded }, running.length > 0 || prelaunch.open)
   const mode = (profiles[0] ? { kind: 'build', name: profiles[0].name } : null) as LobbyMode | null
   const sel = mode && mode.kind === 'build' ? profiles.find((p) => p.name === mode.name) || null : null
-  // Сборку «Сегодня играем» ядро готовит, пока на неё смотрят (2 с без касаний): «Играть» потом
-  // сразу запускает игру (lib/launchWarm.ts).
+  
+  
   const warmTarget = on && sel ? sel.name : null
   useEffect(() => scheduleLaunchWarm(warmTarget, launchInProgress), [warmTarget])
   const packUpdate = null
@@ -152,14 +148,14 @@ export function Play({ on }: { on: boolean }) {
   const btn = playButtonState({ modeKind: mode ? mode.kind : null, selected: sel ? sel.name : null, running, prelaunch })
   const selHours = sel ? hoursOf(sel.name) : null
 
-  // Для аналитики: что стоит в «Сегодня играем» (имя своей сборки — только как id сборки).
+  
   const modeId = mode?.kind === 'build' ? mode.name : mode?.kind === 'version' ? mode.version : undefined
 
   const modeMeta =
     mode?.kind === 'build' && sel ? (
       <>
         {LOADER_NAME(sel) + ' · ' + sel.version}
-        {/* «меньше минуты» не пишем — это пустяк, а не наигранные часы */}
+        {}
         {selHours && selHours.seconds >= 3600 ? (
           <span className="hero-num">
             <Icon id="i-clock" />
@@ -186,9 +182,9 @@ export function Play({ on }: { on: boolean }) {
 
       </div>
       <LobbyFigure />
-      {/* Справа — только баннеры Discord и Telegram. */}
+      <EmoteBubble />
+      {}
       <Recommend on={on} />
-      {/* Слева — единственная плитка раздела: скин. */}
       <div className="lobby-left">
         <nav className="lobby-nav" aria-label={t('Разделы')}>
 
@@ -200,22 +196,19 @@ export function Play({ on }: { on: boolean }) {
       </div>
 
       <div className={'lobby-side' + (dayZero ? ' day0' : '')}>
-        {/* Downloads sit above the play card: in the window corner they covered
-            the card on narrow screens. */}
+        {}
         <Installs inLobby />
         <RunningGames />
-        {/* Над рядом — подпись и мелкие действия сборки; сам ряд — плашка
-            режима и «Играть» одной высоты, как в Brawl Stars. */}
+        {}
         <div className="lobby-side-top">
           <span />
           <span className="lobby-tools" />
         </div>
         <div className="lobby-row">
-          {/* OneBlock в лобби убран (владелец 24.09.2026, 07:26: «пока убираем»). */}
-          {/* Плашка ведёт в каталог режимов, «Играть» — только запуск. */}
+          {}
+          {}
           <div className="lobby-mode">
-            {/* Панель на всю ширину (правка владельца 22:44): крупная обложка
-                меняется раз в пару секунд — «загляни, может найдёшь интереснее». */}
+            {}
             <span className={'lobby-mode-card' + (cardKind ? ' kind-' + cardKind : ' empty')}>
               <span className="lobby-mode-art">
                 <img className="lobby-mode-photo" src="/bg/epoch-card.png" alt="" />
@@ -237,8 +230,7 @@ export function Play({ on }: { on: boolean }) {
               </span>
             </span>
           </div>
-          {/* Кнопка запуска стоит на постоянном месте и видна на первом кадре:
-              наведение её не вызывает и не прячет (антипаттерн Modrinth). */}
+          {}
           <div className="play-col">
           {btn.kind === 'stop' ? (
             <button
@@ -267,8 +259,8 @@ export function Play({ on }: { on: boolean }) {
               data-private={mode?.kind === 'build' ? '' : undefined}
               data-nosound
               onClick={() => {
-                // Второе нажатие во время подготовки — отмена запуска
-                // (владелец 24.09.2026, 17:26).
+                
+                
                 if (btn.kind === 'installing') {
                   cancelPrelaunch()
                   return

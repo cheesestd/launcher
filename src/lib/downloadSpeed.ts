@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { tauri } from '../ipc/tauri'
 import { t } from '../i18n'
 
-/// A reading older than this is not shown: the core reports speed only with progress events.
+
 const STALE_MS = 4000
 
 interface SpeedState {

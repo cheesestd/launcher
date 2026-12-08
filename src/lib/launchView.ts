@@ -11,7 +11,7 @@ export interface PrelaunchView {
   msg?: string | null
 }
 
-/// The files counter of the core's message: "Ассеты 1200/3577" → "1200/3577". It moves when a percent does not.
+
 export const prelaunchCounter = (msg?: string | null): string => /\d+\/\d+/.exec(msg ?? '')?.[0] ?? ''
 
 export function prelaunchStageName(pl: Pick<PrelaunchView, 'stage' | 'mode' | 'label'>): string {
@@ -35,10 +35,10 @@ export interface PlayButtonInput {
   prelaunch: PrelaunchView
 }
 
-/// A game already running for the chosen mode turns the launch button into its stop
-/// button: a second copy of the same build shares its worlds. A preparation in
-/// progress wins over both, so the button never flips to "stop" under the cursor
-/// in the moment between "the process started" and "the progress closed".
+
+
+
+
 export function playButtonState({ modeKind, selected, running, prelaunch }: PlayButtonInput): PlayButtonState {
   if (prelaunch.open) {
     const count = prelaunchCounter(prelaunch.msg)

@@ -1,8 +1,8 @@
-// Shared rules for error reports: limits on rate and length, cutting tokens (redactSecrets) and values out of the text. Sends nothing by itself.
+
 export type ReportChannel = 'crash' | 'core' | 'install'
 
-// The backend throttles POST /errors at 30 a minute, and the plain UI channel in
-// crash.ts already spends up to 10 of them.
+
+
 export const REPORT_BUDGET: Record<ReportChannel, number> = { crash: 5, core: 8, install: 5 }
 
 export const MESSAGE_MAX = 500
@@ -17,8 +17,8 @@ export interface ReportGate {
   admit(channel: ReportChannel, key: string): boolean
 }
 
-// Each channel counts on its own, so a storm of one kind cannot spend the
-// reports of another; a repeat of the same text costs nothing and goes nowhere.
+
+
 export function createReportGate(budget: Record<ReportChannel, number> = REPORT_BUDGET): ReportGate {
   const used: Record<ReportChannel, number> = { crash: 0, core: 0, install: 0 }
   const seen = new Set<string>()
@@ -89,8 +89,8 @@ function firstLine(text: string): string {
   )
 }
 
-// A message is the grouping key on the server: a hash or a signed link in it
-// would turn one fault into a new alert per file.
+
+
 function steady(line: string): string {
   return line
     .replace(/\b(https?:\/\/[^/\s?#"']+)[^\s"']*/gi, '$1/…')
@@ -130,8 +130,8 @@ export function throwableOf(tail: string): string {
   return signal ? signal[0] : ''
 }
 
-// A jar name carries its version, and a crash of the same mod after an update
-// is the same crash.
+
+
 export function modName(file: string): string {
   const base = (file || '').split(/[\\/]/).pop() || ''
   const bare = base.replace(/(\.disabled)+$/i, '').replace(/\.jar$/i, '')
@@ -167,7 +167,7 @@ export function javaMajorOf(version: string | null | undefined): number | null {
 
 export type RamSource = 'slider' | 'pinned' | 'auto' | 'half-of-machine'
 
-// Same order the core resolves the heap in (engine/game/tuning.rs, tuned_ram_mb).
+
 export function ramChoice(
   requestedMb: number,
   pinnedMb: number,
@@ -186,7 +186,7 @@ export interface InstallTarget {
   catalogPack: string | null
 }
 
-// Keys come from engine/core/jobs.rs and src/lib/installKeys.ts.
+
 export function installTarget(key: string): InstallTarget {
   const parts = (key || '').split(':')
   const kind = parts[0] || 'install'
@@ -218,8 +218,8 @@ const SAFE_ARG_KEYS = [
   'ramMb',
 ] as const
 
-// Arguments of a command are whatever the webview passed: tokens, codes, file
-// contents and paths never leave the machine, only the identifiers below do.
+
+
 export function safeArgs(args?: Record<string, unknown>): Record<string, string | number> {
   const out: Record<string, string | number> = {}
   if (!args) return out

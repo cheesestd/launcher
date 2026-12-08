@@ -15,8 +15,8 @@ import { LOADER_IDS, type LoaderId } from './loaderSupport'
 const loaderName = (id: LoaderId): string =>
   id === 'vanilla' ? t('Ванилла') : id === 'legacyfabric' ? 'Legacy Fabric' : id === 'neoforge' ? 'NeoForge' : id[0]!.toUpperCase() + id.slice(1)
 
-/// The launch failed on something the player can mend with one button. Resolves true when the
-/// launch should be tried again right away.
+
+
 export async function offerLaunchFix(profile: string, fix: LaunchFix): Promise<boolean> {
   if (fix.kind === 'dep') return offerDep(profile, fix.pairs)
   if (fix.kind === 'loader') return offerLoader(profile, fix.loader)
@@ -67,8 +67,8 @@ async function offerLoader(profile: string, loader: LoaderId): Promise<boolean> 
   return false
 }
 
-/// «Нужно N ГБ, свободно M ГБ» with a button that empties the launcher's cache. Resolves true when
-/// the launch may go on: room was made, or the player chose to play anyway (`early` only).
+
+
 export async function offerDisk(early: boolean, known?: { need: string; free: string }): Promise<boolean> {
   const short = known ?? diskShortage(await freeDiskSpace().catch(() => null)) ?? { need: '2', free: '0' }
   const choice = await uiChoice(t('Нужно {need} ГБ, свободно {free} ГБ', short), {
@@ -90,7 +90,7 @@ export async function offerDisk(early: boolean, known?: { need: string; free: st
   return true
 }
 
-/// Before the launch downloads anything: true when it may go on (room, or the player chose to).
+
 export async function roomBeforeLaunch(): Promise<boolean> {
   if (!hasTauri()) return true
   const short = diskShortage(await freeDiskSpace().catch(() => null))

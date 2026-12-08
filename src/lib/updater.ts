@@ -1,5 +1,5 @@
-// Launcher update. The check goes through the Tauri plugin. The version list address and the public part of the signing key are set in tauri.conf.json.
-// Install only with a Epoch signature. Fallback: the core downloads the update itself (updateFallback*). Details: SAFETY.md.
+
+
 import { check, type Update } from '@tauri-apps/plugin-updater'
 import { exit, relaunch } from '@tauri-apps/plugin-process'
 import { hasTauri, tauri } from '../ipc/tauri'
@@ -36,7 +36,7 @@ export interface UpdateInfo {
 export const DOWNLOAD_PAGE = 'https://github.com/cheesestd/launcher/releases'
 
 const FAILED_KEY = 'm-upd-failed'
-/// The version whose patch update did not install: the full installer is taken for it from then on, in every session.
+
 const DELTA_BAD_KEY = 'm-upd-delta-bad'
 const BOOT_KEY = 'm-upd-boot'
 const BOOT_TRIES = 2
@@ -49,22 +49,22 @@ let downloaded = false
 let installing = false
 let fallback: FallbackUpdate | null = null
 let fallbackFile: string | null = null
-/// Для какой версии скачан fallbackFile: файл прошлого выпуска не ответ на более новый.
+
 let fallbackFileVersion: string | null = null
 let fallbackStaging: Promise<string | null> | null = null
 let lastProbe = 0
-/// Versions a patch update was already tried for in this session (found or not).
+
 const deltaTried = new Set<string>()
 
-/// Failed checks in a row push the next automatic check back (30 min, 1 h, 2 h ... up to 6 h).
+
 const backoff = new CheckBackoff()
-/// A failure is told once per series, until something works again.
+
 const series = new FailureSeries()
 let lastCheckMs = 0
 
 export const pendingUpdate = () => pending
 
-/** Только для тестов: состояние модуля между прогонами. */
+
 export function __resetUpdaterForTests() {
   pending = null
   current = null
@@ -81,7 +81,7 @@ export function __resetUpdaterForTests() {
 }
 export const updateReady = () => (downloaded && !!current) || !!fallbackFile
 
-/// The staged file is a new exe built from a patch (not an installer): the core swaps it in place.
+
 const stagedByPatch = () => !!fallbackFile && /\.delta\.exe$/i.test(fallbackFile)
 
 const deltaBad = (version: string): boolean => {
@@ -100,7 +100,7 @@ function markDeltaBad(version: string) {
   }
 }
 
-/// The patch did not install: forget the staged exe, remember the version, and let the full installer take its place.
+
 function dropDelta(e: unknown) {
   const version = fallback?.version || useUpdate.getState().version || ''
   if (version) markDeltaBad(version)
@@ -109,10 +109,10 @@ function dropDelta(e: unknown) {
   track('perf', { what: 'update_download', where: 'delta', step: 'install', kind: classifyError(String(e)) }, { durationMs: 0, ok: false })
 }
 
-/// Сбой обновления: отчёт в /errors и событие телеметрии; если выход уже
-/// записан перед установкой — он не случился. Повторный сбой той же серии (сеть
-/// не отвечает, проверка падает каждые полчаса) не шлётся: 66% всех сетевых
-/// ошибок за неделю 19–26.10.2026 были именно этим.
+
+
+
+
 function updateFailed(where: string, e: unknown) {
   cancelAppExit()
   backoff.failed()
@@ -122,18 +122,18 @@ function updateFailed(where: string, e: unknown) {
   trackFailure('updater', e, { step: where })
 }
 
-/// A check that came back, with or without an update: the series of failures is over.
+
 function checkWorked(via: 'plugin' | 'core', ms: number, found: boolean, critical: boolean) {
   backoff.worked()
   series.ended()
   track('perf', { what: 'update_check', where: via, found, ...(critical ? { critical: true } : {}) }, { durationMs: Math.round(ms), ok: true })
 }
 
-/// The plugin sets no request timeout of its own, so a connection that stalls after the handshake
-/// kept the check (and the Settings "Check" spinner) waiting forever.
+
+
 const PLUGIN_CHECK_TIMEOUT_MS = 20_000
 
-/// The plugin's check, timed. A failure is left for the caller to report with its own step name.
+
 async function timedCheck(): Promise<Update | null> {
   const t0 = performance.now()
   try {
@@ -147,11 +147,11 @@ async function timedCheck(): Promise<Update | null> {
   }
 }
 
-/// A failed check is asked once more after this pause before the core's own channel takes over.
+
 const CHECK_RETRY_PAUSE_MS = 1500
 
-/// The plugin's check that survives one hiccup: a dropped connection to the update host is the most
-/// common network failure of the launcher and is gone a second later. A second failure is thrown.
+
+
 async function checkWithRetry(): Promise<Update | null> {
   try {
     return await timedCheck()
@@ -162,8 +162,8 @@ async function checkWithRetry(): Promise<Update | null> {
   }
 }
 
-/// Download and install work stays out of the way of a launch and of installs: it starts when
-/// nothing of the kind is running (the page registers what "running" means).
+
+
 let busyProbe: () => boolean = () => false
 export function setUpdateBusyProbe(fn: () => boolean) {
   busyProbe = fn
@@ -182,7 +182,7 @@ function afterQuiet(run: () => void) {
 
 const updatesAllowed = () => hasTauri() && !import.meta.env.DEV
 
-/// Flatpak updates itself and mounts /app read-only, so the fallback channel cannot install there.
+
 let managedOutside: boolean | null = null
 
 async function updatesManagedOutside(): Promise<boolean> {
@@ -200,8 +200,8 @@ async function managedOutsideOnly(): Promise<boolean> {
   return updatesAllowed() && (await updatesManagedOutside())
 }
 
-/// Flatpak cannot install anything itself, but the player still has to learn
-/// that a new version is out: otherwise the launcher silently stays behind.
+
+
 async function noticeManagedUpdate(): Promise<FallbackUpdate | null> {
   try {
     const upd = await updateFallbackCheck()
@@ -223,8 +223,8 @@ function showManagedUpdateHint() {
   )
 }
 
-/// The Update object is reused for the same version: rebuilding it under an in-flight download
-/// fails with "Update.install called before Update.download".
+
+
 function remember(upd: Update) {
   if (current && current.version === upd.version && (downloaded || downloading)) return
   current = upd
@@ -234,8 +234,8 @@ function remember(upd: Update) {
   pending = { version: upd.version, notes: upd.body || '', install: async () => applyUpdate() }
 }
 
-/// Patch update (Windows): the core builds the new exe from the installed one and a small patch and checks the
-/// signature of the finished file. True = staged, no full download needed. Any failure is quiet: the usual road follows.
+
+
 async function tryDelta(version: string): Promise<boolean> {
   if (deltaTried.has(version) || deltaBad(version) || !(await updatesReady())) return false
   deltaTried.add(version)
@@ -259,12 +259,12 @@ async function tryDelta(version: string): Promise<boolean> {
   }
 }
 
-/// The background download of a found update: a patch when there is one, the plugin's full download otherwise.
+
 async function stageOrDownload(version: string): Promise<void> {
   if (await tryDelta(version)) return
-  // Без патча — обычный путь: ядро качает и держит файл на диске, плагин только запасной. Патч уже пробовали (или
-  // отказались от него) в этом проходе: ядру велено сразу взять установщик, а не сверять манифест и хеш exe второй раз
-  // и не качать тот же битый патч дважды (С3 второго ревью).
+  
+  
+  
   await stageRegular(version, true)
 }
 
@@ -299,8 +299,8 @@ async function quit(): Promise<void> {
   }
 }
 
-/// An installer that cannot replace the exe (antivirus, foreign install folder) leaves the old
-/// version in place, and every start would install and relaunch again without end.
+
+
 function bootTriesSpent(target: string): boolean {
   try {
     const raw = JSON.parse(localStorage.getItem(BOOT_KEY) || 'null') as { target?: string; n?: number } | null
@@ -324,9 +324,9 @@ function markPluginFailed(version: string) {
   } catch {}
 }
 
-/// The plugin reads one endpoint baked into the build, so a tester cannot be
-/// pointed at the testing manifest through it. The core's own channel reads both
-/// manifests and verifies each with the same key, so testers go that way.
+
+
+
 export function betaChannel(): boolean {
   return readPref('m-beta', '') === '1'
 }
@@ -367,7 +367,7 @@ async function probeFallback(): Promise<FallbackUpdate | null> {
     }
     pending = { version: upd.version, notes: upd.notes || '', install: async () => applyFallback() }
     useUpdate.getState().set({ version: upd.version, staged: !!fallbackFile, manual: true, failed: false })
-    // Downloaded in the background once nothing else is going on; a critical release is staged by bootUpdate itself.
+    
     if (!upd.critical) afterQuiet(() => void stageFallback().catch((e) => console.warn('[updater] background staging failed', e)))
     return upd
   } catch (e) {
@@ -398,8 +398,8 @@ function stageFallback(skipDelta = false): Promise<string | null> {
   return fallbackStaging
 }
 
-/// Скачанное ядром лежит на диске и переживает окно (трей, игра): новая страница берёт его, а не качает
-/// ~55 МиБ заново, и «Выход» из трея ставит его. Тихо возвращает null, если скачанного нет.
+
+
 export async function adoptStaged(): Promise<string | null> {
   if (fallbackFile) return fallbackFileVersion
   try {
@@ -417,8 +417,8 @@ export async function adoptStaged(): Promise<string | null> {
   }
 }
 
-/// Обычный выпуск качает ядро: на диск, с проверкой подписи, один раз на версию. Скачанное окном
-/// (плагином) жило в памяти страницы и пропадало вместе с ней. Плагин остаётся запасным путём.
+
+
 async function stageRegular(version: string, skipDelta = false): Promise<void> {
   if (fallbackFile && fallbackFileVersion === version) {
     useUpdate.getState().set({ staged: true, manual: true })
@@ -439,8 +439,8 @@ async function stageRegular(version: string, skipDelta = false): Promise<void> {
 
 const BOOT_CHECK_TIMEOUT = 5000
 
-/// Gatekeeper runs a .app opened straight from the DMG out of a throwaway copy, so no update can
-/// ever stick until the user moves it to Applications: retrying only burns the download again.
+
+
 const TRANSLOCATED_RE = /запущен из образа/i
 
 function noticeIfTranslocated(e: unknown): boolean {
@@ -453,8 +453,8 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | null> {
   return Promise.race([p, new Promise<null>((res) => setTimeout(() => res(null), ms))])
 }
 
-/// The plugin reports every chunk, so silence this long means a stalled connection. The fallback
-/// channel reports nothing while it downloads and gets a flat limit instead.
+
+
 const BOOT_STALL_MS = 45_000
 const BOOT_FALLBACK_LIMIT_MS = 180_000
 
@@ -462,13 +462,13 @@ export type BootLeave = 'skipped' | 'stalled'
 
 let leaveBoot: ((why: BootLeave) => void) | null = null
 
-/// «Продолжить без обновления» on the boot screen: the screen covers the whole window, and a
-/// download that never ends used to leave no way into the launcher at all.
+
+
 export function skipBootUpdate() {
   leaveBoot?.('skipped')
 }
 
-/// A way out of a boot download: the player's button, or `quietMs` with no sign of life.
+
 function bootEscape(quietMs: number): { left: Promise<BootLeave>; alive: () => void; done: () => void } {
   let timer: ReturnType<typeof setTimeout> | undefined
   let leave: (why: BootLeave) => void = () => {}
@@ -491,9 +491,9 @@ function bootEscape(quietMs: number): { left: Promise<BootLeave>; alive: () => v
   }
 }
 
-/// An update downloaded in an earlier session is already on disk and checked, so it goes in at start
-/// instead of waiting for an exit the player may never make (closing the window only hides it in the tray).
-/// A running game keeps it for later: the window can be reopened while the core still runs one.
+
+
+
 async function installStagedAtBoot(version: string): Promise<boolean> {
   const file = fallbackFile
   if (!file || fallbackFileVersion !== version || bootTriesSpent('staged:' + version) || busyProbe()) return false
@@ -518,11 +518,11 @@ async function installStagedAtBoot(version: string): Promise<boolean> {
   }
 }
 
-/// Looked at on startup, but only a release the manifest calls critical holds the start (the old
-/// way: download and install before the launcher opens, on Windows the installer ends the running
-/// process). Every other release is found and downloaded in the background after the launcher is
-/// up and nothing else is going on, and goes in when the launcher is closed (the banner says so)
-/// or when the player presses it. Returns true when the install started.
+
+
+
+
+
 export async function bootUpdate(): Promise<boolean> {
   if (await managedOutsideOnly()) {
     void noticeManagedUpdate()
@@ -531,14 +531,14 @@ export async function bootUpdate(): Promise<boolean> {
   if (!(await updatesReady())) return false
   const st = useUpdate.getState()
   st.set({ bootPhase: 'checking', bootPct: 0 })
-  // What an earlier window (or the core in the tray) already downloaded is on disk: take it first.
+  
   const ready = await adoptStaged()
   try {
     if (await pluginGaveUp()) {
       const f = await withTimeout(probeFallback(), BOOT_CHECK_TIMEOUT)
       if (f && ready === f.version && (await installStagedAtBoot(ready))) return true
       if (!f || !f.critical) {
-        // Not urgent: probeFallback has put it to download in the background.
+        
         st.set({ bootPhase: 'idle' })
         return false
       }
@@ -552,7 +552,7 @@ export async function bootUpdate(): Promise<boolean> {
       const staging = stageFallback()
       const staged = await Promise.race([staging, esc.left]).finally(esc.done)
       if (staged === 'skipped' || staged === 'stalled') {
-        // Staging goes on in the background and the update installs on exit.
+        
         staging.catch((e) => console.warn('[updater] staging after leaving the boot screen failed', e))
         if (staged === 'stalled') noteBootTry('fallback:' + f.version)
         st.set({ bootPhase: 'idle' })
@@ -572,8 +572,8 @@ export async function bootUpdate(): Promise<boolean> {
     try {
       upd = await withTimeout(timedCheck(), BOOT_CHECK_TIMEOUT)
     } catch (e) {
-      // Not being able to ask the update host is not the player's problem: the launcher opens, and the
-      // check runs again in the background through the retry and the core's channel (autoUpdate).
+      
+      
       console.warn('[updater] the check at start failed; the background check takes over', e)
       st.set({ bootPhase: 'idle' })
       void autoUpdate()
@@ -620,7 +620,7 @@ export async function bootUpdate(): Promise<boolean> {
     downloading = fetching
     const left = await Promise.race([fetching.then(() => null), esc.left]).finally(esc.done)
     if (left) {
-      // The same download goes on in the background and installs on exit, like an update found mid-session.
+      
       fetching
         .then(() => useUpdate.getState().set({ staged: true }))
         .catch((e) => {
@@ -650,14 +650,14 @@ export async function bootUpdate(): Promise<boolean> {
   }
 }
 
-/// The periodic check: skipped while an update is ready and while the last checks failed (the
-/// gap grows from half an hour to six, see CheckBackoff).
+
+
 export function pollUpdate(): void {
   if (updateReady() || !backoff.allowed()) return
   void autoUpdate()
 }
 
-/// Otherwise installed on exit: a background install would kill the running process.
+
 export async function autoUpdate(): Promise<{ version: string } | null> {
   if (await managedOutsideOnly()) {
     const f = await noticeManagedUpdate()
@@ -672,8 +672,8 @@ export async function autoUpdate(): Promise<{ version: string } | null> {
   try {
     upd = await checkWithRetry()
   } catch (e) {
-    // The check itself failed twice: the core asks the same signed list over its own channel (other
-    // addresses, the edge list). Only if that fails too is it reported, once, by probeFallback.
+    
+    
     console.warn('[updater] the plugin check failed; the core channel takes over', e)
     const f = await probeFallback()
     return f ? { version: f.version } : null
@@ -699,7 +699,7 @@ export async function autoUpdate(): Promise<{ version: string } | null> {
 
 export async function installUpdateOnExit(): Promise<boolean> {
   if (installing) return false
-  // A window opened a moment ago has not met the core's staged file yet.
+  
   if (!fallbackFile && !downloaded) await adoptStaged()
   if (fallbackFile) {
     installing = true
@@ -708,7 +708,7 @@ export async function installUpdateOnExit(): Promise<boolean> {
     try {
       await updateFallbackRun(fallbackFile, false)
     } catch (e) {
-      // A patch that did not install is remembered, so the next start takes the full installer; there is no time to fetch it now.
+      
       if (stagedByPatch()) dropDelta(e)
       else updateFailed('updater-fallback', e)
     }
@@ -737,14 +737,14 @@ export async function applyFallback(): Promise<void> {
   try {
     let file = await stageFallback()
     if (!file) throw new Error(t('нет файла обновления'))
-    // The relaunched build opens its window even if this one was started at login (`--autostart`).
+    
     await showAfterUpdate().catch((e) => void reportError('updater-show-after-update', e))
     let res
     try {
       res = await updateFallbackRun(file)
     } catch (e) {
       if (!stagedByPatch()) throw e
-      // The patched exe would not go in: the full installer, once, instead of an error the player can do nothing about.
+      
       dropDelta(e)
       showToast(t('Качаем обновление {version}…', { version: st.version || '' }))
       file = await stageFallback(true)
@@ -840,8 +840,8 @@ export async function applyUpdate(): Promise<void> {
   }
 }
 
-/// The core's own check retries every manifest and can take minutes on a bad network: the button
-/// pressed by hand answers within this limit, and the check finishes quietly in the background.
+
+
 const MANUAL_CHECK_LIMIT_MS = 45_000
 
 export async function checkForUpdate(loud = false): Promise<UpdateInfo | null> {

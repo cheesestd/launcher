@@ -1,5 +1,5 @@
-// ===== Публичный API Mine3D Embedded =====
-// Three.js-обёртка над skin3d PlayerObject для рендера Minecraft-скинов
+
+
 
 export {
   SkinViewEngine,
@@ -53,7 +53,7 @@ export {
   type SkinDebugOptions,
 } from "./types";
 
-// Анимации skin3d (idle, walk и др.) — совместимы с PlayerObject
+
 export {
   IdleAnimation,
   WalkingAnimation as WalkAnimation,

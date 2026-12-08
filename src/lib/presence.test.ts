@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 import { STATS_SYNC_EVERY_MS, beatKey, beatStatus, presenceBeatDue, statsSyncDue, type BeatState } from './presence'
 
-/// Input -> verdict. Every row is pinned because the server credits playtime for
-/// each "playing" beat: a wrong verdict here is hours the player never played.
+
+
 describe('beatStatus', () => {
   const cases: Array<[string, string | undefined, boolean, boolean, 'playing' | 'lobby']> = [
     ['игра идёт — бьём playing', undefined, true, true, 'playing'],
@@ -40,9 +40,9 @@ const playing: BeatState = {
   discordUserId: '42',
 }
 
-/// Input -> verdict. Without the socket the beat is what keeps the player online
-/// and counts hours, so it must go out every time; with the socket a repeat of
-/// the same state is pure load, and any change of state must still reach friends.
+
+
+
 describe('presenceBeatDue', () => {
   const k = beatKey(playing)
   const cases: Array<[string, boolean, string, string | null, string | null, boolean]> = [
@@ -60,8 +60,8 @@ describe('presenceBeatDue', () => {
   }
 })
 
-/// Input -> verdict. Each field the server stores from the beat must change the
-/// key, or that change would never be sent while the socket is live.
+
+
 describe('beatKey', () => {
   const fields: Array<keyof BeatState> = ['status', 'server', 'serverIp', 'build', 'gameNick', 'catalogPack', 'discordUserId']
   for (const field of fields) {

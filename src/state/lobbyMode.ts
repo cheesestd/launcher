@@ -2,13 +2,10 @@ import { create } from 'zustand'
 import { rememberLobbyOrigin } from '../lib/uiTrack'
 import { pickGoneWith } from '../lib/buildPick'
 
-/**
- * «Что играем сегодня» — выбранная сборка или версия Minecraft.
- * Серверы, премиум-сборки и OneBlock из лобби убраны.
- */
+
 export type LobbyMode =
   | { kind: 'build'; name: string }
-  /** Чистый Minecraft нужной версии: сборку «Minecraft <версия>» заведёт ядро. */
+  
   | { kind: 'version'; version: string }
 
 const KEY = 'm-lobby-mode'
@@ -26,7 +23,7 @@ function read(): LobbyMode | null {
 interface LobbyState {
   picked: LobbyMode | null
   pick: (m: LobbyMode) => void
-  /** Сборку удалили: снять выбор, если он вёл в неё (lib/buildPick.ts). */
+  
   forgetBuild: (name: string) => void
 }
 

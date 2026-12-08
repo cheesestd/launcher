@@ -14,9 +14,9 @@ import {
   tailForReport,
 } from './errorReport'
 
-// Вход → вердикт. Всё, что здесь закреплено, уходит с машины игрока в журнал,
-// который читают люди: утечка токена или пути с именем — это публикация чужих
-// данных, а не косметика.
+
+
+
 describe('redactSecrets', () => {
   const cases: Array<[string, string, string]> = [
     [
@@ -95,9 +95,9 @@ const tailOf = (time: string, nick: string, home: string, method: string) =>
     `\tat ${home}\\AppData\\Roaming\\.epoch\\profiles\\Моя сборка\\mods\\create.jar`,
   ].join('\n')
 
-// Сообщение вылета — ключ группировки на сервере: оно решает, придёт ли новый
-// алерт. Разный ник, время, путь или версия мода — одна и та же поломка; другой
-// вердикт, другая сборка каталога или другое исключение — уже другая.
+
+
+
 describe('gameCrashMessage', () => {
   const steve = gameCrashMessage({
     reason: WRONG_VERSION,
@@ -224,8 +224,8 @@ describe('failureMessage', () => {
   })
 })
 
-// Отказ, который игрок вызвал сам или который и есть ответ на его ввод, не
-// чинится нами: каждый такой отчёт — ложный алерт. Остальное обязано уходить.
+
+
 describe('expectedFailure', () => {
   const cases: Array<[string, string, string, boolean]> = [
     ['игрок отменил установку', 'install_shared_pack', 'Установка отменена', true],
@@ -299,8 +299,8 @@ describe('installTarget', () => {
   }
 })
 
-// Бюджет у каждого вида свой: шторм ошибок интерфейса или команд не должен
-// съесть отчёт о вылете, ради которого всё и затевалось.
+
+
 describe('createReportGate', () => {
   test('повтор того же текста не уходит и не тратит бюджет', () => {
     const gate = createReportGate({ crash: 2, core: 2, install: 2 })

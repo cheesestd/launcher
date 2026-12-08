@@ -7,7 +7,7 @@ const store = new Map<string, string>()
   removeItem: (k: string) => void store.delete(k),
 }
 
-// The beat that adopting sends reads the screen for telemetry; the test only needs it not to throw.
+
 ;(globalThis as { window?: unknown }).window ??= {
   screen: { width: 0, height: 0 },
   dispatchEvent: () => true,
@@ -15,7 +15,7 @@ const store = new Map<string, string>()
   removeEventListener: () => {},
 }
 
-// Vite defines these at build time; the launch module pulls in modules that read them.
+
 Object.defineProperty(globalThis, '__HAS_BUNDLED_MUSIC__', { value: false, configurable: true })
 Object.defineProperty(globalThis, '__BUNDLED_VIDEOS__', { value: [], configurable: true })
 

@@ -43,7 +43,7 @@ function place(btn: HTMLElement, panel: HTMLElement | null): PopPlace {
   }
 }
 
-/// Custom dropdown instead of the native <select> OS picker.
+
 export function Select({
   value,
   options,
@@ -61,7 +61,7 @@ export function Select({
   disabled?: boolean
   placeholder?: string
   align?: 'left' | 'right'
-  /// Long lists (game versions, loader builds) are unusable by scrolling alone.
+  
   search?: boolean
 }) {
   const t = useT()
@@ -79,9 +79,9 @@ export function Select({
     return options.filter((o) => o.label.toLowerCase().includes(needle) || o.value.toLowerCase().includes(needle))
   }, [options, q, searchable])
 
-  // The panel lives in a portal: inside the card it was drawn under the cards
-  // that follow and clipped by the scrolling content, so most of a long version
-  // list could not be reached at all.
+  
+  
+  
   useLayoutEffect(() => {
     if (!pop.open) return
     const btn = pop.ref.current

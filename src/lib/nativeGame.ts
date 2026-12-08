@@ -5,6 +5,6 @@ export const NATIVE_NEEDS_EPOCH = 'Эта игра запускается тол
 
 type Build = { version?: string | null; loader?: string | null }
 
-/** A catalogue game that is not Minecraft: no Minecraft version, loader, servers or mods apply to it. */
+
 export const isNativeGame = (p: Build | null | undefined): boolean =>
   !!p && p.version === NATIVE_GAME_VERSION && p.loader === NATIVE_LOADER

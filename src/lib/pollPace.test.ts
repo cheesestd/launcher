@@ -10,8 +10,8 @@ import {
   pollIntervalFrom,
 } from './pollPace'
 
-// Вход → вердикт. Закреплено потому, что опрос друзей шёл раз в 5 секунд всегда
-// и при сбое площадки стучался в том же темпе, усиливая аварию.
+
+
 const intervals: Array<[string, unknown, number]> = [
   ['сервер молчит — прежняя частота', undefined, POLL_BASE_MS],
   ['ноль не останавливает опрос', 0, POLL_BASE_MS],
@@ -38,8 +38,8 @@ test('скрытое окно опрашивает не чаще раза в 30 
   expect(pollDelayMs(POLL_BASE_MS, 0, true, () => 0.5)).toBe(POLL_HIDDEN_MIN_MS)
 })
 
-// failures, server interval, hidden, roll -> pause. A failed poll returns at once while a healthy one is held on the
-// server, so retrying faster than the hold asked an ailing API more often than a working one (28.11.2026).
+
+
 const failed: Array<[number, number, boolean, number, number, string]> = [
   [1, POLL_BASE_MS, false, 0, POLL_HELD_MS, 'the first retry is no sooner than a held poll would come back'],
   [1, POLL_BASE_MS, false, 1, 2 * POLL_HELD_MS, 'and spreads over a second hold'],

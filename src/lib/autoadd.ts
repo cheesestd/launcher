@@ -45,10 +45,7 @@ function rememberPinned(profile: string, ips: string[]): void {
   } catch {}
 }
 
-/**
- * Paid «Автодобавление»: up to 3 servers go to the top of the in-game list, in a random order per launch.
- * Servers we pinned earlier whose paid term ended are taken back out of servers.dat.
- */
+
 export async function pinAutoAdd(profile: string): Promise<void> {
   if (!hasTauri() || !profile || !RU_LANG.test(navigator.language || '')) return
   try {

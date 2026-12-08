@@ -1,13 +1,13 @@
-/* ============================================================
-   ГАРДЕРОБ, 23.09.2026 — второй заход
-   ------------------------------------------------------------
-   Слева крупно персонаж, под ним примерка и полоса «Надето».
-   Справа два уровня навигации — разделы с картинкой вещи и чипы
-   подкатегорий — и сетка крупных карточек (Roblox / Essential,
-   Работа/Проекты/epoch/analysis/2026-09-23_wardrobe-research.md).
-   Форма — пиксельный язык: срез 10px у подложек, 5px у кнопок и
-   чипов, 4px у мелких плашек (docs/PIXEL-LANGUAGE.md).
-   ============================================================ */
+
+
+
+
+
+
+
+
+
+
 
 #s-skins { --ch-h: calc(100dvh - 128px); }
 
@@ -18,7 +18,7 @@
   align-items: start;
 }
 
-/* ---- левая колонка: сцена, примерка, «Надето» ---- */
+
 .ch-center {
   position: sticky;
   top: 0;
@@ -42,7 +42,7 @@
 .ch-stage:active { cursor: grabbing }
 .ch-stage canvas { width: 100%; height: 100%; display: block; position: relative; z-index: 1 }
 
-/* ---- примерочная ---- */
+
 .ch-fit {
   flex: none;
   display: grid;
@@ -50,14 +50,14 @@
   padding: 10px;
   background: var(--m-surface-2);
 }
-/* Карточка образа: фигура под своим углом + вещи образа столбиком справа. */
+
 .ch-look-art {
   position: relative;
   display: grid;
   place-items: center;
   width: 100%;
   height: 100%;
-  /* Свой цвет подложки у каждого образа — ряд карточек различим с первого взгляда. */
+  
   background: color-mix(in srgb, var(--look-tone, var(--m-accent)) 26%, var(--m-inset));
 }
 .ch-look-items { position: absolute; right: 6px; top: 6px; bottom: 6px; display: flex; flex-direction: column; gap: 4px; justify-content: center }
@@ -65,7 +65,7 @@
 .ch-look-item img { max-width: 30px; max-height: 30px }
 .ch-look-item .cosmetic-sign { transform: scale(0.5) }
 
-/* Сет: миниатюры примеренного, одна касса (владелец 24.09.2026). */
+
 .ch-set-head { display: flex; align-items: center; gap: 8px }
 .ch-set-head b { font-size: 14px }
 .ch-set-head small { font-size: 12px; color: var(--m-fg-faint) }
@@ -109,8 +109,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ---- «Надето» ----
-   Подложка — через .ch-looks (она уже в общем слое рамки, 12-pixel.css). */
+
+
 .ch-worn {
   flex: none;
   display: grid;
@@ -177,7 +177,7 @@
 .ch-worn-item:hover .ch-worn-off,
 .ch-worn-off:focus-visible { opacity: 1 }
 
-/* ---- правая колонка ---- */
+
 .ch-panel {
   display: flex;
   flex-direction: column;
@@ -190,7 +190,7 @@
 }
 .ch-panel > * { flex: none }
 
-/* Разделы: картинка вещи + название, одной строкой через всю панель. */
+
 .ch-secs {
   display: flex;
   gap: 6px;
@@ -221,7 +221,7 @@
   overflow: hidden;
 }
 .ch-slot-art svg { width: 24px; height: 24px }
-/* Значок раздела — 16 клеток ровно в 2 пикселя экрана, без дробного масштаба. */
+
 .ch-slot-art svg.ch-slot-px { width: 32px; height: 32px; display: block }
 .ch-slot-art img,
 .ch-slot-art canvas,
@@ -236,7 +236,7 @@
   background: var(--m-danger);
 }
 
-/* Полоса под разделами: чипы слева, поиск и «Все/Мои» справа. */
+
 .ch-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 36px }
 .ch-bar-title { font-size: 16px; margin: 0 }
 .ch-chips { gap: 6px }
@@ -257,7 +257,7 @@
 .ch-import { display: flex; gap: 6px; align-items: center }
 .ch-import .input { flex: 1 }
 .ch-nothing { padding: 28px 0; text-align: center; color: var(--m-fg-faint); font-size: 13px }
-/* Хвост ленты: невидимая полоса, по подходу к которой раскрывается следующая порция. */
+
 .ch-tail { height: 1px }
 
 .ch-warn {
@@ -271,7 +271,7 @@
 .ch-warn > span { flex: 1; min-width: 0 }
 .ch-warn > svg { color: var(--m-fg-faint); flex: none }
 
-/* ---- сетка вещей ---- */
+
 .ch-grid-items {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
@@ -282,7 +282,7 @@
   background: var(--m-surface-2);
   overflow: hidden;
 }
-/* Редкость — полоса у нижнего края, без текста. */
+
 .ch-tile::after {
   content: '';
   position: absolute;
@@ -330,7 +330,7 @@
   overflow-wrap: break-word;
   hyphens: auto;
 }
-/* Одна строка статуса: надето / цена / как получить. */
+
 .ch-tile-status {
   display: inline-flex;
   align-items: center;
@@ -346,8 +346,8 @@
   text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
 }
-/* The row is a flex box, where an ellipsis never forms on bare text and centring
-   cuts a long line at both ends. The note is its own shrinking box instead. */
+
+
 .ch-tile-note { min-width: 0; overflow: hidden; text-overflow: ellipsis }
 .ch-tile-status.on { color: var(--m-accent) }
 .ch-tile-status.try { color: var(--m-rarity-rare) }
@@ -401,10 +401,10 @@
 @keyframes chLoadPulse { 50% { opacity: 0.4 } }
 @media (prefers-reduced-motion: reduce) { .ch-tile-load { animation: none } }
 
-/* Удалить — плотная плашка в левом верхнем углу, над рендером скина: внизу
-   справа её накрывала вытянутая рука тонкой модели (владелец 23.09.2026).
-   Зона клика 30 px, появляется при наведении и по фокусу с клавиатуры;
-   после нажатия — тост с «Отменить». */
+
+
+
+
 .ch-tile-del {
   position: absolute;
   left: 12px;
@@ -424,7 +424,7 @@
 .ch-tile-del:focus-visible { opacity: 1 }
 .ch-tile-del:hover { background: color-mix(in srgb, var(--m-danger) 80%, #000) }
 
-/* Кнопки образа: переименовать, удалить. */
+
 .ch-tile-tools {
   position: absolute;
   right: 8px;
@@ -459,11 +459,11 @@
   outline: none;
 }
 
-/* Плитка-действие: «Сохранить образ», «Открыть с PLUS», «Заказать скин». */
+
 .ch-tile.action .ch-tile-name { color: var(--m-fg) }
 .ch-action-art { position: relative; display: grid; place-items: center; width: 100%; height: 100% }
-/* Фигура — в полный цвет, плюс — маленький значок в углу, не на лице
-   (владелец 24.09.2026: серая фигура с плюсом посередине выглядела странно). */
+
+
 .ch-action-plus {
   position: absolute;
   right: 10px;
@@ -488,7 +488,7 @@
 .ch-upload-art svg { width: 40px; height: 40px }
 .ch-upload-art.brush { color: var(--m-accent) }
 
-/* Узкое окно: колонки остаются рядом до 900px — персонаж слева, как на широком. */
+
 @media (max-width: 1100px) {
   .ch-grid { grid-template-columns: minmax(260px, 34%) minmax(0, 1fr); gap: 12px }
   .ch-grid-items { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px }
@@ -510,9 +510,9 @@
 }
 
 
-/* ------------------------------------------------------------
-   Форма пиксельного языка — отдельным блоком.
-   ------------------------------------------------------------ */
+
+
+
 :root:root .ch-slot,
 :root:root .ch-set-art,
 :root:root .ch-look-item,
@@ -536,42 +536,42 @@
 :root:root .ch-upload-art,
 :root:root .ch-tile { --px-n: 10px; clip-path: var(--px-10) }
 
-/* Подложки: светлая грань сверху, тёмная «подошва» снизу — общим слоем рамки. */
+
 :root:root .ch-stage,
 :root:root .ch-fit,
 :root:root .ch-looks,
 :root:root .ch-tile { --px-ol: transparent; --px-ft: var(--px-plate-t); --px-ft-w: 2px; --px-fb: var(--px-plate-b); --px-fb-w: 3px; --px-fl: transparent; --px-fr: transparent; }
-/* Надето — сплошная обводка акцентом по всему силуэту, примерка — синим. */
+
 :root:root .ch-tile.on { --px-ol: var(--m-accent); --px-ol-w: 2px; }
 :root:root .ch-tile.trying { --px-ol: var(--m-rarity-rare); --px-ol-w: 2px; }
 :root:root .ch-slot.on { --px-ol: var(--px-btn-ol); --px-ol-w: 2px; --px-ft: var(--px-btn-t); --px-ft-w: 3px; --px-fb: var(--px-btn-b); --px-fb-w: 5px; --px-fl: var(--px-btn-l); --px-fl-w: 3px; --px-fr: var(--px-btn-r); --px-fr-w: 3px; color: var(--px-on-accent, #2A1D0C) }
 :root:root .ch-tile-mark { color: var(--px-on-accent, #2A1D0C) }
 
-/* «Снять» / «Снять всё» в строке раздела (правка 23.09.2026, 22:00). */
+
 .ch-off { display: inline-flex; gap: 6px; margin-inline-start: auto; }
 
-/* Сцена гардероба — цветной фон лобби вместо серой подложки (22:35). */
+
 #s-skins .ch-center { position: relative; }
 #s-skins .ch-stage-bg { position: absolute; left: 0; right: 0; top: var(--stage-top, 0); height: var(--stage-h, 60%); z-index: 0; pointer-events: none; overflow: hidden; clip-path: var(--px-10); }
 #s-skins .ch-stage-bg > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 #s-skins .ch-stage { background: transparent; z-index: 1; }
 
-/* ---------- Модель предметов v2: фрагменты на плитке (24.09.2026) ----------
-   Начатая вещь — под статусом полоса «7/20» цвета редкости (FragBar, rarity.css).
-   Эффект редкости — слой RarityFx по data-rar, общий с магазином и сундуком. */
+
+
+
 .ch-tile-frag { display: block; width: 100%; margin-top: 2px; }
 .ch-tile.has-frag .ch-tile-status { margin-top: 2px; }
 .ch-tile.has-frag .ch-tile-frag { margin-top: 0; }
 .ch-tile-frag .rar-fbar { font-size: 10px; gap: 4px; }
 
-/* Магазин в гардеробе — фигура игрока рядом с лентой (владелец 29.11.2026: шёл по ленте и терял,
-   как вещь сидит). Нажатие на набор примеряет его на ней. */
-/* Там же — компактнее: пакеты ниже, пропуск мельче, чтобы лента листалась быстрее. */
+
+
+
 .ch-shop .pk-wrap .pk-grid .pk-pick { height: 112px; }
 .ch-shop .pk-wrap .pk-grid .pk-art img { width: 96px; height: 96px; }
 .ch-shop .tk3-card { zoom: 0.8; }
 
-/* ---- Общая лента каталога (29.11.2026): вкладки — якоря, под ними сортировка ---- */
+
 .ch-sticky {
   position: sticky;
   top: 0;
@@ -594,7 +594,7 @@
 .ch-feed-sec > .ch-bar { margin-bottom: 10px }
 .ch-feed-skel { display: block; width: 100% }
 
-/* Метка «Примерка» на фигуре: примеренное не путается с надетым. */
+
 .ch-trying {
   position: absolute;
   left: 8px;
@@ -613,14 +613,14 @@
   .ch-sticky { top: 0 }
 }
 
-/* ---- Лента: плотнее, без лишних пустот (отзыв владельца 29.11.2026) ---- */
+
 .ch-feed { gap: 12px }
 .ch-feed-sec > .ch-bar { min-height: 0; margin-bottom: 8px }
 .ch-feed-sec .sv-sec { margin: 0 }
 .ch-feed-sec .ch-bar-title { line-height: 1.2 }
 .ch-sticky { gap: 6px; padding-bottom: 6px }
 .ch-grid-items { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px }
-/* «Открыть» рядом с ценой на карточке ящика; ящики в ленте — цена и ×10 в столбик, ничего не режется. */
+
 .cs3-open { margin-inline-end: 4px }
 #ch-feed-cases .cs3-foot { grid-template-columns: minmax(0, 1fr) }
 #ch-feed-cases .cs3-foot > .btn { justify-content: center }

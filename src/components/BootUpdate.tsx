@@ -31,7 +31,7 @@ export function BootUpdate() {
             style={pct ? { width: pct + '%' } : undefined}
           />
         </div>
-        {/* «Это займёт несколько секунд» снято: обещание без замера (аудит 22.09.2026). */}
+        {}
         {phase === 'installing' ? <div className="boot-upd-note">{t('Лаунчер перезапустится сам')}</div> : null}
         {phase === 'downloading' ? (
           <button type="button" className="btn sm ghost" onClick={() => void import('../lib/updater').then((m) => m.skipBootUpdate())}>

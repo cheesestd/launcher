@@ -12,28 +12,11 @@ import { makePal, paintScene, paintVignette, paintWaiting, stageGrid } from './s
 import type { Pal } from './stageArt'
 import { t } from '../../i18n'
 
-/**
- * Живой фон лобби «Сцена»: резкий шейдерный кадр Minecraft-мира и слои рецепта
- * лобби Brawl Stars поверх — цветокор под кнопки, склон в тени, свет за
- * героем, пятно света у ног, виньетка (ресёрч:
- * analysis/2026-09-23_lobby-background-research.md, …-lobby-stage-research.md
- * и …-brawl.md).
- *
- * Слои снизу вверх:
- *  1. статичная сцена (stageArt.paintScene) — рисуется один раз на размер
- *     и цвет кнопок;
- *  2. волна — одобренная владельцем: раз в 6–9 с по клеткам 36 px проходит
- *     рваный фронт, клетка на миг встаёт тёмной со светлой вспышкой;
- *  3. ступенчатая виньетка.
- *
- * Фон сам не шевелится — двигается волна и искры: искры ≤30 кадров в
- * секунду, волна ≤60; пауза при скрытом окне и пока поверх идёт игра
- * (lib/renderGate); «Уменьшить движение» — один кадр. Второго WebGL нет: только 2D.
- */
 
-const WCELL = 36 // клетка волны, css px — как у заставки Welcome
-const WAVE_SPEED = 0.9 // css px в мс
-const FLASH_MS = 520 // клетка живёт: быстро вспыхивает и плавно гаснет
+
+const WCELL = 36 
+const WAVE_SPEED = 0.9 
+const FLASH_MS = 520 
 const FLASH_HOT = 90
 
 interface Wave {
@@ -50,7 +33,7 @@ interface Scene {
   rows: number
   jitter: Float32Array
   pal: Pal
-  /** Over a picture the wave is a faint light one: a solid flash in the button colour would hide it. */
+  
   picture: boolean
   base: HTMLCanvasElement
   vignette: HTMLCanvasElement
@@ -58,19 +41,19 @@ interface Scene {
   calm: boolean
   waveRGB: string | null
   nextWave: number
-  /** Волна на прошлом кадре была — нужен ещё кадр, чтобы стереть её след. */
+  
   dirty: boolean
   cell: number
   ox: number
   oy: number
-  /** Клетки, закрашенные на прошлом кадре: их восстанавливаем из base. */
+  
   prev: Set<number>
 }
 
-/** Only the current backdrop is kept: a decoded frame takes tens of megabytes. */
+
 let kept: { src: string; im: HTMLImageElement } | null = null
 const reported = new Set<string>()
-/** Картинка из кэша; пока грузится — null, по загрузке зовём onload. A picture that failed is null as well: the scene is drawn. */
+
 function image(src: string, onload: () => void) {
   if (!kept || kept.src !== src) {
     const fresh = new Image()
@@ -93,14 +76,14 @@ function image(src: string, onload: () => void) {
   return null
 }
 
-/** Свой вид сцены (новогодняя тема): цвет волны, раскладка фона и цвета «шариков» в искрах. */
+
 export interface FieldLook {
   tone: string
   paint: (W: number, H: number, dpr: number) => HTMLCanvasElement
   colors: string[]
-  /** Без волны клеток: на коротких заставках её рваный фронт читается как сбой. */
+  
   calm?: boolean
-  /** Цвет вспышки волны (r,g,b): у праздничных видов — тихий светлый вместо густого цвета сцены. */
+  
   wave?: string
 }
 
@@ -110,7 +93,7 @@ function build(w: number, h: number, dpr: number, stage: boolean, backdrop: stri
   const grid = stageGrid(W, H, dpr)
   const cols = Math.ceil(W / grid.cell) + 2
   const rows = Math.ceil(H / grid.cell) + 2
-  // Рваный фронт волны: у каждой клетки своя задержка (0–3 клетки).
+  
   const jitter = new Float32Array(cols * rows)
   for (let i = 0; i < jitter.length; i++) jitter[i] = Math.random() * 3
   const pal = makePal(look?.tone ?? accentBase(), shade)
@@ -156,7 +139,7 @@ function paint(ctx: CanvasRenderingContext2D, s: Scene, now: number, animate: bo
   const h = s.H / d
   ctx.imageSmoothingEnabled = false
   if (!animate || s.dirty) {
-    // Полная перерисовка — только при старте и смене размера/цвета.
+    
     ctx.globalCompositeOperation = 'source-over'
     ctx.drawImage(s.base, 0, 0)
     ctx.drawImage(s.vignette, 0, 0)
@@ -169,7 +152,7 @@ function paint(ctx: CanvasRenderingContext2D, s: Scene, now: number, animate: bo
   s.waves = s.waves.filter((v) => now - v.t0 < life)
   if (!s.waves.length && !s.prev.size) return
 
-  // Перерисовываем только клетки, которые меняются: 60 кадров без рывков.
+  
   const cs = s.cell
   const next = new Set<number>()
   const top = Math.max(1, Math.round(3 * d))
@@ -192,7 +175,7 @@ function paint(ctx: CanvasRenderingContext2D, s: Scene, now: number, animate: bo
       for (const v of s.waves) {
         const dt = now - v.t0 - (Math.hypot(cx - v.x, cy - v.y) * 0.72 + j) / WAVE_SPEED
         if (dt <= 0 || dt >= FLASH_MS) continue
-        // Быстрый вход, плавный выход (ступенями по 4, как пиксель-арт).
+        
         const a = dt < FLASH_HOT ? dt / FLASH_HOT : 1 - (dt - FLASH_HOT) / (FLASH_MS - FLASH_HOT)
         k = Math.max(k, Math.ceil(a * 4) / 4)
       }
@@ -217,9 +200,7 @@ function paint(ctx: CanvasRenderingContext2D, s: Scene, now: number, animate: bo
   s.prev = next
 }
 
-/** Искры как опыт и частицы зачарования Minecraft: пиксели 6 px поднимаются
- * вокруг персонажа, мерцают ступенями; в лучах иногда вспыхивают блёстки-
- * крестики (правка владельца 22:14: «больше деталей, проработки»). */
+
 interface Spark {
   x: number
   y: number
@@ -252,12 +233,12 @@ function spawnSpark(w: number, h: number, now: number, star = false, colors?: st
 
 function paintSparks(g: CanvasRenderingContext2D, list: Spark[], now: number, dpr: number, pal: Pal) {
   g.clearRect(0, 0, g.canvas.width, g.canvas.height)
-  const green = 'rgb(' + pal.light + ')' // цвет сцены: у зимней — холодный
+  const green = 'rgb(' + pal.light + ')' 
   const warm = '#ffe27a'
   for (const p of list) {
     const t = (now - p.born) / p.life
     if (t < 0 || t > 1) continue
-    // Мерцание ступенями: 4 уровня яркости, в начале и в конце — гаснет.
+    
     const env = t < 0.15 ? t / 0.15 : t > 0.7 ? (1 - t) / 0.3 : 1
     const tw = 0.6 + 0.4 * Math.sin((now - p.born) / 140 + p.sway)
     const a = Math.ceil(env * tw * 4) / 4
@@ -268,7 +249,7 @@ function paintSparks(g: CanvasRenderingContext2D, list: Spark[], now: number, dp
     const py = Math.round((p.y - (p.vy * (now - p.born)) / 1000) * dpr)
     const u = Math.round(p.size * dpr)
     if (p.star) {
-      // Крестик 3×3 клетки: центр ярче, лучи.
+      
       g.fillRect(px - u, py, u * 3, u)
       g.fillRect(px, py - u, u, u * 3)
       g.globalAlpha = Math.min(1, a + 0.25)
@@ -277,7 +258,7 @@ function paintSparks(g: CanvasRenderingContext2D, list: Spark[], now: number, dp
     } else {
       g.fillRect(px, py, u, u)
       if (p.color) {
-        // Шарик: светлый блик в углу.
+        
         g.fillStyle = 'rgba(255,255,255,0.55)'
         g.fillRect(px, py, Math.max(1, Math.round(u / 3)), Math.max(1, Math.round(u / 3)))
       }
@@ -286,21 +267,21 @@ function paintSparks(g: CanvasRenderingContext2D, list: Spark[], now: number, dp
   g.globalAlpha = 1
 }
 
-/** look — свой вид сцены вместо цвета кнопок (новогодняя тема), обои при этом не берутся. */
-export function PixelField({ on, look }: { on: boolean; look?: FieldLook }) {
+
+export function PixelField({ on, look, sceneOnly, stillScene }: { on: boolean; look?: FieldLook; sceneOnly?: boolean; stillScene?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const fxRef = useRef<HTMLCanvasElement>(null)
   const picked = useWallpaper(backdropOf)
-  const backdrop = look ? null : picked
+  const backdrop = look || sceneOnly ? null : picked
 
   useEffect(() => {
     const cv = ref.current
     if (!cv || !on) return
     const ctx = cv.getContext('2d', { alpha: false })
     if (!ctx) return
-    // Лёгкая графика после сбоя видеокарты — один статичный кадр без искр.
+    
     const lite = gpuLite()
-    const still = () => lite || liteOn() || matchMedia('(prefers-reduced-motion: reduce)').matches || !bgAnimOn()
+    const still = () => stillScene || lite || liteOn() || matchMedia('(prefers-reduced-motion: reduce)').matches || !bgAnimOn()
     let scene: Scene | null = null
     let raf = 0
     const fx = fxRef.current
@@ -316,13 +297,13 @@ export function PixelField({ on, look }: { on: boolean; look?: FieldLook }) {
         scene = null
         return
       }
-      // Два холста во всё окно: при DPR 2 это ~40 МБ видеопамяти. Пиксель-арт
-      // выше 1.5 не выигрывает, в лёгкой графике — 1; слабые устройства режут сильнее.
+      
+      
       const dpr = lite ? 1 : Math.min(window.devicePixelRatio || 1, 1.5, maxCanvasPixelRatio(currentDeviceTier()))
       scene = build(r.width, r.height, dpr, !!cv.closest('.lobby'), backdrop, fit, look)
       cv.width = scene.W
       cv.height = scene.H
-      // Искр без движения нет — и буфер под них не нужен.
+      
       if (fx) {
         fx.width = still() ? 0 : scene.W
         fx.height = still() ? 0 : scene.H
@@ -335,10 +316,10 @@ export function PixelField({ on, look }: { on: boolean; look?: FieldLook }) {
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick)
       if (!scene) return
-      // Кадр волны — до 60 в секунду (одобрено владельцем), искрам в
-      // промежутке хватает 30: мерцание ступенчатое. На мониторе 144 Гц
-      // холст во всё окно больше не перерисовывается 144 раза в секунду.
-      // На слабой машине и встроенной графике холст во всё окно рисуется вдвое реже.
+      
+      
+      
+      
       const busy = scene.waves.length || scene.prev.size
       const gap = slow ? (busy ? 32 : 66) : busy ? 15 : 32
       if (now - lastFrame < gap) return
@@ -365,7 +346,7 @@ export function PixelField({ on, look }: { on: boolean; look?: FieldLook }) {
       raf = 0
       if (scene && !still() && !document.hidden && renderLive()) raf = requestAnimationFrame(tick)
       else if (scene) {
-        // Анимацию фона выключили — оставляем статичный кадр без волны и искр.
+        
         paint(ctx, scene, performance.now(), false)
         if (fxg) fxg.clearRect(0, 0, scene.W, scene.H)
       }
@@ -378,8 +359,8 @@ export function PixelField({ on, look }: { on: boolean; look?: FieldLook }) {
       fit()
       if (had !== !!scene) run()
     }
-    // Пока тянут рамку окна, сцена пересобирается не каждый кадр, а раз в 200 мс (между —
-    // растянутый прежний кадр): пересборка и два холста во всё окно на каждом шаге лагали.
+    
+    
     const resizing = throttleTail(refit, 200)
     const ro = new ResizeObserver(() => (scene ? resizing.call() : refit()))
     ro.observe(cv)
@@ -387,9 +368,9 @@ export function PixelField({ on, look }: { on: boolean; look?: FieldLook }) {
     window.addEventListener(VIEW_PREFS_EVENT, run)
     const offGate = onRenderGate(run)
     const offLite = onLiteChange(run)
-    // Цвет кнопок сменили в Настройках — сцена перекрашивается целиком. Пока
-    // тянут ползунок, событие летит десятки раз в секунду: перерисовка — через
-    // 150 мс после последнего.
+    
+    
+    
     let recolor = 0
     const onAccent = () => {
       clearTimeout(recolor)
@@ -408,7 +389,7 @@ export function PixelField({ on, look }: { on: boolean; look?: FieldLook }) {
       offLite()
       window.removeEventListener(ACCENT_EVENT, onAccent)
     }
-  }, [on, backdrop, look])
+  }, [on, backdrop, look, stillScene])
 
   return (
     <>

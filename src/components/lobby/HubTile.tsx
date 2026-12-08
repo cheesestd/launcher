@@ -8,7 +8,7 @@ const ART: Record<HubTileKind, string> = {
   wardrobe: '/lobby/capes@2x.png',
 }
 
-/** Свой скин уже открывали — «!» на «Моём скине» гаснет. */
+
 const SKIN_SEEN_KEY = 'm-skin-seen'
 const skinSeen = () => {
   try {

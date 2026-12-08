@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, mock, setSystemTime, test } from 'bun:test'
 
-// Очередь телеметрии: гонка отправок, дубли после init, штамп времени и
-// версии, один app_exit на страницу, trackFailure (bughunt 25.09.2026).
+
+
 const store = new Map<string, string>()
 Object.defineProperty(globalThis, 'localStorage', {
   value: {
@@ -30,17 +30,17 @@ type Batch = { events: Array<{ type: string; at?: number; appVersion?: string; d
 const sent: Batch[] = []
 let release: Array<(ok: boolean) => void> = []
 let manual = false
-/// What the core says about the disk; null means the core does not answer (the usual case in these tests).
+
 let disk: string | null = null
-/// Что ушло в файл настроек ядра (долговечные ключи).
+
 const prefWrites: Array<[string, string]> = []
-/// Содержимое файла настроек ядра, как его отдаёт uiPrefs.
+
 let diskPrefs: Record<string, string> = {}
 const remembered: Array<[string, unknown]> = []
 const forgets: unknown[] = []
 let forgetFails = false
 let sendFails = false
-/// What the core's socket answers to a launcher beat; 'http' is a server that does not take socket beats yet.
+
 let socketAnswer: 'sent' | 'same' | 'http' | 'throw' = 'http'
 const httpBeats: unknown[] = []
 
@@ -110,7 +110,7 @@ describe('очередь телеметрии', () => {
     release.shift()!(true)
     await tick()
     await tick()
-    // Второй вызов попросил ещё круг — уходит только третье событие.
+    
     expect(sent.length).toBe(2)
     expect(sent[1].events.map((e) => e.data?.a)).toEqual([3])
     release.shift()!(true)
@@ -129,8 +129,8 @@ describe('очередь телеметрии', () => {
     expect(all.filter((t) => t === 'app_start').length).toBe(1)
   })
 
-  // Окно пересобирается из трея и после игры: это не запуск лаунчера, а его дашборды
-  // и время холодного старта не должны смешиваться с открытием прогретого окна.
+  
+  
   test('пересобранное окно не считается запуском лаунчера', async () => {
     await T.initTelemetry(250, true)
     await tick()
@@ -171,7 +171,7 @@ describe('очередь телеметрии', () => {
     const ev = sent.flatMap((b) => b.events)
     expect(ev.every((e) => typeof e.at === 'number' && e.at! >= before)).toBe(true)
     expect(ev.every((e) => e.appVersion === '2.0.1')).toBe(true)
-    // Событие прошлой версии из сохранённой очереди свою версию не теряет.
+    
     T.__resetTelemetryForTests()
     sent.length = 0
     store.set('m-telemetry-queue', JSON.stringify([{ type: 'game_exit', at: 5, appVersion: '1.0.115' }]))
@@ -202,7 +202,7 @@ describe('очередь телеметрии', () => {
     manual = false
     await T.flushTelemetry()
     expect(sent.flatMap(types)).not.toContain('app_exit')
-    // И может случиться позже по-настоящему.
+    
     T.trackAppExit()
     await tick()
     expect(sent.flatMap(types)).toContain('app_exit')
@@ -229,8 +229,8 @@ describe('очередь телеметрии', () => {
     expect(code).not.toContain('abc.def')
   })
 
-  // Вошедший лаунчер шлёт стук телеметрии внутри стука присутствия: тело то же,
-  // частоту и отказ от телеметрии соблюдает тот же liveBeatPayload.
+  
+  
   test('тело стука лаунчера собирается с устройством, повтор раньше срока — пусто', async () => {
     const first = await T.liveBeatPayload('playing', { build: 'b', mc: '1.21.1', server: 'mc.example' }, true)
     expect(first?.installId).toBeTruthy()
@@ -284,7 +284,7 @@ describe('очередь телеметрии', () => {
     socketAnswer = 'http'
   })
 
-  // Отказ от статистики просит сервер забыть уже отправленное: иначе «удалить свои данные» нельзя.
+  
   test('отказ от телеметрии просит сервер забыть эту установку', async () => {
     const id = T.installId()
     T.setTelemetryEnabled(false)
@@ -295,7 +295,7 @@ describe('очередь телеметрии', () => {
     T.setTelemetryEnabled(true)
   })
 
-  // Без сети в момент отказа просьба не теряется, а уходит при следующем запуске.
+  
   test('неудавшаяся просьба забыть повторяется при следующем запуске', async () => {
     forgetFails = true
     T.setTelemetryEnabled(false)
@@ -312,7 +312,7 @@ describe('очередь телеметрии', () => {
     T.setTelemetryEnabled(true)
   })
 
-  // Включил обратно до повтора — забывать уже нечего просить: данные снова собираются с согласия.
+  
   test('включённая обратно статистика снимает отложенную просьбу забыть', async () => {
     forgetFails = true
     T.setTelemetryEnabled(false)
@@ -336,8 +336,8 @@ describe('очередь телеметрии', () => {
     T.setTelemetryEnabled(true)
   })
 
-  // Переустановка и выход из трея обнуляют localStorage, а отказ от статистики
-  // обязан пережить это: его зеркало лежит в файле ядра, и с диска оно главнее.
+  
+  
   test('отказ от телеметрии записывается и в файл настроек ядра', async () => {
     const { flushPrefs } = await import('./prefs')
     prefWrites.length = 0
@@ -368,7 +368,7 @@ describe('очередь телеметрии', () => {
     const perf = () => sent.flatMap((b) => b.events).filter((e) => e.type === 'perf' && e.data?.what === 'disk')
     expect(perf().map((e) => e.data?.kind), 'один замер диска с ответом ядра').toEqual(['hdd'])
     expect(store.get('m-disk-kind')).toBe('2.0.1:hdd')
-    // Второй запуск той же версии диск уже не спрашивает и не шлёт.
+    
     T.__resetTelemetryForTests()
     sent.length = 0
     disk = 'ssd'
@@ -377,7 +377,7 @@ describe('очередь телеметрии', () => {
     await tick()
     await T.flushTelemetry()
     expect(perf().length, 'на той же версии повтора нет').toBe(0)
-    // Новая версия лаунчера — новый замер (диск могли сменить).
+    
     store.set('m-disk-kind', '2.0.0:hdd')
     T.__resetTelemetryForTests()
     await T.initTelemetry(1)
@@ -403,7 +403,7 @@ describe('очередь телеметрии', () => {
 
   const T0 = Date.parse('2026-11-28T12:00:00Z')
 
-  // failed batches in a row -> when the next one may leave. Math.random is pinned: 1 gives the ceiling of each pause, 0 its floor.
+  
   const withRandom = async (value: number, run: () => Promise<void>) => {
     const real = Math.random
     Math.random = () => value

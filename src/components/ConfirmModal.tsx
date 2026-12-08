@@ -29,9 +29,9 @@ export function ConfirmModal() {
   }, [open, close, remember, armed])
 
   if (!open) return null
-  // Above every window a confirm can be opened from: ordinary modals sit at 400,
-  // the room member list at 960 — under it the question about leaving the group
-  // or kicking someone was invisible while the launcher waited for an answer.
+  
+  
+  
   return (
     <div
       className="modal-bg open vis"

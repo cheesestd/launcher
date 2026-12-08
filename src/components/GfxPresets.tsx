@@ -25,7 +25,7 @@ import {
   type PresetTag,
 } from '../lib/gfxPresets'
 
-/** Превью без ядра (`?preview`): железо и прошлые игры для показа экрана. В релиз не попадает. */
+
 const DEMO_HW: Hardware | null = import.meta.env.DEV ? { gpu: 'NVIDIA GeForce RTX 3060', ramMb: 16_000, cores: 12, screenW: 1920, screenH: 1080 } : null
 const demo = () => import.meta.env.DEV && !hasTauri()
 
@@ -56,7 +56,7 @@ export function usePresetText() {
     high: t('Высокие'),
     epic: t('Эпические'),
   }
-  /** Для какого компьютера уровень — понятнее, чем список настроек. */
+  
   const forPc: Record<GfxPresetId, string> = {
     potato: t('Очень слабый ПК, старый ноутбук'),
     low: t('Слабый ПК, встроенная графика'),
@@ -77,7 +77,7 @@ export function usePresetText() {
   return { name, forPc, tag, chunks }
 }
 
-/** Память · потоки · видеокарта · экран — то, по чему «Авто» выбирает уровень. */
+
 export function HardwareLine({ hw }: { hw: Hardware }) {
   const t = useT()
   const parts: string[] = []
@@ -95,7 +95,7 @@ export function HardwareLine({ hw }: { hw: Hardware }) {
   )
 }
 
-/** Старый драйвер видеокарты (ядро сверяет со списком Sodium wiki); один раз за запуск лаунчера. */
+
 let driverAsk: Promise<DriverIssue | null> | null = null
 export function useDriverIssue(): DriverIssue | null {
   const [issue, setIssue] = useState<DriverIssue | null>(null)
@@ -112,7 +112,7 @@ export function useDriverIssue(): DriverIssue | null {
   return issue
 }
 
-/** Ноутбук от батареи сейчас: перед запуском ступень станет ниже, кадры — 60. */
+
 export function useBattery(): boolean {
   const [on, setOn] = useState(false)
   useEffect(() => {
@@ -127,7 +127,7 @@ export function useBattery(): boolean {
   return on
 }
 
-/** Одна кнопка вместо объяснений: страница драйвера у производителя. */
+
 function DriverBanner({ issue }: { issue: DriverIssue }) {
   const t = useT()
   return (
@@ -144,24 +144,20 @@ function DriverBanner({ issue }: { issue: DriverIssue }) {
 }
 
 interface ControlProps {
-  /** Выбор игрока; null — «как в общих настройках» (только у сборки). */
+  
   choice: GfxChoice
   hw: Hardware
   onChoice: (c: GfxChoice) => void
-  /** Ядро не нашло дискретной карты или загрузчик без шейдеров. */
+  
   noShaders?: boolean
-  /** Замер прошлой игры этой сборки — единственный FPS, который показываем. */
+  
   measured?: { avg: number; preset: string | null } | null
-  /** Игрок менял графику в игре: ступень «Своя», пока он сам не выберет уровень. */
+  
   custom?: boolean
   driver?: DriverIssue | null
 }
 
-/**
- * Ползунок качества на пять ступеней, как в играх: название ступени крупно,
- * «Авто — под мой ПК» и большая картинка выбранной ступени под ползунком.
- * Всё меняется мгновенно; ставится перед запуском игры.
- */
+
 export function PresetControl({ choice, hw, onChoice, noShaders, measured, custom, driver }: ControlProps) {
   const t = useT()
   const text = usePresetText()
@@ -242,7 +238,7 @@ export function PresetControl({ choice, hw, onChoice, noShaders, measured, custo
   )
 }
 
-/** Картинки ступеней грузятся заранее: ползунок меняет кадр без мигания. */
+
 function usePreloadArt() {
   useEffect(() => {
     for (const id of GFX_PRESETS) {
@@ -252,10 +248,7 @@ function usePreloadArt() {
   }, [])
 }
 
-/**
- * Онбординг: «Какой у тебя компьютер?» По умолчанию «Авто — под мой ПК»;
- * «Готово» под шагом делает выбор общим для всех сборок (Onboarding.tsx).
- */
+
 export function PcStep({ value, onPick }: { value: GfxChoice; onPick: (c: GfxChoice) => void }) {
   const t = useT()
   const hw = useHardware()
@@ -270,7 +263,7 @@ export function PcStep({ value, onPick }: { value: GfxChoice; onPick: (c: GfxCho
   )
 }
 
-/** Сыгранные сборки без выбора графики: общий выбор их не трогает, пока игрок не нажмёт кнопку. */
+
 function useUnchosenBuilds(): [string[], () => void] {
   const [names, setNames] = useState<string[]>([])
   const load = useCallback(() => {
@@ -287,11 +280,7 @@ function useUnchosenBuilds(): [string[], () => void] {
   return [names, load]
 }
 
-/**
- * Вкладка «Настройки → Графика»: общий выбор («Авто» по умолчанию) для новых
- * сборок. Просмотр ничего не сохраняет. Сыгранные сборки без своего выбора —
- * одной кнопкой «Оптимизировать мои сборки (N)» с подтверждением.
- */
+
 export function GlobalPresetPicker({ value, onPick }: { value: GfxChoice; onPick: (c: GfxChoice) => void }) {
   const t = useT()
   const hw = useHardware()
@@ -313,7 +302,7 @@ export function GlobalPresetPicker({ value, onPick }: { value: GfxChoice; onPick
       { title: t('Оптимизировать мои сборки'), confirmLabel: t('Оптимизировать'), danger: false },
     )
     if (!ok) return
-    // Выбор, а не установка: сам пресет встанет перед запуском каждой сборки.
+    
     const choice: GfxChoice = value === 'none' ? 'auto' : value
     if (demo()) {
       showToast(t('Сборок: {n} — графика встанет при их запуске', { n: unchosen.length }), 'ok')
@@ -357,7 +346,7 @@ const DEMO_STATE: GfxPresetState = {
   fresh: false,
   mods: true,
   shadersOk: true,
-  // Без замера цифр нет: демо не рисует «до и после», которых не было.
+  
   lastFps: null,
   beforeFps: null,
   skipped: [],
@@ -367,17 +356,14 @@ const DEMO_STATE: GfxPresetState = {
   custom: false,
 }
 
-/** Fabric пришёл в 1.14: на ванилле старше копию с модами-ускорителями не сделать. */
+
 function fabricFits(version: string): boolean {
   const [major, minor] = version.split('.').map((p) => Number.parseInt(p, 10))
   if (!Number.isFinite(major)) return false
   return major > 1 || (Number.isFinite(minor) && minor >= 14)
 }
 
-/**
- * Выбор, по которому живёт сборка: свой; общий («Авто» по умолчанию) — у новой
- * сборки и у той, что уже настроена общим; у сыгранной без выбора — «не трогать».
- */
+
 export function effectiveChoice(st: Pick<GfxPresetState, 'want' | 'fresh' | 'source'>, global: GfxChoice | null): GfxChoice {
   if (isGfxChoice(st.want)) return st.want
   if (st.fresh || st.source === 'global') return global ?? 'auto'
@@ -391,11 +377,7 @@ interface BuildProps {
   onChange: () => void
 }
 
-/**
- * Графика сборки поверх общего выбора. Ползунок только запоминает выбор —
- * мгновенно, без загрузок; моды, текстуры и options.txt ставятся перед
- * следующим запуском (lib/prelaunchCare.ts). «Вернуть как было» — сразу.
- */
+
 export function BuildGfxPresets({ profile, loader, version, onChange }: BuildProps) {
   const t = useT()
   const hw = useHardware()
@@ -434,7 +416,7 @@ export function BuildGfxPresets({ profile, loader, version, onChange }: BuildPro
 
   const pick = (c: GfxChoice) => {
     const before = state
-    // Мгновенно: ползунок двигается сразу, ядро только записывает выбор.
+    
     setState({ ...state, want: c, custom: false })
     if (demo()) return
     const my = ++seq.current
@@ -465,7 +447,7 @@ export function BuildGfxPresets({ profile, loader, version, onChange }: BuildPro
       .finally(() => setBusy(null))
   }
 
-  /** Ванилла моды не держит: рядом Fabric-копия той же версии с тем же выбором графики. */
+  
   const fabricCopy = () => {
     if (busy) return
     const taken = new Set(useProfiles.getState().profiles.map((p) => p.name))
@@ -474,7 +456,7 @@ export function BuildGfxPresets({ profile, loader, version, onChange }: BuildPro
     setBusy('copy')
     createProfile(copy, version, true, 'fabric', null)
       .then(async (p) => {
-        // Как и выбор на странице сборки: моды и графика встанут перед первым запуском копии.
+        
         await chooseGfxPreset(p.name, choice === 'none' ? 'auto' : choice).catch((e) => console.error('[gfx] copy', e))
         await useProfiles.getState().refresh()
         showToast(t('Готова сборка «{name}» с модами-ускорителями', { name: p.name }), 'ok')

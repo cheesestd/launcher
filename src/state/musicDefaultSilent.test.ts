@@ -88,8 +88,8 @@ const mus = await import('./music')
 const { useMusic } = mus
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-// Новый игрок ничего не нажимал: радио не включается само ни на старте, ни при показе окна (WEAK-11,
-// «лёгкий» лаунчер не должен играть сам). Выбор игрока запоминается и потом включает его.
+
+
 tauriPresent = true
 mus.initMusic()
 await wait(400)

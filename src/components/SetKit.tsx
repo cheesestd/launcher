@@ -2,17 +2,17 @@ import { createContext, useContext } from 'react'
 import type { ReactNode } from 'react'
 import { t } from '../i18n'
 
-/// Кирпичики экрана настроек: строка «название · управление», плита-группа,
-/// тумблер, сегменты и поиск по строкам. Вынесены отдельно,
-/// чтобы вложенные блоки (облако, общее хранилище) рисовались той же строкой.
 
-/* ---------- Поиск: строка сама решает, показываться ли ---------- */
+
+
+
+
 
 export const Query = createContext('')
 
 const norm = (s: string) => s.toLowerCase().replace(/ё/g, 'е')
 
-/// Search words are written in Russian; the translated set is added so a query in the interface language finds the row too.
+
 export const searchWords = (keys: string): string => (keys ? keys + ' ' + t(keys) : '')
 
 export function useMatch(text: string): boolean {
@@ -25,7 +25,7 @@ export function useMatch(text: string): boolean {
     .every((w) => hay.includes(w))
 }
 
-/* ---------- Кирпичики экрана ---------- */
+
 
 export function Group({ title, children }: { title?: string; children: ReactNode }) {
   return (
@@ -36,8 +36,8 @@ export function Group({ title, children }: { title?: string; children: ReactNode
   )
 }
 
-/// Строка настройки: название, одна строка пояснения (если без неё
-/// непонятно), управление справа. `keys` — слова для поиска сверх названия.
+
+
 export function Row({
   title,
   hint,
@@ -66,8 +66,8 @@ export function Row({
   )
 }
 
-/// Блок целиком (устройства, облако): показывается при поиске,
-/// только если запрос попал в его слова.
+
+
 export function Block({ keys, children }: { keys: string; children: ReactNode }) {
   return useMatch(searchWords(keys)) ? <>{children}</> : null
 }

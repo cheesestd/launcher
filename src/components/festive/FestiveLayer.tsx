@@ -10,27 +10,15 @@ import { GARLAND_CELL, GARLAND_ROWS, buildGarland, drawBulbs, drawGlow, type Gar
 import { onRenderGate, renderLive } from '../../lib/renderGate'
 import { burst, drawDrifts, drawFlakes, drawSparks, makeSnowfall, setSurfaces, stepSnowfall, stepSparks, type Snowfall, type Spark } from '../../lib/snowfall'
 
-import { PixelField } from '../lobby/PixelField'
-import { festiveLook } from './festiveBackdrop'
-
-/** Заставка запуска: праздничные лучи (вариант B) вместо зелёной сцены. */
-const WELCOME_LOOK = { ...festiveLook('b'), calm: true }
-
-// Фон лобби едет в том же чанке, что и слой: в карте предзагрузки стартового index нет лишних имён.
-
-/** Экранных пикселей в клетке снега. */
 const SNOW_CELL = 2
-/** Гирлянда не спешит: 24 кадров хватает бегущей волне. */
+
 const GARLAND_FPS = 24
-/** Drift redraws at most this often. */
+
 const DRIFT_MS = 200
 
 const reduced = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
-/**
- * Общий цикл кадров слоя: потолок кадров, пауза в трее, пока поверх идёт игра (renderGate)
- * и пока окно не в фокусе; «меньше движения» — один кадр.
- */
+
 function useFrames(draw: (t: number, dt: number) => void, fps: number, deps: unknown[]) {
   useEffect(() => {
     const still = reduced()
@@ -73,16 +61,15 @@ function useFrames(draw: (t: number, dt: number) => void, fps: number, deps: unk
       window.removeEventListener('blur', onBlur)
       window.removeEventListener('focus', onFocus)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps)
 }
 
-/** Кнопки и карточки, на которых копится снег. Окна (modal) выше слоя — их не трогаем. */
-// Только неподвижные плитки лобби: шапка рисуется на общем холсте и на прокручиваемых экранах отставала от кнопок (владелец 29.11).
-const CAP_TARGETS = '' // шапки на кнопках убраны: владелец 29.11 — «снег странно накладывается на кнопки»
+
+
+const CAP_TARGETS = '' 
 const MAX_CAPS = 24
 
-/** Внутри прокручиваемого блока шапка не успевает за кнопкой — такие пропускаем. */
+
 function inScroller(el: HTMLElement): boolean {
   for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
     const o = getComputedStyle(p).overflowY
@@ -101,10 +88,10 @@ function measureSurfaces(): { key: object; left: number; right: number; top: num
     if (inScroller(el)) continue
     const r = el.getBoundingClientRect()
     if (r.width < 48 || r.height < 24 || r.top < 52 || r.top > vh - 8) continue
-    // Кромка должна быть видна: не уехала под шапку экрана, не закрыта окном или оверлеем.
+    
     const hit = document.elementFromPoint(r.left + r.width / 2, r.top + 3)
     if (!hit || !(el === hit || el.contains(hit))) continue
-    // Срез угла кнопки — 5 px: шапка начинается за ним.
+    
     out.push({ key: el, left: Math.ceil((r.left + 4) / SNOW_CELL), right: Math.floor((r.right - 4) / SNOW_CELL), top: Math.round(r.top / SNOW_CELL) })
   }
   return out
@@ -113,10 +100,10 @@ function measureSurfaces(): { key: object; left: number; right: number; top: num
 function Snow({ scene }: { scene: FestiveScene }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const flakesRef = useRef<HTMLCanvasElement>(null)
-  // В лобби хлопья идут между фоном и плитками (внутри .hero-live), на остальных экранах — поверх окна.
+  
   const [host, setHost] = useState<Element | null>(null)
   useEffect(() => {
-    // Заставка запуска перекрывает лобби — пока она есть, хлопья идут за её карточкой.
+    
     const look = () => setHost(document.querySelector('.welcome') ?? document.querySelector('.hero-live'))
     look()
     const id = setInterval(look, 500)
@@ -151,7 +138,7 @@ function Snow({ scene }: { scene: FestiveScene }) {
         st.driftAt = -Infinity
       }
       const s = st.s
-      // Кромки кнопок перемеряем в том же цикле кадров, раз в 300 мс: снег стоит — и замер стоит.
+      
       if (t - st.measured > 300) {
         st.measured = t
         setSurfaces(s, measureSurfaces())
@@ -160,8 +147,8 @@ function Snow({ scene }: { scene: FestiveScene }) {
       const fireworks = scene === 'newyear'
       const leftover = !fireworks && st.sparks.length > 0
       if (leftover) st.sparks.length = 0
-      // The drift grows a fraction of a cell per landing, so a few redraws a second look the same. Redrawing this
-      // window-sized canvas every frame made the compositor redraw the whole window (the shop under it) every frame.
+      
+      
       const driftDue = s.dirty && !!st.drifts && t - st.driftAt >= DRIFT_MS
       if (driftDue && st.drifts) {
         drawDrifts(st.drifts.getContext('2d')!, s)
@@ -182,7 +169,7 @@ function Snow({ scene }: { scene: FestiveScene }) {
         fg.clearRect(0, 0, w, h)
         drawFlakes(fg, s)
       }
-      // Нет своего фона у экрана (магазин, гардероб) — хлопьев нет: поверх окна они закрывали бы содержимое.
+      
       if (fireworks) {
         if (t > st.nextBurst) {
           burst(st.sparks, w, h, s.rnd)
@@ -199,15 +186,14 @@ function Snow({ scene }: { scene: FestiveScene }) {
   const flakes = <canvas ref={flakesRef} className="fx-snow fx-flakes" aria-hidden="true" />
   return (
     <>
-      {/* Хлопья только в лобби, за плитками и персонажем; на экранах магазина, гардероба и списков их нет — не закрывают персонажа и кнопки (владелец 29.11). */}
+      {}
       {host ? createPortal(flakes, host) : null}
-      {host?.classList.contains('welcome') ? createPortal(<PixelField on look={WELCOME_LOOK} />, host) : null}
       <canvas ref={ref} className="fx-snow" />
     </>
   )
 }
 
-/** Препятствия шапки в клетках гирлянды: название по центру, «светофор» macOS, кнопки окна. */
+
 function titlebarBoxes(width: number) {
   const c = GARLAND_CELL
   const title = document.querySelector('.titlebar .tb-center')?.getBoundingClientRect()
@@ -271,7 +257,7 @@ function Garland() {
   )
 }
 
-/** Новогодняя тема поверх окна (lib/festive): гирлянда и снег (выключатель в настройках). */
+
 export function FestiveLayer() {
   const scene = useFestive(festiveActive)
   const snow = useSnowOn()

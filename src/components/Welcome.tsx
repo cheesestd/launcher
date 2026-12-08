@@ -4,19 +4,9 @@ import { useGameNick } from '../state/gameNick'
 import { useUi } from '../state/ui'
 import '../styles/pixel/welcome.css'
 import { Burst, Confetti, Rays } from './reward/RewardFx'
+import { PixelField } from './lobby/PixelField'
+import { accentBase, shade } from '../lib/accent'
 import { useT } from '../i18n'
-
-/**
- * Заставка при запуске: «С возвращением, <ник>» на зелёной сцене лобби
- * (правка владельца 23.09.2026: «чтобы чел чувствовал, что о нём заботятся»).
- * Первый запуск — «Добро пожаловать». Раз за запуск, ~2 с, клик пропускает.
- * Уходит пиксельным растворением: клетки гаснут волной от центра, на фронте
- * вспыхивают зелёным (как переход Arcania Lab).
- *
- * Первый запуск аккаунта Epoch — подарок новичку (26.09.2026): половина
- * фрагментов нимба, остаток докупается в магазине. Заставка держится дольше и
- * показывает вещь карточкой с полосой фрагментов.
- */
 
 const SEEN_KEY = 'm-welcomed'
 const HOLD_MS = 1700
@@ -45,16 +35,16 @@ export function Welcome() {
 
   useEffect(() => {
     if (!logged || shownThisRun) return
-    // Заставка встаёт сразу (слой выше #boot), чтобы лобби не мелькнуло, пока
-    // гаснет загрузочный экран. Отсчёт показа начнётся, когда #boot уйдёт.
+    
+    
     shownThisRun = true
     const isFirst = firstEver() || new URLSearchParams(location.search).get('welcome') === 'first'
     setFirst(isFirst)
     setPhase('in')
   }, [logged])
 
-  // Держим заставку положенное время только после того, как исчез #boot: иначе
-  // отсчёт съедался, пока загрузочный экран ещё сверху.
+  
+  
   useEffect(() => {
     if (phase !== 'in') return
     let hold: ReturnType<typeof setTimeout>
@@ -73,7 +63,7 @@ export function Welcome() {
     }
   }, [phase])
 
-  // Растворение: весь слой — холст, клетки стираются по порядку.
+  
   useEffect(() => {
     if (phase !== 'out') return
     const cv = canvas.current
@@ -92,6 +82,8 @@ export function Welcome() {
     const rows = Math.ceil(h / CELL)
     const cx = w / 2
     const cy = h / 2
+    const tone = first ? '#e8ae48' : accentBase()
+    const dim = shade(tone, -0.55)
     const order: number[] = []
     let max = 0
     for (let y = 0; y < rows; y++)
@@ -111,7 +103,7 @@ export function Welcome() {
           const at = (order[y * cols + x] / max) * DISSOLVE_MS
           if (t >= at + FLASH_MS) continue
           left++
-          ctx.fillStyle = t >= at ? '#3fbf5c' : '#155f2a'
+          ctx.fillStyle = t >= at ? tone : dim
           ctx.fillRect(x * CELL, y * CELL, CELL, CELL)
         }
       if (left) raf = requestAnimationFrame(tick)
@@ -119,7 +111,7 @@ export function Welcome() {
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [phase])
+  }, [phase, first])
 
   if (phase === 'off') return null
   const acc = getAccount()
@@ -127,8 +119,9 @@ export function Welcome() {
 
   return (
     <div className={'welcome is-' + phase} onClick={() => setPhase('out')} role="presentation">
+      <PixelField on sceneOnly stillScene />
       <canvas ref={canvas} className="welcome-cells" aria-hidden="true" />
-      {/* Первый вход — миг награды: лучи за логотипом, взрыв пикселей, конфетти. */}
+      {}
       {first && phase === 'in' ? (
         <>
           <Rays className="welcome-rays" />

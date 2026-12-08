@@ -1,5 +1,5 @@
-// Microsoft login by device code: the launcher shows a code, you type it at microsoft.com/link. The launcher never sees the password.
-// The core keeps the Microsoft token (msDevice*/msSession* commands). The UI gets only the nickname and uuid.
+
+
 import { create } from 'zustand'
 import { hasTauri } from '../ipc/tauri'
 import { msDevicePoll, msDeviceStart, msSessionCommit, msSessionRefresh, msSessionValidate, openUrl } from '../ipc/commands'
@@ -20,7 +20,7 @@ interface MsLoginState {
   userCode: string
   verifyUrl: string
   hint: string
-  /** Grows with every finished sign-in: the same licence again does not change the list. */
+  
   done: number
   set: (patch: Partial<MsLoginState>) => void
 }
@@ -72,7 +72,7 @@ export async function copyMsCode() {
 
 const maskNick = (e: unknown, nick: string) => (nick ? String(e).split(nick).join('<nick>') : String(e))
 
-// Microsoft refuses a device code it already redeemed or dropped; only a fresh code can finish the sign-in.
+
 const SPENT_DEVICE_CODE = /AADSTS70000\b/
 
 export async function startMsLogin(afterSpentCode = false) {
@@ -134,7 +134,7 @@ export async function startMsLogin(afterSpentCode = false) {
       netFails = 0
     } catch (e) {
       if (flow !== flowSeq) return
-      // Обрыв соединения посреди ожидания не должен убивать вход: код устройства жив 15 минут.
+      
       if (String(e).startsWith(CORE_NO_CONNECTION) && ++netFails <= MAX_POLL_NET_FAILS) {
         trackFailure('login', e, { provider: 'microsoft', step: 'poll_retry', attempt: netFails })
         pollTimer = setTimeout(() => void poll(), intervalMs)
@@ -181,7 +181,7 @@ export async function startMsLogin(afterSpentCode = false) {
   pollTimer = setTimeout(() => void poll(), intervalMs)
 }
 
-// Identifies a live licensed session. The token behind it stays in the core.
+
 export interface MsAuth {
   id: string
   uuid: string
@@ -204,7 +204,7 @@ async function refreshMsAccount(a: Account): Promise<MsAuth | null> {
   try {
     r = await msSessionRefresh(a.id)
   } catch {
-    // Microsoft unreachable: the stored session stays as it is.
+    
     return null
   }
   if (r.status === 'relogin') {
@@ -222,9 +222,9 @@ async function refreshMsAccount(a: Account): Promise<MsAuth | null> {
   return { id: a.id, uuid: r.uuid || a.uuid || '', xuid: r.xuid || a.xuid || '' }
 }
 
-// Past this the launch goes on with the stored token. Without a network the
-// renewal hangs on connect timeouts for a minute and more, and the game itself
-// says so if the session is refused.
+
+
+
 const RENEW_WAIT_MS = 6000
 
 function withinRenewWait<T>(work: Promise<T>): Promise<T | 'late'> {
@@ -235,17 +235,17 @@ function withinRenewWait<T>(work: Promise<T>): Promise<T | 'late'> {
   return Promise.race([work, late]).finally(() => clearTimeout(timer))
 }
 
-// A present token is not enough: MC tokens last a day while the launcher can sit
-// in the tray for longer, and the game would then fail joinServer with 401.
-//
-// `ahead`: renew a token that ends within this many ms, not only within the usual five minutes. The lobby asks for ten:
-// asked with the usual margin, a token with seven minutes left counted as fresh and the renewal did nothing (Н3).
+
+
+
+
+
 export async function ensureMsAuth(acc?: Account | null, ahead = 0): Promise<MsAuth | null> {
   const a = acc || getAccount()
   if (!a || a.kind !== 'microsoft' || !hasTauri()) return null
   if (msTokenFresh(a, ahead)) return authOf(a)
-  // The renewal is not cancelled: it keeps going and saves the new token for
-  // the next launch.
+  
+  
   const renewed = await withinRenewWait(renewMsAuth(a))
   if (renewed !== 'late') return renewed
   return hasLicenseSession(a) ? authOf(a) : null
@@ -258,7 +258,7 @@ async function renewMsAuth(a: Account): Promise<MsAuth | null> {
   try {
     const v = await msSessionValidate(a.id)
     if (v.status === 'ok') {
-      // Real expiry is unknown, so trust the validated token for a short window only.
+      
       patchAccount(a.id, { exp: Date.now() + 15 * 60 * 1000 })
       return authOf(a)
     }
@@ -268,7 +268,7 @@ async function renewMsAuth(a: Account): Promise<MsAuth | null> {
     }
     return null
   } catch {
-    // Offline: let the game report the session problem instead of blocking launch.
+    
     return authOf(a)
   }
 }

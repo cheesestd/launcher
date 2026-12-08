@@ -68,13 +68,13 @@ describe('fpsMods when Modrinth does not answer', () => {
     const { fpsMods } = await import('./versionBuild')
     const real = globalThis.fetch
     let asked = 0
-    // A connection that never answers: only the abort signal can end it.
+    
     globalThis.fetch = ((_: unknown, init?: { signal?: AbortSignal }) => {
       asked += 1
       return new Promise((_ok, fail) => init?.signal?.addEventListener('abort', () => fail(new Error('aborted'))))
     }) as typeof fetch
     const realTimeout = globalThis.setTimeout
-    // The 8 s wait runs at once here: the point is that it ends, not how long it is.
+    
     globalThis.setTimeout = ((fn: () => void) => realTimeout(fn, 0)) as typeof setTimeout
     try {
       expect(await fpsMods('1.20.1')).toBeNull()

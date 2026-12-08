@@ -15,7 +15,7 @@ export function SkinBody({
   model?: BodyModel
   height?: number
   fallback?: ReactNode
-  /** Поворот фигуры, рад. */
+  
   yaw?: number
 }) {
   const holder = useRef<HTMLSpanElement>(null)
@@ -44,8 +44,8 @@ export function SkinBody({
     return () => io.disconnect()
   }, [near])
 
-  // Неудача 3D-рендера чаще всего временная (контекст WebGL занят другой
-  // сценой): пробуем ещё дважды, а плоская заглушка стоит только в промежутке.
+  
+  
   const [tries, setTries] = useState(0)
   useEffect(() => setTries(0), [url, model, yaw])
   useEffect(() => {

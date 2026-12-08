@@ -1,5 +1,5 @@
-// The "Play" button: checks before launch, the core call, and what happens around the game. While the game runs, a presence pulse
-// (/friends/presence/heartbeat) is sent for friends, and the status goes to Discord. Launch statistics: telemetry.ts.
+
+
 import { hasTauri } from '../ipc/tauri'
 import { cancelLaunch, launchGame, launchProfile, loadProfileSettings, quickPlay, pinServerDat, raiseRunning, runningGames, rememberBeat, setTrayLastBuild, discordPresence as ipcDiscordPresence, openAntivirusSettings, openGameFolder } from '../ipc/commands'
 import { listenLaunchProgress } from '../ipc/events'
@@ -41,11 +41,7 @@ export { PL_STAGES, REPAIR_STAGES } from './launchView'
 
 const STAGE_IDX: Record<string, number> = { files: 0, assets: 2, java: 1, launch: 3, mod: 0, content: 3, pack: 0 }
 
-/**
- * Этап `pack` — ключ запуска платной сборки и её файлы. Под общей подписью
- * «Проверка файлов» сбой ключа выглядел как «нет интернета на проверке файлов»
- * (жалоба 17.11.2026, Arcania 2.0).
- */
+
 const stageLabel = (stage: string | undefined): string | null => (stage === 'pack' ? t('Ключ запуска сборки') : null)
 
 let session: { profile: string; server: string | null; serverName: string | null } | null = null
@@ -59,11 +55,7 @@ export function setGameSession(profile: string | null, server?: string | null, s
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(profile ? 'mc-started' : 'mc-stopped'))
 }
 
-/**
- * Куда игрок ушёл уже внутри игры: адрес приезжает из лога ядра, а не из
- * кнопки в лаунчере. Сессию правим на месте — «игра началась» второй раз не
- * случилось, поэтому событие mc-started здесь не шлётся.
- */
+
 export function updateSessionServer(server: string | null, serverName: string | null) {
   if (!session) return
   if (session.server === server && session.serverName === serverName) return
@@ -71,14 +63,7 @@ export function updateSessionServer(server: string | null, serverName: string | 
   heartbeat('playing')
 }
 
-/**
- * The page was built again while a game runs (the tray, an overlay card, a second start, a link):
- * the session lived in the page that is gone. Without it every beat said «lobby», the server
- * stopped counting the time that opens chests and the time cape, and the beat the core repeats
- * without a window was overwritten with a lobby one (11.11.2026). Whether a game runs is the
- * core's word; the server it is on comes back from the core's log (updateSessionServer). No
- * «mc-started»: the game did not start now, and nothing that waits for a start should run.
- */
+
 export function adoptRunningGame(running: readonly string[]) {
   if (session || launching || !running.length) return
   session = { profile: running[0], server: null, serverName: null }
@@ -86,18 +71,14 @@ export function adoptRunningGame(running: readonly string[]) {
   heartbeat()
 }
 
-/** Процесс успевает появиться в списке ядра не мгновенно — до этого верим сессии. */
+
 const SESSION_GRACE_MS = 3 * 60 * 1000
 
-/**
- * Сверка «в игре» с ядром: список процессов ведёт Rust, а не флаг во вьюхе.
- * Потерянное событие выхода раньше оставляло сессию навсегда — лаунчер в трее
- * продолжал бить «playing» и копить часы без запущенной игры.
- */
+
 export async function reconcileGameSession(): Promise<void> {
   if (!session || launching) return
-  // No core, no proof: a session that cannot be checked is dropped instead of
-  // beating "playing" until the daily cap on the server side.
+  
+  
   if (!hasTauri()) {
     setGameSession(null)
     heartbeat('lobby')
@@ -116,11 +97,7 @@ export async function reconcileGameSession(): Promise<void> {
 
 export const discordEnabled = () => localStorage.getItem('m-discord') !== '0'
 
-/**
- * Показывается ли прямо сейчас активность Epoch в Discord и на каком
- * аккаунте. Опыт за часы платится только за это время, поэтому сервер узнаёт
- * id из ответа ядра (READY-кадр сокета), а не со слов вьюхи.
- */
+
 export async function discordPresence(status?: string, server?: string | null): Promise<string> {
   if (!hasTauri() || !discordEnabled()) return ''
   const playing = status === 'playing'
@@ -128,28 +105,28 @@ export async function discordPresence(status?: string, server?: string | null): 
   const build = session ? session.profile : ''
   const pack = build ? useProfiles.getState().profiles.find((p) => p.name === build) : undefined
   const label = build || ''
-  // Discord only proxies https images; data: and local paths are silently ignored.
+  
   const icon = pack && pack.icon && pack.icon.startsWith('https://') ? pack.icon : ''
-  // Discord shows this to people of every language, so it is English regardless of the UI language.
+  
   const details = playing ? (label ? `Playing · ${label}` : 'In game') : 'In launcher'
   const addr = (session && session.server) || ''
   const place = (session && (session.serverName || session.server)) || server || ''
   const state = playing && place ? `Server: ${place}` : nick ? `Nick: ${nick}` : 'Epoch Launcher'
-  // Версия сборки уезжает в ссылку: принимающий лаунчер иначе знает только
-  // адрес и заходит тем, что у гостя выбрано сейчас.
+  
+  
   const joinUrl = playing && addr ? joinPageUrl(addr, (session && session.serverName) || null, pack && pack.version) : ''
   return ipcDiscordPresence(details, state, playing, icon, label, joinUrl, profileSlug())
     .then((st) => (st && st.userId) || '')
     .catch(() => '')
 }
 
-/** Дольше этого удар присутствия не ждёт ответа сокета Discord. */
+
 const PRESENCE_WAIT_MS = 2000
 
-/// Ник, под которым друга видно в самой игре: у лицензии Microsoft он свой, и
-/// без него список друзей называет человека именем, которого нет в игре.
-/// Без аккаунта не спрашивается: `effectiveNick` выдумал бы нового «Player1234»
-/// на каждый удар.
+
+
+
+
 function gameNick(): string {
   const acc = getAccount()
   return acc && acc.nick ? effectiveNick() : ''
@@ -158,7 +135,7 @@ function gameNick(): string {
 let sentBeat: string | null = null
 let sendingBeat: string | null = null
 
-/** The tray's «Играть» starts the build launched last. */
+
 function rememberTrayBuild(profile: string) {
   if (!hasTauri() || !profile) return
   void Promise.resolve(setTrayLastBuild(profile)).catch((e) => console.warn('[launch] tray build was not remembered', e))
@@ -169,22 +146,22 @@ export function heartbeat(status?: string, server?: string | null) {
   if (beat === 'playing' && session && (!status || status === 'lobby'))
     server = session.serverName || session.server
   const playing = beat === 'playing'
-  // Активность ставится до удара: сервер платит опыт за час, проведённый с
-  // видимой активностью, и id её аккаунта должен уехать этим же ударом. Ждать
-  // её дольше пары секунд нельзя: сокет Discord может висеть, а из-за него не
-  // должны пропадать игровые часы — они дороже одной дискорд-минуты.
+  
+  
+  
+  
   const presence = Promise.race([
     discordPresence(beat, server),
     new Promise<string>((resolve) => setTimeout(() => resolve(''), PRESENCE_WAIT_MS)),
   ])
   const build = (playing && session && session.profile) || null
   const pack = build ? useProfiles.getState().profiles.find((p) => p.name === build) : undefined
-  // Имя сборки придумал игрок — в телеметрию уходит слаг каталога или отпечаток.
+  
   const slug = build && hasTauri() ? loadProfileSettings(build).catch(() => null) : Promise.resolve(null)
   const liveMeta = slug.then((st) => ({
     build: buildTag(build, st?.catalogPackSlug || st?.modpackSlug),
     mc: (pack && pack.version) || null,
-    // Телеметрия живого онлайна: только сервер рейтинга или наш. Друзьям (ниже) уходит то, что человек им показывает.
+    
     server: playing && session ? publicServerLabel(session.server, server || session.serverName, []) : null,
   }))
   const catalogPack = slug.then((st) => (st?.catalogPackSlug || '').trim() || null)
@@ -193,8 +170,8 @@ export function heartbeat(status?: string, server?: string | null) {
     void liveMeta.then((meta) => liveBeat(liveStatus, meta))
     return
   }
-  // A signed-in launcher sends one request per beat: the launcher heartbeat rides inside
-  // the presence one instead of going out as a second request.
+  
+  
   void Promise.all([presence, liveMeta, catalogPack])
     .then(async ([discordUserId, meta, catalogSlug]) => {
       const state = {
@@ -206,8 +183,8 @@ export function heartbeat(status?: string, server?: string | null) {
         catalogPack: (playing && catalogSlug) || null,
         discordUserId: discordUserId || null,
       }
-      // Without a window during the game the core repeats this beat (the socket
-      // that carries presence otherwise is gone with the page).
+      
+      
       if (hasTauri()) void Promise.resolve(rememberBeat('/friends/presence/heartbeat', state)).catch((e) => console.warn('[launch] presence beat was not handed to the core', e))
       void rememberLiveBeat(liveStatus, meta).catch((e) => console.warn('[launch] online beat was not handed to the core', e))
       const key = beatKey(state)
@@ -228,28 +205,28 @@ export function heartbeat(status?: string, server?: string | null) {
     .catch(() => {})
 }
 
-/** With socket presence the state goes as an RPC on the same socket; any refusal sends it over HTTP. */
+
 async function presenceOverSocket(body: unknown): Promise<unknown> {
   if (!isPresenceTracked()) throw new Error('no socket presence')
   return realtimeRpc(PRESENCE_RPC, body)
 }
 
-/** A fresh socket has to hear the current state once, even when nothing changed since the last beat. */
+
 export function beatAfterReconnect() {
   sentBeat = null
   heartbeat('lobby')
 }
 
-/** An explicit request wins over the build's own memory in the core; only a slider value older versions kept here is still one, until it moves. */
+
 export function ramMbFor(profile: string): number {
   const legacy = pendingLegacyRamMb(profile)
   if (legacy) void adoptLegacyRam(profile)
   return legacy
 }
 
-/// Online servers verify the session either with Mojang (Microsoft licence) or with our
-/// Yggdrasil server via authlib-injector; without either the game runs offline.
-/// Only the account is named here — the core turns it into credentials.
+
+
+
 async function resolveAuth(profile: string | null, server?: string | null): Promise<{ nick: string; auth: LaunchAuth }> {
   const acc = getAccount()
   const offline: { nick: string; auth: LaunchAuth } = { nick: effectiveNick(), auth: { kind: 'offline' } }
@@ -264,7 +241,7 @@ async function resolveAuth(profile: string | null, server?: string | null): Prom
     if (!native && acc && !isEpochKind(acc.kind)) showToast(t('{where}: заходим с аккаунтом Epoch', { where }))
     return epochAuth(offline.nick)
   }
-  // A live token is required, not just a stored one: Minecraft session tokens expire after a day.
+  
   if (acc && kind === 'microsoft') {
     const ms = await ensureMsAuth(acc)
     if (ms) return { nick: acc.nick, auth: { kind: 'microsoft', accountId: ms.id, uuid: ms.uuid, xuid: ms.xuid } }
@@ -289,7 +266,7 @@ async function resolveAuth(profile: string | null, server?: string | null): Prom
   return epochAuth(offline.nick)
 }
 
-/// The HD skin lives on the Epoch profile, so only a Epoch session carries it into the game.
+
 async function epochAuth(nick: string): Promise<{ nick: string; auth: LaunchAuth }> {
   return { nick, auth: { kind: 'epoch' } }
 }
@@ -300,7 +277,7 @@ async function profileNeedsEpochAuth(profile: string | null): Promise<boolean> {
   return !!st && (requiresEpochAuth(st.catalogPackSlug) || requiresEpochAuth(st.modpackSlug))
 }
 
-/// The core names the antivirus in Russian; the match runs on the raw text, before translation.
+
 const ANTIVIRUS_BLOCK = /антивирус/i
 
 async function explainAntivirusBlock(raw: string) {
@@ -318,7 +295,7 @@ async function explainAntivirusBlock(raw: string) {
 
 export function showLaunchError(e: unknown) {
   const msg = String(e && (e as Error).message ? (e as Error).message : e).replace(/^Error:\s*/, '')
-  // A launch the user called off is not a failure and must not raise a red toast.
+  
   if (/^Запуск отменён/.test(msg)) return
   surfaceLaunchFailure()
   if (ANTIVIRUS_BLOCK.test(msg)) {
@@ -333,14 +310,14 @@ const setLaunching = (next: boolean) => {
   launching = next
   setLaunchBusy(next)
 }
-/// True from the moment Play is pressed until the core has answered: background work (the launcher's own
-/// update download) waits for this to be over.
+
+
 export const launchInProgress = () => launching
-/// Растёт при каждом «Отменить»: запуск, который ещё ждал входа, по нему видит отмену и не зовёт ядро.
+
 let cancelEpoch = 0
 const CANCELLED_TEXT = CORE_LAUNCH_CANCELLED
-/// doJoin resolves with the core's answer; this sentinel means the game was
-/// never started, so callers must not report "заходим на сервер".
+
+
 export const JOIN_SKIPPED = 'launch-skipped'
 
 export const joinStarted = (res: unknown) => res !== JOIN_SKIPPED
@@ -348,8 +325,8 @@ export const joinStarted = (res: unknown) => res !== JOIN_SKIPPED
 const RELAUNCH_SAME_KEY = 'relaunch-same-build'
 const RELAUNCH_OTHER_KEY = 'relaunch-other-build'
 
-/// A second copy is allowed, but the user must see what they are getting into:
-/// the same build shares its saves between both processes.
+
+
 function confirmSecondCopy(profile: string): Promise<boolean> {
   const list = useGame.getState().list
   if (!list.length) return Promise.resolve(true)
@@ -381,7 +358,7 @@ export function joinWithAuth(
     return Promise.resolve(JOIN_SKIPPED)
   }
   const running = useGame.getState().list
-  // A build that is already running is never asked about: the core raises its window.
+  
   if (!opts?.confirmed && running.length && !running.includes(profile))
     return confirmSecondCopy(profile).then((ok) => (ok ? doJoin(profile, world, server, serverName) : JOIN_SKIPPED))
   return doJoin(profile, world, server, serverName)
@@ -392,7 +369,7 @@ function doJoin(profile: string, world: string | null, server: string | null, se
     showToast(t('Игра уже запускается'))
     return Promise.resolve(JOIN_SKIPPED)
   }
-  // Same reason as in doLaunch: no core means no game and no way to notice it ended.
+  
   if (!hasTauri()) return Promise.resolve(JOIN_SKIPPED)
   setLaunching(true)
   const before = gameSession()
@@ -427,11 +404,11 @@ function doJoin(profile: string, world: string | null, server: string | null, se
       return quickPlay(profile, a.nick, ramMbFor(profile), world, server, a.auth, Math.round(performance.now() - clickedAt))
     })
     .then((res) => {
-      // The build was already running (or already starting): its window came forward, nothing new started.
+      
       const not = notLaunched(res)
       if (not) {
         useGame.getState().addRunning(profile)
-        // The session that was there is the truer one: it knows the server this game is on.
+        
         if (before && before.profile === profile) setGameSession(before.profile, before.server, before.serverName)
         const say = notLaunchedNotice(not, { running: t('Игра уже запущена'), starting: t('Игра уже запускается') })
         if (say) showToast(say)
@@ -448,7 +425,7 @@ function doJoin(profile: string, world: string | null, server: string | null, se
       setGameSession(null)
       heartbeat('lobby')
       if (String(e).includes(CANCELLED_TEXT)) throw e
-      // Быстрый вход (мир / сервер) раньше не оставлял в телеметрии ничего.
+      
       const fail = launchFailure(e, stage, [
         [profile, '<build>'],
         [world, '<world>'],
@@ -472,11 +449,7 @@ function doJoin(profile: string, world: string | null, server: string | null, se
     })
 }
 
-/**
- * A quick join leaves no trace in the in-game list, so a player who drops out
- * has no way back. Both pins rewrite servers.dat, so they run one after
- * another: concurrent writes would lose one of the entries.
- */
+
 function pinJoinedServer(profile: string, server: string | null, serverName?: string | null) {
   if (!server || !hasTauri()) {
     void pinAutoAdd(profile).finally(() => pinHostServer(profile))
@@ -498,15 +471,9 @@ export function pinHostServer(profile: string) {
   } catch {}
 }
 
-/*
- * Окно лаунчера после старта игры. Раньше оно пряталось (выгружалось) через 1,2 с после запуска JVM:
- * сборка с модами открывается минутами, и игрок оставался без лаунчера и без игры, а зависшая игра
- * держала кнопку «Остановить» (обращения 13.11.2026). Теперь лаунчер ждёт окно игры (ядро шлёт
- * game-window), карточка запуска показывает ожидание и «Остановить», а через 4 минуты без окна ядро
- * возвращает лаунчер и спрашивает (game-stuck).
- */
+
 let waitingWindow = ''
-/** Окно, показанное раньше, чем ответ на запуск дошёл до страницы: такие сборки не ждём. */
+
 const shownEarly = new Map<string, number>()
 const EARLY_WINDOW_MS = 10_000
 
@@ -515,7 +482,7 @@ const closeWaitingCard = (profile: string) => {
   if (ui.prelaunch.waiting === profile) ui.setPrelaunch({ open: false, waiting: '' })
 }
 
-/** Запуск прошёл: ждать окно игры, затем применить режим окна лаунчера. `card` — показывать ожидание в карточке запуска. */
+
 export function awaitGameWindow(profile: string, card: boolean) {
   const early = shownEarly.get(profile)
   shownEarly.delete(profile)
@@ -536,7 +503,7 @@ export function awaitGameWindow(profile: string, card: boolean) {
   }
 }
 
-/** Ядро: игра показала окно. */
+
 export function gameWindowShown(profile: string) {
   if (waitingWindow !== profile) {
     shownEarly.set(profile, Date.now())
@@ -547,14 +514,14 @@ export function gameWindowShown(profile: string) {
   applyLaunchWindowMode()
 }
 
-/** Игра закончилась (вылет, выход, остановка) раньше, чем показала окно: ждать нечего. */
+
 export function gameWindowNever(profile: string) {
   shownEarly.delete(profile)
   if (waitingWindow === profile) waitingWindow = ''
   closeWaitingCard(profile)
 }
 
-/** Кнопка карточки во время ожидания окна. */
+
 export function stopWaitingGame(profile: string) {
   gameWindowNever(profile)
   stopRunningGame(profile)
@@ -569,8 +536,8 @@ export function realLaunch(name: string) {
   const running = useGame.getState().list
   if (running.length) {
     const prof = name || useProfiles.getState().selected || 'default'
-    // The same build is never started twice: the core raises its window, so there is nothing to confirm
-    // and nothing to prepare - no update of a pack that is in use, no graphics care, no sign-in.
+    
+    
     if (running.includes(prof)) {
       void raiseRunning(prof)
         .then((outcome) => {
@@ -590,8 +557,8 @@ export function realLaunch(name: string) {
 }
 
 let checkingRoom = false
-/// The launch downloads before it starts: with no room on the disk it would fail halfway, so
-/// the player is told the numbers first.
+
+
 function launchWithRoom(name: string) {
   if (checkingRoom) return
   checkingRoom = true
@@ -621,10 +588,10 @@ function doLaunch(name: string) {
   } catch (e) {
     console.warn('[launch] last-played mark was not saved', e)
   }
-  // Without the core there is no game process to watch: the session flag would
-  // never be cleared, and every later beat reports "playing" forever. The server
-  // measures those beats itself, so one stuck flag farms hours the player never
-  // played (dark_eremite, 18.08.2026: 18 h counted locally against 70 h on the site).
+  
+  
+  
+  
   if (!hasTauri()) {
     setLaunching(false)
     return
@@ -635,7 +602,7 @@ function doLaunch(name: string) {
   } catch {}
   const pinProf = name || useProfiles.getState().selected || ''
   void pinAutoAdd(pinProf).finally(() => pinHostServer(pinProf))
-  // The subscription can resolve after the launch finished; unsubscribe explicitly or it leaks.
+  
   let unlisten: UnlistenFn | null = null
   let finished = false
   const stopProgress = () => {
@@ -643,7 +610,7 @@ function doLaunch(name: string) {
     if (unlisten) unlisten()
     unlisten = null
   }
-  // Этап, на котором запуск сорвался, уходит в телеметрию вместе с ошибкой.
+  
   let lastStage = 'prepare'
   listenLaunchProgress((p) => {
     if (p.stage) lastStage = String(p.stage).slice(0, 24)
@@ -655,7 +622,7 @@ function doLaunch(name: string) {
   })
   const prof = name || useProfiles.getState().selected
   const epoch = cancelEpoch
-  // Sign-in runs next to the build's update and care instead of after them (launchPlan.ts).
+  
   const inv = prepareLaunch({
     freshen: () => Promise.resolve(),
     care: () => import('./prelaunchCare').then((m) => m.prelaunchCareAndLook(prof || null)),
@@ -669,15 +636,15 @@ function doLaunch(name: string) {
       : launchGame('latest', a.nick, false, ramMbFor('default'), a.auth, prepMs)
   })
   const launched = prof ? useProfiles.getState().profiles.find((p) => p.name === prof) : null
-  // Имя своей сборки — личное (аудит 24.09.2026): в событие идёт слаг каталога
-  // или отпечаток имени.
+  
+  
   const launchInfo: Record<string, string> = {
     build: prof ? buildTag(prof) || 'default' : 'default',
     mc: (launched && launched.version) || 'latest',
     loader: (launched && (launched.loader || (launched.fabric ? 'fabric' : 'vanilla'))) || 'vanilla',
     ...launchAttribution('other'),
   }
-  // Read when reported, not up front: the update before the launch changes the pack version.
+  
   const packInfo = (): Promise<Record<string, string>> => prof
     ? loadProfileSettings(prof)
         .then((s) => {
@@ -693,14 +660,14 @@ function doLaunch(name: string) {
     : Promise.resolve({})
   inv
     .then((res) => {
-      // The build was already running (or already starting): its window came forward, nothing new
-      // started, so no launch is counted and no "game started" is announced.
+      
+      
       const not = notLaunched(res)
       if (not) {
         stopProgress()
         setPrelaunch({ open: false })
         if (not !== 'starting') useGame.getState().addRunning(prof || 'default')
-        // The session that was there is the truer one: it knows the server this game is on.
+        
         if (sessionBefore && sessionBefore.profile === name)
           setGameSession(sessionBefore.profile, sessionBefore.server, sessionBefore.serverName)
         const say = notLaunchedNotice(not, { running: t('Игра уже запущена'), starting: t('Игра уже запускается') })
@@ -713,13 +680,13 @@ function doLaunch(name: string) {
       window.dispatchEvent(new Event('epoch-game-started'))
       stopProgress()
       showToast(t('Игра запущена'))
-      // The launcher hides when the game shows its window, not 1.2 s after the start (reports 13.11.2026).
+      
       awaitGameWindow(prof || 'default', true)
     })
     .catch((err) => {
       stopProgress()
-      // The core unwinds a cancelled launch later, when the card and the flag
-      // may already belong to the next launch.
+      
+      
       if (epoch !== cancelEpoch) return
       setPrelaunch({ open: false })
       setGameSession(null)
@@ -729,7 +696,7 @@ function doLaunch(name: string) {
         [prof, '<build>'],
         [effectiveNick(), '<nick>'],
       ])
-      // Ключи провала — первыми: старый сервер оставляет только первые 12.
+      
       const failData = { code: fail.code, kind: fail.kind, stage: fail.stage }
       void packInfo().then((pack) => {
         trackTimed('game_launch', launchStartedAt, { ...failData, ...launchInfo, ...pack, ...(host ? { host } : {}) }, false)
@@ -751,7 +718,7 @@ function doLaunch(name: string) {
         return
       }
       if (prof) {
-        // One button for what the player can mend, instead of a red line to read.
+        
         void import('./launchFix')
           .then(async (m) => {
             const fix = m.classifyLaunchError(text)
@@ -771,18 +738,13 @@ function doLaunch(name: string) {
 
 let plTimer: ReturnType<typeof setInterval> | null = null
 
-/**
- * Opens the launch window on the press, before a preparation that can take long on a poor
- * connection (the version build, FPS mods, the cosmetics mod). It cancels like a launch: a second
- * Play or the button in the window. `wanted` turns false on a cancel, for work with more steps to
- * skip, and a cancelled preparation never starts the game. `null` means cancelled.
- */
+
 export async function withLaunchPrep<T>(sub: string, work: (wanted: () => boolean) => Promise<T>): Promise<{ value: T } | null> {
   const epoch = cancelEpoch
   const wanted = () => epoch === cancelEpoch
   const setPrelaunch = useUi.getState().setPrelaunch
   setPrelaunch({ open: true, sub, stage: 0, pct: 2, msg: t('Готовимся…'), mode: 'launch' })
-  // The subscription can resolve after the work finished; unsubscribe explicitly or it leaks.
+  
   let unlisten: UnlistenFn | null = null
   let finished = false
   const stopProgress = () => {
@@ -790,7 +752,7 @@ export async function withLaunchPrep<T>(sub: string, work: (wanted: () => boolea
     if (unlisten) unlisten()
     unlisten = null
   }
-  // A server join has no window of its own: when it runs inside the work, its progress shows here.
+  
   listenLaunchProgress((p) => {
     if (wanted()) setPrelaunch({ stage: STAGE_IDX[p.stage] ?? 0, pct: p.pct, msg: p.msg, ...(p.stage ? { label: stageLabel(p.stage) } : {}) })
   }).then((u) => {
@@ -839,8 +801,8 @@ export function cancelPrelaunch() {
   cancelEpoch++
   if (plTimer) clearInterval(plTimer)
   const ui = useUi.getState()
-  // A repair reports its own outcome once the core unwinds; announcing anything
-  // here would race it with a second toast.
+  
+  
   const repair = ui.prelaunch.mode === 'repair'
   if (hasTauri()) cancelLaunch().catch((e) => console.warn('[launch] the core did not confirm the cancel', e))
   if (repair) {

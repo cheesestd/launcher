@@ -315,6 +315,61 @@ pub async fn ms_validate(token: String) -> Result<Value, String> {
     }))
 }
 
+pub async fn ms_profile(account_id: &str) -> Result<Value, String> {
+    let id = valid_id(account_id)?;
+    let mut status = 0u16;
+    let mut value = Value::Null;
+    for attempt in 0..2 {
+        let token = mc_token(id).ok_or("Нет сохранённой сессии Microsoft")?;
+        let response = http()
+            .get("https://api.minecraftservices.com/minecraft/profile")
+            .bearer_auth(&token)
+            .send()
+            .await
+            .map_err(|e| net_err(&e))?;
+        status = response.status().as_u16();
+        value = response.json().await.unwrap_or(Value::Null);
+        if status != 401 || attempt == 1 || ms_session_refresh(id).await.is_err() {
+            break;
+        }
+    }
+    if !(200..300).contains(&status) {
+        return Err(format!("Профиль Minecraft не получен (HTTP {status})"));
+    }
+    let https = |url: &str| url.replacen("http://", "https://", 1);
+    let capes = value["capes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|cape| {
+            let url = cape["url"].as_str()?;
+            Some(serde_json::json!({
+                "id": cape["id"].as_str().unwrap_or(""),
+                "alias": cape["alias"].as_str().unwrap_or(""),
+                "url": https(url),
+                "active": cape["state"]
+                    .as_str()
+                    .is_some_and(|state| state.eq_ignore_ascii_case("ACTIVE")),
+            }))
+        })
+        .collect::<Vec<_>>();
+    let skin = value["skins"]
+        .as_array()
+        .and_then(|list| {
+            list.iter()
+                .find(|item| item["state"].as_str() == Some("ACTIVE"))
+        })
+        .and_then(|item| item["url"].as_str())
+        .map(https);
+    Ok(serde_json::json!({
+        "uuid": value["id"].as_str().unwrap_or(""),
+        "nick": value["name"].as_str().unwrap_or(""),
+        "skin": skin,
+        "slim": false,
+        "capes": capes,
+    }))
+}
+
 const GRANT_GONE: [&str; 8] = [
     "aadsts70000",
     "aadsts70008",

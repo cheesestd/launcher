@@ -48,7 +48,7 @@ export async function installFromLibrary(card: WallpaperCard): Promise<number | 
     const r = await api<{ downloads?: number }>(itemPath(card.id) + '/installed', { method: 'POST' })
     return typeof r?.downloads === 'number' ? r.downloads : card.downloads + 1
   } catch (e) {
-    // The wallpaper is already on disk and set; a lost counter bump is not worth a toast.
+    
     console.warn('[wallpapers] installed counter', e)
     return card.downloads + 1
   }

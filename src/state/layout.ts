@@ -1,11 +1,7 @@
 import { create } from 'zustand'
 import { readPref, writePref } from '../lib/prefs'
 
-/**
- * Раскладка окна (07.10.2026): «Лобби» — нынешняя, с персонажем и верхней
- * полосой; «Классика» — старая, с боковой панелью разделов и главной с героем
- * последней сборки. Разделы настроек живут в обеих раскладках.
- */
+
 export type Layout = 'lobby' | 'classic'
 
 const fromUrl = (): Layout | null => {

@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test'
 import { currentHold, registerUnloadHold, watchHolds } from './unloadHold'
 
-// Вход → вердикт: окно нельзя выгружать, пока в странице идёт установка или звонок,
-// и оно должно уйти само, как только они закончились.
+
+
 test('the window waits for page-only work and hears when it ends', () => {
   let installing = true
   let calling = false

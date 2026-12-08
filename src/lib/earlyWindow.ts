@@ -1,13 +1,13 @@
-// The window for a build with several loading-screen mods. Forge/NeoForge open only the one named in
-// config/fml.toml; a single such mod is named by the core before the start, several are the
-// player's choice. Loaded with import() on the core's event, never at startup.
+
+
+
 import { t } from '../i18n'
 import { hasTauri } from '../ipc/tauri'
 import { openProfileFolder } from '../ipc/commands'
 import type { EarlyWindowNotice } from '../ipc/events'
 import { uiChoice } from '../state/confirm'
 
-/// One answer per build and set of mods: a new loading-screen mod in the build asks again.
+
 export const earlyWindowKey = (n: EarlyWindowNotice) => `early-window:${n.profile}:${[...n.mods].sort().join('|')}`
 
 export async function explainEarlyWindow(n: EarlyWindowNotice): Promise<void> {
@@ -19,7 +19,7 @@ export async function explainEarlyWindow(n: EarlyWindowNotice): Promise<void> {
     ),
     {
       title: t('Несколько экранов загрузки'),
-      // «Больше не спрашивать» sticks only with the confirm, so the confirm is the plain «got it».
+      
       confirmLabel: t('Хорошо'),
       cancelLabel: t('Открыть папку сборки'),
       danger: false,

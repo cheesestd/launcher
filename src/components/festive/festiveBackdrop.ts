@@ -1,12 +1,6 @@
 import type { FieldLook } from '../lobby/PixelField'
 
-/**
- * Фон лобби в новогоднюю тему — тот же приём, что у обычного лобби (лучи из центра, свет за
- * героем, редкие квадраты), только в праздничных красках и плоско. Два вида:
- *  a — «Тёплый свет ёлки»: синие ночные лучи, золотой центр, две пиксельные ёлки и подарки;
- *  b — «Праздничные лучи»: лучи красный / зелёный, золотой центр.
- * Снизу у обоих сугроб. Рисуется один раз на размер окна (PixelField.base).
- */
+
 
 export type FestiveBackdrop = 'a' | 'b'
 
@@ -40,7 +34,7 @@ function rays(g: G, W: number, H: number, colors: (i: number) => string, count: 
     g.fill()
   }
   g.restore()
-  // Лучи гаснут к краям — как в обычном лобби, кнопки по краям читаются.
+  
   const v = g.createRadialGradient(cx, cy, R * 0.05, cx, cy, R * 0.8)
   v.addColorStop(0, 'rgba(4,8,24,0)')
   v.addColorStop(1, 'rgba(4,8,24,' + fade + ')')
@@ -70,7 +64,7 @@ function squares(g: G, W: number, H: number, dpr: number, tint: string) {
 
 const BANK = ['#f2f6ff', '#cdd9f3', '#9fb2df']
 
-/** Низкий ступенчатый сугроб по нижней кромке. */
+
 function bank(g: G, W: number, H: number, u: number) {
   for (let x = 0; x * u < W; x++) {
     const h = 2 + Math.round(Math.sin(x * 0.21) * 0.9 + Math.sin(x * 0.07 + 1.3) * 0.9)
@@ -86,7 +80,7 @@ function bank(g: G, W: number, H: number, u: number) {
 
 const LIGHTS = ['#ff5a4a', '#ffd25a', '#fff0c8', '#ff8a3a']
 
-/** Ёлка из клеток по u: ярусы, огоньки по диагонали, звезда, ствол. cx, base — центр и низ в пикселях. */
+
 function tree(g: G, cx: number, base: number, u: number, scale: number) {
   const s = Math.max(2, Math.round(u * scale))
   const tiers = 6
@@ -97,7 +91,7 @@ function tree(g: G, cx: number, base: number, u: number, scale: number) {
     g.fillRect(Math.round(cx + x * s), Math.round(base - (rows + 3) * s + y * s), w * s, h * s)
   }
   glow(g, cx, base - rows * s * 0.55, rows * s * 0.9, 0.3)
-  // Ствол.
+  
   px(-1, rows, '#6b3f22', 3, 3)
   px(1, rows, '#4d2c17', 1, 3)
   for (let t = 0; t < tiers; t++) {
@@ -114,13 +108,13 @@ function tree(g: G, cx: number, base: number, u: number, scale: number) {
       }
     }
   }
-  // Звезда.
+  
   px(0, -1, '#ffe27a', 1, 3)
   px(-1, 0, '#ffe27a', 3, 1)
   px(0, 0, '#fffbe0')
 }
 
-/** Подарок: коробка w×h клеток с лентой. */
+
 function present(g: G, x: number, y: number, w: number, h: number, u: number, body: string, ribbon: string) {
   g.fillStyle = body
   g.fillRect(x, y - h * u, w * u, h * u)
@@ -142,7 +136,7 @@ function paintA(W: number, H: number, dpr: number) {
   glow(g, W / 2, H * 0.5, Math.hypot(W, H) * 0.4, 0.9)
   squares(g, W, H, dpr, '190,215,255')
   const ground = H - 3 * u
-  // Большая ёлка чуть левее центра, маленькая справа; подарки под ними.
+  
   tree(g, W * 0.205, ground, u, 1)
   tree(g, W * 0.8, ground, u, 0.6)
   bank(g, W, H, u)
@@ -167,18 +161,14 @@ function paintB(W: number, H: number, dpr: number) {
   return c
 }
 
-/** Вид сцены лобби в новогоднюю тему; выбран b — праздничные лучи (владелец 29.11). В DEV ?bg=a показывает ёлки. */
+
 export function festiveLook(v: FestiveBackdrop): FieldLook {
   return v === 'b'
     ? { tone: '#b01c30', paint: paintB, colors: ['#ffd25a', '#fff0c8', '#ff8a3a'], wave: '255,214,120' }
     : { tone: '#2f63c9', paint: paintA, colors: ['#ff5a4a', '#ffd25a', '#ff5a4a', '#ffd25a', '#4fa8ff'], wave: '190,215,255' }
 }
 
-/**
- * Праздничные краски — только для фона по умолчанию. Свой фон игрока (загруженная картинка или
- * выбранная из галереи) остаётся под снегом и гирляндой: в 2.17 праздничный вид его затирал,
- * и игрок видел чужие лучи вместо своего фона (баг 03.12.2026, «фон съебался»).
- */
+
 export const winterLook = (picture: string | null, festive: FieldLook): FieldLook | undefined => (picture ? undefined : festive)
 
 export function backdropFlag(): FestiveBackdrop {

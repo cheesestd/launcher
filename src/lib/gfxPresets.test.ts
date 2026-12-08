@@ -9,7 +9,7 @@ mock.module('./prefs', () => ({
 
 const { GFX_PRESETS, epicAllowed, forBattery, globalChoice, presetChunks, presetVideo, recommendPreset, resolveChoice, setGlobalChoice, stepDown } = await import('./gfxPresets')
 
-/** Ключи и значения, которые пропускает ядро (engine/game/fpsboost.rs, VIDEO_KEYS и video_value_ok). */
+
 const CORE_KEYS = new Set([
   'graphicsMode', 'fancyGraphics', 'graphicsPreset', 'renderDistance', 'simulationDistance',
   'entityDistanceScaling', 'entityShadows', 'particles', 'ao', 'mipmapLevels', 'biomeBlendRadius',
@@ -26,7 +26,7 @@ describe('options.txt пресетов проходит фильтр ядра ц
   for (const id of GFX_PRESETS)
     test(id, () => {
       const rows = presetVideo(id, FHD)
-      // Один чужой ключ — и ядро молча ставит общий набор вместо пресета.
+      
       for (const [k, v] of rows) {
         expect(CORE_KEYS.has(k), `${id}: ключ ${k} ядро отбросит`).toBe(true)
         expect(coreValueOk(v), `${id}: значение ${k}=${v} ядро отбросит`).toBe(true)

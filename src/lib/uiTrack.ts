@@ -1,28 +1,10 @@
-// Clicks and views for statistics: one listener on the document. The event has the screen, the block and a short button label (digits replaced with #),
-// no chat text. Sending is done by telemetry.ts, if statistics are not turned off.
+
+
 import { track, telemetryEnabled } from './telemetry'
 import { CLICKABLE, describeClick } from './uiClick'
 import type { TrackNode } from './uiClick'
 
-/**
- * Аналитика кликов: один делегированный слушатель на document (как initSounds),
- * который превращает любой клик по кнопке, ссылке или карточке в `ui_click`.
- *
- * Разметка, которую читает слушатель (всё необязательно):
- * - `data-track="play"` — имя элемента. Без него берётся aria-label / title /
- *   текст кнопки (не больше 40 символов, цифры → #).
- * - `data-id="slug"` / `data-kind="pack|mode|server|build|mod|..."` / `data-pos="3"`
- *   — что за объект под карточкой и на каком она месте. Ищется и у предков.
- * - `data-section="foryou"` — блок экрана (ищется у ближайшего предка).
- * - `data-src="hub_card"` — источник действия: запоминается и уходит в
- *   game_launch / server_join / catalog_install как `source`.
- * - `data-mode="BEDWARS"` — режим, внутри которого кликнули (у предка).
- * - `data-badge="popular"` — плашка на карточке (у предка): «Берут чаще всего», «выгодно».
- * - `data-private` — внутри такого блока текст кнопок не собирается (ники,
- *   названия чатов); `data-notrack` — клик не пишется вовсе.
- *
- * Никаких пользовательских текстов: ни чатов, ни отзывов, ни поисковых строк.
- */
+
 
 export type LaunchSource =
   | 'lobby_play'
@@ -39,18 +21,18 @@ export type LaunchSource =
   | 'deeplink'
   | 'other'
 
-/** Один и тот же элемент чаще раза в 400 мс — дребезг, а не второй клик. */
+
 const DEDUPE_MS = 400
 
-/** Клик-источник живёт 20 секунд: дольше это уже не причина запуска. */
+
 const SOURCE_TTL_MS = 20_000
 
-/** Потолок кликов за сессию: защита базы от залипшей мыши и автокликера. */
+
 const SESSION_CAP = 3000
 
-// ---------------------------------------------------------------------------
-// Источник действия: последняя «значимая» карточка/кнопка и режим, из которого
-// выбрали то, что сейчас стоит в лобби.
+
+
+
 
 interface Intent {
   src: string
@@ -67,7 +49,7 @@ export function noteIntent(src: string, extra?: { id?: string; kind?: string; mo
   lastIntent = { src, ...extra, at: Date.now() }
 }
 
-/** Источник для события действия: свежий клик с data-src, иначе запасной. */
+
 export function actionSource(fallback: LaunchSource | string = 'other'): { source: string; mode?: string; srcId?: string } {
   const it = lastIntent
   if (it && Date.now() - it.at <= SOURCE_TTL_MS) {
@@ -79,7 +61,7 @@ export function actionSource(fallback: LaunchSource | string = 'other'): { sourc
   return { source: fallback }
 }
 
-/** Лобби запомнило выбор: откуда он пришёл, чтобы «Играть» потом знал происхождение. */
+
 export function rememberLobbyOrigin() {
   const it = lastIntent
   const origin = it && Date.now() - it.at <= SOURCE_TTL_MS ? { src: it.src, mode: it.mode, id: it.id } : { src: 'other' }
@@ -97,7 +79,7 @@ export function lobbyOrigin(): { src: string; mode?: string; id?: string } | nul
   }
 }
 
-/** Поля события для game_launch / server_join: источник + происхождение выбора в лобби. */
+
 export function launchAttribution(fallback: LaunchSource = 'other'): Record<string, string> {
   const a = actionSource(fallback)
   const out: Record<string, string> = { source: a.source }
@@ -111,9 +93,9 @@ export function launchAttribution(fallback: LaunchSource = 'other'): Record<stri
   return out
 }
 
-// ---------------------------------------------------------------------------
-// Показы карточек (для CTR «Рекомендуем» / «Для тебя» / режимов): одно событие
-// на блок со списком id, не чаще раза в сессию на один и тот же набор.
+
+
+
 
 const seenImpressions = new Set<string>()
 
@@ -133,7 +115,7 @@ export function trackImpression(section: string, ids: (string | null | undefined
   track('impression', { section: section.slice(0, 32), screen: (screen || currentScreen()).slice(0, 24), ids: joined, n: list.length })
 }
 
-// ---------------------------------------------------------------------------
+
 
 let screenOf: () => string = () => 'unknown'
 const currentScreen = () => {
@@ -176,16 +158,13 @@ function onClick(e: MouseEvent) {
 
 const INIT_FLAG = '__epochUiTrackInit'
 
-/**
- * Включает сбор кликов и `screen_view` на каждую смену экрана.
- * `getScreen` — текущий экран; `subscribeScreen` — подписка на его смену.
- */
+
 export function initUiTracking(getScreen: () => string, subscribeScreen?: (cb: (s: string, prev: string) => void) => () => void) {
   screenOf = getScreen
   const w = window as unknown as Record<string, boolean>
   if (w[INIT_FLAG]) return
   w[INIT_FLAG] = true
-  // Capture: карточка может остановить всплытие, а клик всё равно был.
+  
   document.addEventListener('click', onClick, true)
   const unsub = subscribeScreen?.((s, prev) => {
     if (s !== prev) track('screen_view', { screen: s, from: prev })

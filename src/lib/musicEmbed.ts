@@ -184,13 +184,13 @@ function mount(l: MusicLink) {
   el.setAttribute('aria-hidden', 'true')
   el.allow = 'autoplay; encrypted-media'
   el.referrerPolicy = 'strict-origin-when-cross-origin'
-  // Players refuse to start in a frame that is display:none or smaller than
-  // 200x200, so the frame keeps a real size and is moved off screen instead.
+  
+  
   el.style.cssText = 'position:fixed;left:-10000px;top:0;width:320px;height:200px;border:0;opacity:0;pointer-events:none'
   el.addEventListener('load', () => {
     if (frame !== el || ready || l.service !== 'youtube') return
-    // The YouTube player answers only after it is told who listens, and it
-    // drops the message while it is still booting.
+    
+    
     handshake = setInterval(() => send({ event: 'listening', ...CHANNEL }), HANDSHAKE_MS)
   })
   el.src = playerUrl(l)
@@ -228,7 +228,7 @@ export function embedStop() {
   soundId = null
 }
 
-/** Moves inside the playlist. False at its edge, so the caller moves on to its own next source. */
+
 export function embedStep(dir: 1 | -1): boolean {
   if (!ready || !link || at < 0) return false
   if (dir === 1 ? !hasNext() : at === 0) return false

@@ -2,7 +2,7 @@ export type Wait = (ms: number) => Promise<void>
 
 const sleep: Wait = (ms) => new Promise((ok) => setTimeout(ok, ms))
 
-/** The answer if it comes within `ms`, otherwise what `instead` gives; `instead` is not asked once the answer is in. */
+
 export function answerOr<T>(answer: Promise<T>, ms: number, instead: () => T | Promise<T>, wait: Wait = sleep): Promise<T> {
   let settled = false
   const marked = answer.finally(() => {
@@ -23,11 +23,7 @@ export interface LookWaits {
   outfitMs: number
 }
 
-/**
- * The look in two stages. `first` never waits longer than the slower of the two
- * limits: a stalled skin answer is stood in for by the skin found by nick, a
- * stalled outfit by no outfit. `full` is the real look and replaces `first`.
- */
+
 export function lookStages<S extends object, O extends object>(
   parts: LookParts<S, O>,
   waits: LookWaits,

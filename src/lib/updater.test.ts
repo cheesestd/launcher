@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
 
-// Скачанное обновление живёт на диске у ядра, а не в памяти окна (R2 ревью 27.10.2026):
-// новая страница его подхватывает, не качает заново, а выход ставит готовое.
+
+
 const realTimeout = globalThis.setTimeout
-// «Через 15 с тишины» в тесте — сразу.
+
 globalThis.setTimeout = ((fn: () => void, ms?: number) => realTimeout(fn, (ms ?? 0) >= 10_000 ? 0 : ms)) as typeof setTimeout
 Object.defineProperty(globalThis, 'localStorage', {
   value: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
@@ -47,7 +47,7 @@ mock.module('../ipc/commands', () => ({
   },
   updateStaged: async () => staged,
   updateStableReturnStage: async () => null,
-  // Патча в этих сценариях нет: обычный путь.
+  
   updateDeltaStage: async () => {
     calls.deltaAsked++
     return null
@@ -166,7 +166,7 @@ describe('обновление лаунчера лежит на диске у я
     expect(calls.pluginDownload, 'скачанное плагином пропало бы вместе с окном').toBe(0)
   })
 
-  // С3 второго ревью: патч пробовался дважды за проход — окно, а потом ещё раз ядро, когда стало качать установщик.
+  
   test('патч пробуется один раз за проход: после него ядру велено сразу взять установщик', async () => {
     await U.bootUpdate()
     await settle()

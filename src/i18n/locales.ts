@@ -26,7 +26,7 @@ export const FALLBACK_LOCALE: Locale = 'en'
 
 const CODES = new Set<string>(LOCALES.map((l) => l.code))
 
-/// Belarusian and Kazakh readers get Russian: there is no separate table for them.
+
 const RUSSIAN_READERS = new Set(['ru', 'be', 'kk'])
 
 export const isLocale = (v: unknown): v is Locale => typeof v === 'string' && CODES.has(v)

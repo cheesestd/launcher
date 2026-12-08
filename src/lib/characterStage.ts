@@ -1,9 +1,9 @@
-// Shared scene of the 3D character (light, pose).
+
 import { SKINS_API } from './skinsApi'
 import type { SkinAnimId } from '../vendor/mine3d'
 
-/// Общее для всех сцен с персонажем: гардероб и главная показывают одну и ту же
-/// фигуру, и свет, покой и набор движений у них не должны расходиться.
+
+
 
 export const EPOCH_LIGHT = {
   keyAzimuthDeg: 52,
@@ -30,15 +30,15 @@ export const IDLE_SHOW_GAP_MAX = 5000
 
 export const between = (min: number, max: number) => min + Math.random() * (max - min)
 
-/** Кадр гардероба. */
+
 export const FULL_FILL_Y = 0.44
-/** Центр тела в координатах кадра (-1…1). */
+
 export const FULL_OFFSET_Y = -0.1
 
-/** Сколько поворота даёт пиксель движения мыши. */
+
 export const TURN_PER_PIXEL = 0.012
 
-/** Скин по нику: тот же источник, что у головы, — настоящая текстура Mojang. */
+
 export const nickSkinUrl = (nick: string) => SKINS_API + '/skin/' + encodeURIComponent(nick)
 
 export function releaseEngine(engine: { dispose(): void }): void {
@@ -56,13 +56,13 @@ export function paintStill(engine: { start(): void; stop(): void }): void {
 
 type Ndc = { minX: number; maxX: number; minY: number; maxY: number }
 
-/** Где встаёт ник: по центру тела и над самой высокой точкой кадра. */
+
 export function tagBox(r: { ndc: Ndc; outfit?: Ndc }): { minX: number; maxX: number; maxY: number } {
   const top = Math.max(r.ndc.maxY, r.outfit ? r.outfit.maxY : r.ndc.maxY)
   return { minX: r.ndc.minX, maxX: r.ndc.maxX, maxY: Math.min(top, 0.9) }
 }
 
-/** Кадр фигуры лобби — в lib/lobbyFrame: его же читает стартовая заглушка (LobbyFigure). */
+
 export { lobbyFrame } from './lobbyFrame'
 
 export const LOBBY_HIT_WIDTH = 1.5

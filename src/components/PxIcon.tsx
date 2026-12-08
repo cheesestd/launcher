@@ -1,15 +1,7 @@
 import type { CSSProperties } from 'react'
 import { pxRects, pxSize, PX_NAMES } from './pxArt'
 
-/**
- * Пиксельный значок. Рисунки — в `pxArt.ts`; здесь только отрисовка.
- *
- *   <PxIcon name="clock" />            — встроенный svg (12×12 клеток)
- *   <Icon id="i-clock" />              — то же через общий спрайт
- *
- * `crispEdges` не даёт браузеру сглаживать стыки клеток. Цвет «c» берётся из
- * `color` родителя — крестик в красной кнопке красный, галочка в зелёной зелёная.
- */
+
 export function PxIcon({
   name,
   size,
@@ -51,11 +43,7 @@ function PxBody({ name }: { name: string }) {
   )
 }
 
-/**
- * Символы для спрайта: `#i-<имя>` на каждый рисунок. Общий `Icon` ссылается на
- * них через <use>, поэтому все старые места `Icon id="i-…"` стали пиксельными
- * без правки разметки.
- */
+
 export function PxSymbols() {
   return (
     <>

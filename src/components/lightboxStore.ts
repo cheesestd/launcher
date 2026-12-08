@@ -1,5 +1,5 @@
-// Which picture the viewer shows. It lives apart from the viewer (ImageLightbox.tsx), which is a lazy chunk:
-// any screen may open a picture, but the viewer's code is needed only once one is opened.
+
+
 import { create } from 'zustand'
 import type { PictureRef } from '../ipc/commands'
 

@@ -19,10 +19,7 @@ import { realLaunch, startPrelaunch } from '../lib/launch'
 import { stopRunningGame, useGame } from '../state/game'
 import { tx, useT } from '../i18n'
 
-/**
- * Home of the old layout: the screen the launcher had before 2.0 — a hero with the last build and
- * its play button over the live wallpaper and every build below it.
- */
+
 export function ClassicHome({ on }: { on: boolean }) {
   const t = useT()
   const profiles = useProfiles((s) => s.profiles)

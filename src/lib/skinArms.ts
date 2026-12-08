@@ -27,9 +27,9 @@ type Pixel = [number, number, number, number]
 
 export type SkinPixels = (area: SkinArea) => Pixel[]
 
-/// Columns the slim model does not have: on an Alex-type skin they are mostly
-/// transparent or one flat colour (usually black), on a Steve-type skin they
-/// hold real arm pixels.
+
+
+
 export function slimFromPixels(width: number, height: number, read: SkinPixels): boolean {
   if (height < width) return false
   const px = AREAS_UNUSED_BY_SLIM.flatMap(read)

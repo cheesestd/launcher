@@ -1,7 +1,7 @@
 export type DayPhase = 'dawn' | 'day' | 'dusk' | 'night'
 export type Season = 'halloween' | 'winter' | 'newyear'
 
-/// Local hours on the player's clock: 5–8 dawn, 8–18 day, 18–21 dusk, otherwise night.
+
 export function dayPhase(d: Date): DayPhase {
   const h = d.getHours()
   if (h >= 5 && h < 8) return 'dawn'
@@ -10,7 +10,7 @@ export function dayPhase(d: Date): DayPhase {
   return 'night'
 }
 
-/// Fireworks around New Year win over the winter snow they fall inside.
+
 export function seasonOf(d: Date): Season | null {
   const m = d.getMonth() + 1
   const day = d.getDate()
@@ -20,8 +20,8 @@ export function seasonOf(d: Date): Season | null {
   return null
 }
 
-/// Pixel particle look per season: colours come from the theme where possible.
-/// `sparks` are firework colours; a season without them has no fireworks.
+
+
 export interface ParticleStyle {
   colors: string[]
   size: [number, number]
@@ -41,7 +41,7 @@ export function particleStyle(s: Season): ParticleStyle {
     case 'halloween':
       return { colors: ['#ff8a1f', '#e86a0c', '#3a2a1a'], size: [3, 6], fall: [10, 26], drift: 22, count: 26, sparks: [] }
     case 'newyear':
-      // Fireworks go off inside the winter snow, they do not stop it.
+      
       return { ...SNOW, sparks: ['#ffd84a', '#ff5ca8', '#5cd6ff', '#7dff6a'] }
   }
 }

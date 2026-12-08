@@ -3,11 +3,7 @@ import { radioOn, useMusic } from '../../state/music'
 import { useT } from '../../i18n'
 import '../../styles/pixel/radio.css'
 
-/**
- * Радио лобби, как в Brawl Stars: музыка либо играет, либо нет. Один тумблер
- * вместо плеера — встроенный плейлист идёт по кругу сам (docs/MUSIC.md).
- * Когда радио играет, рядом с иконкой пляшут три пиксельных столбика.
- */
+
 export function RadioToggle() {
   const t = useT()
   const on = useMusic((s) => radioOn(s))

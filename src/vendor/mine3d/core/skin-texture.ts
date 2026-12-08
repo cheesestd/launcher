@@ -1,13 +1,10 @@
-// Санитизация canvas-скина и настройка CanvasTexture для skin3d
+
 import { ClampToEdgeWrapping, NearestFilter, SRGBColorSpace, type CanvasTexture } from "three";
 
-/** Порог: обнуляем только полностью прозрачные тексели (alpha==0 или шум экспорта) */
+
 const SANITIZE_ALPHA_THRESHOLD = 1;
 
-/**
- * Обнуляет RGB и alpha только у полностью прозрачных текселей.
- * Не трогает полупрозрачные края overlay — агрессивный порог 128 давал артефакты на outer-слое.
- */
+
 export function sanitizeSkinCanvas(canvas: HTMLCanvasElement): void {
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) return;
@@ -28,10 +25,7 @@ export function sanitizeSkinCanvas(canvas: HTMLCanvasElement): void {
   ctx.putImageData(imgData, 0, 0);
 }
 
-/**
- * Параметры CanvasTexture для Minecraft-скина — pixel-perfect, без mip/dilate.
- * Совместимо с skin3d Render.recreateSkinTexture + ColorManagement.enabled.
- */
+
 export function configureSkinCanvasTexture(texture: CanvasTexture): void {
   texture.magFilter = NearestFilter;
   texture.minFilter = NearestFilter;
@@ -43,10 +37,7 @@ export function configureSkinCanvasTexture(texture: CanvasTexture): void {
   texture.needsUpdate = true;
 }
 
-/**
- * Для полностью прозрачных текселей копирует RGB от ближайшего непрозрачного соседа, alpha остаётся 0.
- * Убирает белую/тёмную кайму при выборке на границе UV-островов (overlay и inner).
- */
+
 export function padTextureEdgeRGB(canvas: HTMLCanvasElement): void {
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) return;
@@ -88,16 +79,10 @@ export function padTextureEdgeRGB(canvas: HTMLCanvasElement): void {
   ctx.putImageData(imgData, 0, 0);
 }
 
-// broken — do not use: любой dilate overlay на этом атласе даёт белые артефакты (outline/strips)
-// на outer-слое; outer-текстура должна оставаться pristine после sanitize.
 
-/**
- * Копия атласа для inner-слоя: у прозрачных текселей, что касаются непрозрачных,
- * цвет соседа и alpha 255. Inner-меш непрозрачный и alpha не читает, а прозрачный
- * тексель после sanitize чёрный: на краю грани MSAA и фильтр выбирают соседний
- * тексель, и по телу идут чёрные полосы (у скинов без второго слоя их ничто не
- * прикрывает). Outer-слой берёт исходный атлас: ему нужна настоящая прозрачность.
- */
+
+
+
 export function bleedInnerCanvas(source: HTMLCanvasElement): HTMLCanvasElement | null {
   const copy = document.createElement("canvas");
   copy.width = source.width;
@@ -114,7 +99,7 @@ export function bleedInnerCanvas(source: HTMLCanvasElement): HTMLCanvasElement |
   return copy;
 }
 
-/** Чистая часть bleedInnerCanvas: пиксели в RGBA, радиус один тексель. */
+
 export function bleedTransparentRGB(
   src: Uint8ClampedArray,
   out: Uint8ClampedArray,

@@ -13,7 +13,7 @@ import { uiConfirm } from '../state/confirm'
 import { signOut } from '../lib/session'
 import { useT } from '../i18n'
 
-/** Ширина меню (.acc-menu): по ней меню прижимается к правому краю окна. */
+
 const ACC_MENU_W = 330
 
 export function AccountMenu({
@@ -43,8 +43,8 @@ export function AccountMenu({
     const el = chipRef.current
     if (el) {
       const r = el.getBoundingClientRect()
-      // Кнопка аккаунта теперь в верхней полосе справа (23.09.2026): меню
-      // открывается под ней и не вылезает за правый край окна. Снизу — как было.
+      
+      
       const left = Math.max(8, Math.min(r.left, window.innerWidth - ACC_MENU_W - 8))
       setPos(
         r.top < window.innerHeight / 2
@@ -63,8 +63,8 @@ export function AccountMenu({
     return () => document.removeEventListener('keydown', onKey)
   }, [open, onClose])
 
-  // Меню уходит в body: у сайдбара срез угла (clip-path), и всё, что вылезает
-  // за его край, обрезалось — меню шириной 284px показывалось наполовину.
+  
+  
   return createPortal(
     <>
       <div
@@ -126,13 +126,10 @@ export function AccountMenu({
                 title={t('Выйти из аккаунта')}
                 onClick={async (e) => {
                   e.stopPropagation()
-                  // Убрать аккаунт = выйти из него (правка владельца 23.09.2026:
-                  // отдельной «Выйти из Epoch» больше нет).
+                  
+                  
                   if (await uiConfirm(t('Выйти из аккаунта «{nick}»?', { nick: a.nick }), { confirmLabel: t('Выйти') })) {
                     remove(a.id)
-                    // Экран входа нужен только когда не осталось ни одного аккаунта.
-                    // Иначе удаление одного аккаунта выкидывало из лаунчера, хотя
-                    // другие игровые аккаунты ещё были в списке.
                     if (!useAccounts.getState().list.length) signOut()
                   }
                 }}

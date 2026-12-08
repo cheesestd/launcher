@@ -23,7 +23,7 @@ export function candidateMeta(c: Pick<MoveCandidate, 'launcher' | 'loader' | 've
   return c.launcher + ' · ' + loader + ' ' + c.version
 }
 
-/** «Prism Launcher» / «Prism Launcher и Modrinth App» / «Prism Launcher, MultiMC и Modrinth App». */
+
 export function launchersText(list: Pick<MoveCandidate, 'launcher'>[]): string {
   const names = [...new Set(list.map((x) => x.launcher))]
   if (names.length <= 1) return names[0] || ''
@@ -34,7 +34,7 @@ export function totalBytes(list: Pick<MoveCandidate, 'bytes'>[]): number {
   return list.reduce((s, x) => s + (x.bytes || 0), 0)
 }
 
-/** Вопрос перед переносом: что уедет и что станет с исходником. */
+
 export function confirmText(list: MoveCandidate[]): string {
   const n = list.length + ' ' + plural(list.length, t('сборку'), t('сборки'), t('сборок'))
   const where = launchersText(list)
@@ -43,13 +43,13 @@ export function confirmText(list: MoveCandidate[]): string {
 
 export type RowResult = { kind: 'ok'; outcome: MoveOutcome } | { kind: 'error'; text: string }
 
-/** Короткая отметка строки после переноса. */
+
 export function rowVerdict(r: RowResult): string {
   if (r.kind === 'error') return t('Не перенесли')
   return t('Скопировали')
 }
 
-/** Итог пачки: сколько перенесли и что делать с остальными. */
+
 export function batchSummary(results: RowResult[]): { text: string; kind: 'ok' | 'error' } {
   const ok = results.filter((r) => r.kind === 'ok').length
   const failed = results.length - ok
@@ -59,17 +59,14 @@ export function batchSummary(results: RowResult[]): { text: string; kind: 'ok' |
   return { text: t('{head}. Не вышло: {n} — причина под сборкой', { head, n: failed }), kind: 'error' }
 }
 
-/**
- * Whether Move can be pressed and what holds the button. A game from the build is never closed;
- * the source launcher holds the button only until the player lets Epoch close it.
- */
+
 export function moveGate(blockers: MoveBlocker[], autoClose: boolean): { ok: boolean; holder: string } {
   const holding = blockers.filter((b) => b.game || !autoClose)
   if (!holding.length) return { ok: true, holder: '' }
   return { ok: false, holder: launchersText(holding.map((b) => ({ launcher: tx(b.label) }))) }
 }
 
-/** Ядро отвечает строкой ошибки; из Error берём сообщение, остальное — как есть. */
+
 export function errorText(err: unknown): string {
   const text = err instanceof Error ? err.message : String(err ?? '')
   return text.trim() ? tx(text.trim()) : t('Перенос прервался. Сборка не тронута — повтори')

@@ -39,8 +39,8 @@ import {
 
 const half = () => 0.5
 
-// Вход → вердикт. Токен сокета уходит только на наш адрес: иначе подменённый
-// ответ увёл бы его на чужой хост, а выключенный realtime не должен подключаться.
+
+
 const grants: Array<[string, unknown, boolean]> = [
   ['сервер выключил realtime', { enabled: false }, false],
   ['пустой ответ', null, false],
@@ -66,8 +66,8 @@ test('адрес анонимного сокета входа проходит �
   expect(ownSocketUrl(REALTIME_SOCKET_URL)).toBe(REALTIME_SOCKET_URL)
 })
 
-// Вход → вердикт для параметров токена: сервер молча выбрасывает неверный
-// параметр, поэтому неверный не отправляется вовсе, а верные доходят все.
+
+
 const tokenPaths: Array<[string, Parameters<typeof realtimeTokenPath>[0], string]> = [
   ['старый сервер ничего не ждёт: без данных путь прежний', {}, '/realtime/token'],
   [
@@ -93,7 +93,7 @@ for (const [name, info, path] of tokenPaths) {
   })
 }
 
-// Пинок принимается только из личного канала и только с известной темой.
+
 const pokes: Array<[string, unknown, unknown, ReturnType<typeof pokeTopic>]> = [
   ['друзья', 'personal:#42', { t: 'friends' }, 'friends'],
   ['статус друга: сервер шлёт его отдельно от сообщений', 'personal:#42', { t: 'presence' }, 'presence'],
@@ -115,9 +115,9 @@ for (const [name, channel, data, topic] of pokes) {
   })
 }
 
-// Вход → вердикт: публикация с данными применяется сама, и слушатели, которые
-// умеют только перезапрашивать, молчат. Толчок без данных (старый сервер) обязан
-// дать один запрос, иначе изменение так и не дойдёт до экрана.
+
+
+
 const carried: Array<[string, RealtimeTopic, unknown, boolean]> = [
   ['статус друга с данными', 'presence', { t: 'presence', u: { id: 'u1', status: 'online', server: null, at: 1 } }, true],
   ['статус друга толчком (старый сервер)', 'presence', { t: 'presence' }, false],
@@ -142,9 +142,9 @@ const sub = (channel: string, recovered = false): ServerSub => ({ channel, recov
 
 const URL_OK = 'wss://api.epoch.net/v2/realtime/connection/websocket'
 
-// Вход → вердикт: таймер HTTP-сердцебиения можно остановить, только если последний
-// токен прямо разрешил присутствие по сокету. Старый сервер поля не знает — таймер
-// обязан остаться, иначе игрок пропадёт у друзей и перестанут идти часы.
+
+
+
 const grantPresence: Array<[string, unknown, boolean]> = [
   ['раскатка включила присутствие', { enabled: true, url: URL_OK, token: 'jwt', presence: true }, true],
   ['раскатка не включила', { enabled: true, url: URL_OK, token: 'jwt', presence: false }, false],
@@ -159,8 +159,8 @@ for (const [name, input, want] of grantPresence) {
   })
 }
 
-// Вход → вердикт для режима присутствия: каждый токен решает заново (доля раскатки
-// меняется на сервере в любой момент), публикация отката выключает режим сразу.
+
+
 const modes: Array<[string, Parameters<typeof presenceModeAfter>[0], boolean]> = [
   ['токен с presence:true', { kind: 'grant', presence: true }, true],
   ['токен без присутствия (старый сервер или вне доли)', { kind: 'grant', presence: false }, false],
@@ -180,7 +180,7 @@ test('после отката следующий токен с presence:true в�
   expect(socketPresence(true, afterGrant)).toBe(true)
 })
 
-// Вход → вердикт: таймер останавливается только при живом сокете И разрешении в токене.
+
 const timerStops: Array<[string, boolean, boolean, boolean]> = [
   ['сокет жив, presence:true — таймер стоит', true, true, true],
   ['сокет жив, presence нет — таймер идёт', true, false, false],
@@ -194,8 +194,8 @@ for (const [name, live, mode, want] of timerStops) {
   })
 }
 
-// Вход → вердикт для публикаций в lp: принимается только откат присутствия,
-// всё остальное из этого канала игнорируется.
+
+
 const rollbacks: Array<[string, unknown, unknown, boolean]> = [
   ['откат', 'lp:3', { t: 'realtime', presence: false }, true],
   ['presence:true в lp: не откат', 'lp:3', { t: 'realtime', presence: true }, false],
@@ -215,8 +215,8 @@ test('публикации lp: других типов не превращают
   for (const t of ['friends', 'presence', 'account', 'realtime']) expect(pokeTopic('lp:3', { t })).toBeNull()
 })
 
-// Вход → вердикт для догона после подключения: личный канал, который восстановил
-// пропущенное из истории, догона не требует; всё остальное — один догон.
+
+
 const catchUps: Array<[string, ServerSub[], boolean]> = [
   ['первое подключение', [sub('personal:#42')], true],
   ['переподключение с восстановлением', [sub('personal:#42', true), sub('lp:1')], false],
@@ -236,8 +236,8 @@ test('догон зовёт каждого слушателя один раз, �
   expect(catchUpListeners([new Set([a, b]), new Set([a])])).toEqual([a, b])
 })
 
-// Вход → вердикт для ретрансляции в оверлей: туда уходят только друзья и
-// состояние сокета; конверты звонков и всё прочее остаются в главном окне.
+
+
 const relays: Array<[string, unknown, ReturnType<typeof readRelayMessage>]> = [
   ['состояние сокета', { kind: 'live', live: true }, { kind: 'live', live: true }],
   ['состояние строкой отвергается', { kind: 'live', live: 'true' }, null],
@@ -294,7 +294,7 @@ test('ошибка при живом realtime повторяется с нара
   expect(friendsPollDelayMs(true, POLL_BASE_MS, 2, false, () => 1, false), 'the window grows to twice the safety interval').toBe(240_000)
 })
 
-// roll -> wait. Every launcher loses the socket at the same moment when the realtime server restarts.
+
 const spreads: Array<[(r: () => number) => number, number, number, string]> = [
   [fallbackDelayMs, 0, 0, 'the luckiest launcher falls back to HTTP at once'],
   [fallbackDelayMs, 1, FALLBACK_SPREAD_MS, 'the last one a whole spread later'],
@@ -307,8 +307,8 @@ for (const [fn, roll, want, why] of spreads) {
   })
 }
 
-// Вход → вердикт для таймера опроса по теме: при живом сокете таймера нет вовсе,
-// без сокета темп прежний.
+
+
 const paces: Array<[string, boolean, number, number | null]> = [
   ['без realtime частый опрос как был', false, 5_000, 5_000],
   ['без realtime редкий опрос как был', false, 600_000, 600_000],
@@ -330,9 +330,9 @@ test('при живом realtime таймер экрана не стреляет
   expect(refreshDue(true)).toBe(false)
 })
 
-// Вход → вердикт для ожидания оплаты: без сокета прежние 5 с / 3 с; с сокетом
-// ждём толчка account, а редкая проверка страхует сервер, который ещё не
-// объявляет выдачу доступа.
+
+
+
 const purchase: Array<[string, boolean, number, number]> = [
   ['без сокета как был', false, 5_000, 5_000],
   ['без сокета подписка как была', false, 3_000, 3_000],
@@ -346,8 +346,8 @@ for (const [name, live, every, want] of purchase) {
   })
 }
 
-// Вход → вердикт для канала входа по коду: анонимно подписаться можно только на
-// канал входа правильной формы, иначе ответ сервера уводил бы в чужие каналы.
+
+
 const loginChannels: Array<[string, unknown, string | null]> = [
   ['правильный канал', 'login:0123456789abcdef0123456789abcdef', 'login:0123456789abcdef0123456789abcdef'],
   ['старый сервер без канала', undefined, null],
@@ -378,8 +378,8 @@ for (const [name, channel, data, want] of loginPushes) {
   })
 }
 
-// Вход → вердикт для опроса входа: без сокета темп сервера, с подпиской —
-// страховка раз в 15 с, но не чаще, чем просит сервер.
+
+
 const loginPaces: Array<[string, boolean, number, number]> = [
   ['без подписки темп сервера', false, 3_000, 3_000],
   ['с подпиской страховка', true, 3_000, LOGIN_SAFETY_POLL_MS],
@@ -435,10 +435,10 @@ test('пинок после повтора снова стреляет сраз�
 
 type Resource = 'party' | 'friends/poll' | 'friends+requests+rooms' | 'overlay list'
 
-// Вход → вердикт: сокет × окно × ресурс → интервал опроса. Сокет жив — только страховка
-// от потерянной публикации (10 мин, скрытое окно ×4): 120 с от 23 тысяч лаунчеров давали
-// ~75 запросов в секунду к /v2/party; сокета нет — прежний темп до миллисекунды, иначе
-// без сокета данные перестанут обновляться или польётся лишний опрос.
+
+
+
+
 const schedule: Array<[string, Resource, boolean, boolean, boolean, number | null]> = [
   ['пати с сокетом: страховка 10 мин', 'party', true, false, true, 600_000],
   ['пати с сокетом без пати: та же страховка', 'party', true, false, false, 600_000],
@@ -456,8 +456,8 @@ for (const [name, , live, hidden, busy, want] of schedule) {
   })
 }
 
-// Вход → вердикт для тика таймера экрана друзей и оверлея: без сокета каждый тик, как
-// раньше; с сокетом — только когда с прошлого запроса прошла страховка.
+
+
 const due: Array<[string, Resource, boolean, boolean, number, boolean]> = [
   ['без сокета тик сразу после запроса', 'friends+requests+rooms', false, false, 0, true],
   ['без сокета в скрытом окне тоже', 'overlay list', false, true, 0, true],
@@ -480,8 +480,8 @@ test('страховка из контракта: 60–120 с в видимом 
   expect(safetyPollMs(true)).toBe(safetyPollMs(false) * 4)
 })
 
-// Вход → вердикт для ответа /party: старый rev той же пати отбрасывается, иначе ответ,
-// собранный до изменения, откатит уже применённое состояние.
+
+
 const revs: Array<[string, { id: string; rev: number } | null, { id: string; rev: number } | null, boolean]> = [
   ['ответ с меньшим rev той же пати — старый', { id: 'p1', rev: 5 }, { id: 'p1', rev: 4 }, true],
   ['тот же rev (изменилось только приглашение) — применяем', { id: 'p1', rev: 5 }, { id: 'p1', rev: 5 }, false],
@@ -527,7 +527,7 @@ function harness(live: boolean, allowed = true) {
 
 type Harness = ReturnType<typeof harness>
 
-// Вход → вердикт: сокет × событие → сколько запросов уходит.
+
 const refreshCases: Array<[string, boolean, (h: Harness) => Promise<void>, number]> = [
   [
     'без сокета каждый тик — запрос, как раньше',

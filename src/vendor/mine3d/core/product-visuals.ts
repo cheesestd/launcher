@@ -1,4 +1,4 @@
-// Продуктовый визуал сцены — свет, пол, тени и безопасная настройка материалов skin3d
+
 import type { SkinObject } from "skin3d";
 import {
   NeutralToneMapping,
@@ -33,18 +33,18 @@ import { bleedInnerCanvas, configureSkinCanvasTexture } from "./skin-texture";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { LightSettings } from "../types";
 
-/** Уровень пола — нижняя точка ног skin3d PlayerObject */
+
 export const FLOOR_Y = -16;
 
 const DEG2RAD = Math.PI / 180;
 const RAD2DEG = 180 / Math.PI;
 
-/** Дефолтные значения key-света (сверху-слева — заметные self-shadows на торсе/руках) */
+
 export const DEFAULT_KEY_AZIMUTH_DEG = 58;
 export const DEFAULT_KEY_ELEVATION_DEG = 40;
 export const DEFAULT_KEY_DISTANCE = 55;
 
-/** Исходный снимок освещения после первого апгрейда графики */
+
 export const DEFAULT_LIGHT_SETTINGS: LightSettings = {
   keyAzimuthDeg: DEFAULT_KEY_AZIMUTH_DEG,
   keyElevationDeg: DEFAULT_KEY_ELEVATION_DEG,
@@ -56,23 +56,19 @@ export const DEFAULT_LIGHT_SETTINGS: LightSettings = {
   castShadows: true,
 };
 
-/**
- * Пластик inner: усиленный envMap, albedo сохраняем.
- * Roughness stays high: a head is a flat face, and a glossy one mirrors a light
- * panel of the room whole — the face went white when the head turned to it.
- */
+
 const SKIN_ROUGHNESS_INNER = 0.8;
 const SKIN_METALNESS_INNER = 0.08;
 const SKIN_ENV_MAP_INTENSITY_INNER = 1.05;
 
-/** Outer: только PBR-блик — cutout/DoubleSide/polygonOffset не трогаем */
+
 const SKIN_ROUGHNESS_OUTER = 0.8;
 const SKIN_METALNESS_OUTER = 0.06;
 const SKIN_ENV_MAP_INTENSITY_OUTER = 0.9;
-/** IBL-сцена — дополняет envMap на материалах */
+
 const SCENE_ENV_INTENSITY = 0.62;
 
-/** Настройка shadow map + tone mapping */
+
 export function configureProductRenderer(renderer: WebGLRenderer): void {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFSoftShadowMap;
@@ -81,14 +77,7 @@ export function configureProductRenderer(renderer: WebGLRenderer): void {
   renderer.outputColorSpace = SRGBColorSpace;
 }
 
-/**
- * Готовая IBL-карта, прочитанная с видеокарты после первого расчёта. Сцена
- * окружения всегда одна (RoomEnvironment, sigma 0.04), а PMREM с 256 выборками
- * GGX на каждый пиксель — самая дорогая часть создания движка: без аппаратного
- * ускорения (SwiftShader: WebView2 с видеокартой из чёрного списка, виртуалки)
- * это ~0,8 с замёрзшего окна на каждый заход в лобби или «Мой скин» (аудит
- * 24.09.2026, UI-7). Считаем один раз за сеанс, дальше только загружаем.
- */
+
 let cachedEnv: { data: Uint16Array; width: number; height: number } | null = null;
 let envReadFailed = false;
 
@@ -113,11 +102,11 @@ function rememberEnv(renderer: WebGLRenderer, target: WebGLRenderTarget): void {
     const data = new Uint16Array(width * height * 4);
     const gl = renderer.getContext();
     while (gl.getError() !== gl.NO_ERROR) {
-      // старые ошибки не должны выдать себя за ошибку чтения
+      
     }
     renderer.readRenderTargetPixels(target, 0, 0, width, height, data);
-    // Не каждая видеокарта отдаёт half float: пустой буфер или ошибка GL —
-    // значит, так и будем считать карту заново, как раньше.
+    
+    
     if (gl.getError() !== gl.NO_ERROR || !data.some((v) => v !== 0)) {
       envReadFailed = true;
       return;
@@ -128,7 +117,7 @@ function rememberEnv(renderer: WebGLRenderer, target: WebGLRenderTarget): void {
   }
 }
 
-/** RoomEnvironment + PMREM — компактная IBL для пластикового блика */
+
 export function createPlasticEnvironment(renderer: WebGLRenderer): Texture {
   const cached = envFromCache();
   if (cached) return cached;
@@ -140,7 +129,7 @@ export function createPlasticEnvironment(renderer: WebGLRenderer): Texture {
   return target.texture;
 }
 
-/** Frustum/bias key-света под персонажа (~32 units tall) */
+
 export const DEFAULT_SHADOW_MAP_SIZE = 2048;
 
 function configureKeyLightShadow(
@@ -152,16 +141,16 @@ function configureKeyLightShadow(
   key.shadow.mapSize.set(shadowMapSize, shadowMapSize);
   key.shadow.camera.near = 0.5;
   key.shadow.camera.far = 120;
-  // Frustum под skin3d в px (~32 units): ноги FLOOR_Y (−16) … макушка (~+16), руки ±~10
+  
   key.shadow.camera.left = -28;
   key.shadow.camera.right = 28;
   key.shadow.camera.top = 28;
   key.shadow.camera.bottom = -28;
-  // Сдвиг против «теневых прыщей» (shadow acne). При normalBias 0.0004 грани
-  // вокселей второго слоя и копланарные грани оверлея затеняли сами себя, и по
-  // скину шла штриховка тёмных линий — «чёрные швы» (владелец 23.09.2026).
-  // Тексель карты теней — 56/2048 ≈ 0.027 единицы (0.055 на 1024 при
-  // сниженном качестве): сдвиг по нормали берём с запасом на оба размера.
+  
+  
+  
+  
+  
   key.shadow.bias = -0.0005;
   key.shadow.normalBias = 0.04;
   key.shadow.radius = shadowRadius;
@@ -179,7 +168,7 @@ function applyInnerMaterialTuning(mat: MeshStandardMaterial, envMap?: Texture | 
   }
 }
 
-/** Только roughness/metalness/envMap — stock cutout outer не ломаем */
+
 function applyOuterMaterialTuning(mat: MeshStandardMaterial, envMap?: Texture | null): void {
   mat.roughness = SKIN_ROUGHNESS_OUTER;
   mat.metalness = SKIN_METALNESS_OUTER;
@@ -187,13 +176,13 @@ function applyOuterMaterialTuning(mat: MeshStandardMaterial, envMap?: Texture | 
     mat.envMap = envMap;
     mat.envMapIntensity = SKIN_ENV_MAP_INTENSITY_OUTER;
   }
-  // alphaToCoverage даёт «призрачные» боксы outer-слоя — не включаем
+  
   mat.alphaToCoverage = false;
 }
 
 const innerMaps = new WeakMap<Texture, Texture>();
 
-/** Текстура inner-слоя: атлас с цветом в прозрачных текселях у края (см. bleedInnerCanvas). */
+
 function innerMapFor(skinMap: Texture): Texture {
   const known = innerMaps.get(skinMap);
   if (known) return known;
@@ -208,10 +197,7 @@ function innerMapFor(skinMap: Texture): Texture {
   return texture;
 }
 
-/**
- * Безопасная настройка MeshStandardMaterial skin3d in-place.
- * Материалы на мешах не заменяются — skin.map setter продолжает работать.
- */
+
 export function tuneSkinMaterials(
   skin: SkinObject,
   envMap?: Texture | null,
@@ -221,7 +207,7 @@ export function tuneSkinMaterials(
 
   skin.traverse((obj) => {
     if (!(obj instanceof Mesh)) return;
-    // outer3d — отдельный клон с polygonOffset; не перетирать как inner
+    
     if (obj.name === "outer3d" || obj.name === "outer3dGroup") return;
     const isOuter = obj.name === "outer";
     const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
@@ -249,25 +235,11 @@ export function tuneSkinMaterials(
   });
 }
 
-/**
- * Убирает polygonOffset со всех материалов скина.
- *
- * skin3d вешает polygonOffset (factor/units = 1) только на руки и ноги
- * (layer1MaterialBiased/layer2MaterialBiased), а на голову и торс — нет.
- * Overlay-боксы соседних частей пересекаются, и их передние грани строго
- * копланарны (например, рукав и куртка — обе на z = ±2.25). Разный bias у
- * копланарных граней делает результат depth-теста нестабильным от пикселя к
- * пикселю — отсюда тонкие линии в 1 px по рёбрам на стыках рука–торс и
- * бедро–торс.
- *
- * Единый bias (его отсутствие) делает исход детерминированным: при равной
- * глубине побеждает то, что нарисовано раньше, а порядок задаёт renderOrder.
- * Геометрия, UV и текстуры не меняются.
- */
+
 export function normalizeSkinDepthBias(root: Object3D): void {
   root.traverse((obj) => {
     if (!(obj instanceof Mesh)) return;
-    // outer3d специально держит отрицательный polygonOffset против z-fighting с inner
+    
     if (obj.name === "outer3d") return;
 
     const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
@@ -283,7 +255,7 @@ export function normalizeSkinDepthBias(root: Object3D): void {
   });
 }
 
-/** castShadow/receiveShadow и shadowSide для inner/outer skin3d */
+
 export function enableShadows(root: Object3D): void {
   root.traverse((obj) => {
     if (!(obj instanceof Mesh)) return;
@@ -299,12 +271,12 @@ export function enableShadows(root: Object3D): void {
       if (!(entry instanceof MeshStandardMaterial)) continue;
 
       if (layer === "inner") {
-        // Opaque inner — основной приёмник self-shadows (виден через cutout outer)
+        
         entry.shadowSide = FrontSide;
       } else {
-        // Cutout outer (transparent+alphaTest): DoubleSide для cast/receive на overlay
+        
         entry.shadowSide = DoubleSide;
-        // depthWrite=true (дефолт при alphaTest) — корректная запись в shadow map
+        
         entry.depthWrite = true;
       }
       entry.needsUpdate = true;
@@ -312,7 +284,7 @@ export function enableShadows(root: Object3D): void {
   });
 }
 
-/** Однократная диагностика: bbox персонажа vs frustum shadow camera key-света */
+
 export function logShadowDiagnostics(root: Object3D, key: DirectionalLight): void {
   const box = new Box3().setFromObject(root);
   if (box.isEmpty()) {
@@ -366,15 +338,13 @@ export function logShadowDiagnostics(root: Object3D, key: DirectionalLight): voi
   }
 }
 
-/**
- * Обёртка над источниками света сцены — публичные сеттеры для демо и интеграций.
- */
+
 export class ProductLighting {
   readonly ambient: AmbientLight;
   readonly hemi: HemisphereLight;
   readonly key: DirectionalLight;
   readonly fill: DirectionalLight;
-  /** Контровой свет — читаемый силуэт */
+  
   readonly rim: DirectionalLight;
 
   private keyDistance: number;
@@ -419,7 +389,7 @@ export class ProductLighting {
     this.key.shadow.map = null;
   }
 
-  /** Текущие настройки освещения */
+  
   getSettings(): LightSettings {
     const { azimuthDeg, elevationDeg } = this.getKeyAzimuthElevation();
     return {
@@ -434,7 +404,7 @@ export class ProductLighting {
     };
   }
 
-  /** Частичное применение настроек */
+  
   applySettings(partial: Partial<LightSettings>): void {
     if (partial.keyAzimuthDeg !== undefined || partial.keyElevationDeg !== undefined) {
       const current = this.getKeyAzimuthElevation();
@@ -463,18 +433,18 @@ export class ProductLighting {
     }
   }
 
-  /** Сброс освещения к дефолтам продукта */
+  
   resetToDefaults(): void {
     this.applySettings(DEFAULT_LIGHT_SETTINGS);
   }
 
-  /** Позиция key-света в декартовых координатах */
+  
   setKeyLightPosition(x: number, y: number, z: number): void {
     this.key.position.set(x, y, z);
     this.keyDistance = this.key.position.length();
   }
 
-  /** Key-свет через азимут/высоту (градусы) и опциональную дистанцию */
+  
   setKeyLightAzimuthElevation(
     azimuthDeg: number,
     elevationDeg: number,
@@ -484,7 +454,7 @@ export class ProductLighting {
     this.applyKeySpherical(azimuthDeg, elevationDeg, distance);
   }
 
-  /** Текущий азимут/высота key-света */
+  
   getKeyAzimuthElevation(): { azimuthDeg: number; elevationDeg: number; distance: number } {
     const { x, y, z } = this.key.position;
     const distance = Math.sqrt(x * x + y * y + z * z) || this.keyDistance;
@@ -535,12 +505,12 @@ export class ProductLighting {
   }
 }
 
-/** Освещение сцены — key, fill, hemisphere, ambient */
+
 export function setupProductLighting(scene: Scene): ProductLighting {
   return new ProductLighting(scene);
 }
 
-/** Диск-пол + shadow catcher + мягкая контактная тень под ногами */
+
 export function createFloorAndContactShadow(scene: Scene): {
   floor: Mesh;
   contactShadow: Mesh;
@@ -575,7 +545,7 @@ export function createFloorAndContactShadow(scene: Scene): {
   return { floor, contactShadow, ground };
 }
 
-/** Радиальный декаль-тень под ступнями (мягче, чем shadow map) */
+
 function createContactShadowBlob(): Mesh {
   const size = 256;
   const canvas = document.createElement("canvas");
@@ -610,12 +580,12 @@ function createContactShadowBlob(): Mesh {
   return mesh;
 }
 
-/** Сплошной фон #222 как на референсе */
+
 export function createProductBackground(): Color {
   return new Color(0x222222);
 }
 
-/** IBL-сцена и envMap для материалов скина */
+
 export function setupSceneEnvironment(scene: Scene, renderer: WebGLRenderer): Texture {
   const envMap = createPlasticEnvironment(renderer);
   scene.environment = envMap;

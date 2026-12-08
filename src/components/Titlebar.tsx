@@ -8,9 +8,9 @@ const win = () => {
   return T && T.window ? T.window.getCurrentWindow() : null
 }
 
-/// The frameless window has no other way to be minimised, maximised or closed,
-/// so a failure here leaves the player pressing a dead button: it is reported,
-/// never dropped.
+
+
+
 function windowAction(
   failText: (error: string) => string,
   run: (w: NonNullable<ReturnType<typeof win>>) => Promise<void>,
@@ -24,8 +24,8 @@ function windowAction(
   void run(w).catch((e) => showToast(failText(String(e)), 'error'))
 }
 
-/// macOS keeps the native title bar (Overlay style) with its traffic lights; custom window
-/// buttons exist only on the frameless Windows and Linux windows.
+
+
 const IS_MAC = typeof navigator !== 'undefined' && /mac/i.test(navigator.userAgent)
 
 export function Titlebar() {

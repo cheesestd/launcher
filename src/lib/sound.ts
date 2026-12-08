@@ -1,4 +1,4 @@
-// UI sounds. The core downloads the sound files from the Mojang assets and puts them on disk. The UI only plays them through Web Audio.
+
 import { convertFileSrc, downloadUiSounds, uiSounds } from '../ipc/commands'
 import { hasTauri } from '../ipc/tauri'
 import { writePref } from './prefs'
@@ -81,14 +81,14 @@ export function soundVolume(): number {
   }
 }
 
-// Decoded into memory once: <audio> refetches through the asset protocol and drops rapid clicks.
+
 const buffers = new Map<SoundEvent, AudioBuffer>()
 const urls = new Map<SoundEvent, string>()
 const audioCtx = (): AudioContext | null => sharedAudio.context()
 
-// Autoplay policy only lets the first resume() through while a real gesture is
-// being handled; after that the page is activated and the idle hub may suspend
-// and resume the context freely, so the gesture hook has nothing left to do.
+
+
+
 let unlocked = false
 
 function unlockAudio() {
@@ -124,7 +124,7 @@ async function collect(list: { event: string; path: string }[]) {
   )
 }
 
-/** Звуки, лежащие в public/sounds: работают и без ядра, и если служба их не отдала. */
+
 async function collectBundled() {
   const ac = audioCtx()
   await Promise.all(
@@ -150,9 +150,9 @@ let gestureUntil = 0
 
 const gestureBusy = () => performance.now() < gestureUntil
 
-/// Only the primary button activates a control, so only it may sound and press
-/// it: a right, middle or thumb click used to play the click and run the :active
-/// animation for an action that never happened on release.
+
+
+
 export function isPrimaryPress(e: { button: number; isPrimary: boolean }): boolean {
   return e.button === 0 && e.isPrimary
 }
@@ -168,9 +168,9 @@ export function playSound(ev: SoundEvent) {
   emit(ev)
 }
 
-/** Высота звука: одна нота нотного блока звучит разными ступенями. */
+
 const RATE: Partial<Record<SoundEvent, number>> = { nav: 1.19, open: 1.335, close: 1, notify: 1.12, login: 1.26 }
-/** Потолок длины: звуки короткие, хвост гасится плавно (владелец 24.09.2026). */
+
 const MAX_S: Partial<Record<SoundEvent, number>> = {
   click: 0.22,
   nav: 0.22,
@@ -218,7 +218,7 @@ function playFile(ev: SoundEvent, level: number, onFail: () => void): boolean {
   const url = urls.get(ev)
   if (!url) return false
   try {
-    // A fresh element per play so overlapping sounds do not cut each other off.
+    
     const a = new Audio(url)
     a.volume = level
     void a.play().catch(onFail)
@@ -228,15 +228,11 @@ function playFile(ev: SoundEvent, level: number, onFail: () => void): boolean {
   }
 }
 
-/// Звуки — ТОЛЬКО из Minecraft (нотный блок, опыт; с 24.09.2026 — мелодичные) (приказ владельца 22.09.2026). Синтезированные
-/// тоны-пищалки как запасной вариант убраны: чужой звук в интерфейсе слышно
-/// сразу, лучше тишина. Нет файлов — молчим и качаем их при первой возможности.
 
-/**
- * Сезонная подмена звука (новогодняя тема, components/festive/FestiveSound): вернула true — звук игры
- * не играет (вместо клика хрустит снег), иначе свой звук идёт поверх (колокольчик на награду).
- * Режим звука уже проверен до вызова, громкость — soundVolume().
- */
+
+
+
+
 export type SoundHook = (ev: SoundEvent) => boolean
 let hook: SoundHook | null = null
 export const setSoundHook = (h: SoundHook | null) => (hook = h)
@@ -285,7 +281,7 @@ function emit(ev: SoundEvent) {
 
 export const playNotifySound = () => playSound('notify')
 
-/** Звук-образец с высотой (сундук: каждый удар выше). Уважает режим звука. */
+
 export function playSample(ev: SoundEvent, rate = 1) {
   if (soundMode() === 'off') return
   const vol = soundVolume()
@@ -348,8 +344,8 @@ function onDown(e: PointerEvent) {
   const el = t.closest('button, a[href], .tgl, .nav-item, [role="button"], [data-sound]') as HTMLElement | null
   if (!el) return
   if (!primary) {
-    // Suppressing the compatibility mouse events is what keeps :active off the
-    // control: nothing happens on release, so nothing may look pressed either.
+    
+    
     if (e.cancelable) e.preventDefault()
     return
   }
@@ -370,7 +366,7 @@ function onDown(e: PointerEvent) {
 }
 
 export function initSounds() {
-  // The flag lives on window, not the module: dev HMR re-creates the module and listeners stack.
+  
   const w = window as unknown as Record<string, boolean>
   if (w[INIT_FLAG]) return
   w[INIT_FLAG] = true
@@ -378,7 +374,7 @@ export function initSounds() {
 
   window.addEventListener('mc-started', onGameStart)
 
-  // Delegated on the document, pointerdown only: playing on release would double every action.
+  
   document.addEventListener('pointerdown', onDown, true)
   document.addEventListener('keydown', unlockAudio, true)
   window.addEventListener('focus', unlockAudio)

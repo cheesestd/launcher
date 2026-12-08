@@ -54,7 +54,7 @@ export function countText(n: number, locale: string): string {
   return new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(value)
 }
 
-/** A picked file is named after itself on disk; the extension says nothing to other players. */
+
 export function draftName(fileName: string | undefined): string {
   return (fileName ?? '')
     .replace(/\.(png|jpe?g|webp)$/i, '')

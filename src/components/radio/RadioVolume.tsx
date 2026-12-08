@@ -1,10 +1,7 @@
 import { Slider } from '../Slider'
 import { useMusic } from '../../state/music'
 
-/**
- * Громкость радио для Настроек. Из лобби ползунок убран: там только тумблер.
- * Вставка: `<Row icon="i-volume" title="Громкость радио"><RadioVolume /></Row>`.
- */
+
 export function RadioVolume() {
   const level = useMusic((s) => s.level)
   const muted = useMusic((s) => s.muted)

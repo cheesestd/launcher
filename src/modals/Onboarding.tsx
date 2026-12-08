@@ -54,8 +54,8 @@ function Welcome({ nick }: { nick: string }) {
   )
 }
 
-/// «Кто тебя позвал?»: код друга, можно пропустить. Подарки показаны
-/// плитками — по ним видно, зачем вводить.
+
+
 function InviterStep() {
   const t = useT()
   const [query, setQuery] = useState(() => peekInviteCode())
@@ -217,8 +217,8 @@ function ImportStep() {
       })
       .catch((err) => {
         if (isPickCancelled(err)) return
-        // Своя фраза бэкенда («Файл не найден», «Не удалось распаковать») — до двоеточия;
-        // системный хвост и английские ошибки ОС — только в лог.
+        
+        
         console.error('[onb-import-file]', err)
         trackImportFailure('file', err)
         const head = String(err).split(':')[0].trim()
@@ -294,8 +294,8 @@ function ImportStep() {
 
 const fromTlauncher = (it: FoundInstance) => /TLauncher|TL Legacy/.test(it.source)
 
-/// The TLauncher nick joins the accounts without taking over the one already in
-/// use: a Epoch sign-in keeps launching as itself.
+
+
 function keepNick(nick: string) {
   const store = useAccounts.getState()
   if (store.list.some((a) => a.kind === 'offline' && a.nick === nick)) return
@@ -305,11 +305,11 @@ function keepNick(nick: string) {
   showToast(t('Ник из TLauncher сохранён: {nick}', { nick }))
 }
 
-/** Шаг «Какой у тебя компьютер?». */
+
 const GFX_STEP = GRAPHICS_PRESETS_PUBLIC ? 3 : -1
 const LOOK_STEP = GRAPHICS_PRESETS_PUBLIC ? 4 : 3
 
-/** Выбор на шаге: по умолчанию «Авто — под мой ПК». Общим он становится по «Далее». */
+
 let pendingGfx: GfxChoice | null = null
 
 function GraphicsStep() {
@@ -321,7 +321,7 @@ function GraphicsStep() {
   return <PcStep value={value} onPick={pick} />
 }
 
-/** «Далее» на шаге графики: выбор встаёт во все сборки перед их запуском (шаг не последний, поэтому не «Готово»). */
+
 function commitGfx() {
   const choice = pendingGfx ?? globalChoice() ?? 'auto'
   setGlobalChoice(choice)

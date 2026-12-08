@@ -1,4 +1,4 @@
-// Рисованные сцены фона героя (холст). Отдельно от lib/wallpaper: сцены нужны только HeroWallpaper, а список видео и картинок — стартовому коду.
+
 import { t } from '../i18n'
 export const W = 320
 export const H = 104

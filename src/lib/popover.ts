@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
-// Kept in step with the frMenuOut keyframes: the panel is unmounted once the
-// exit animation has played, not while it is still on screen.
+
+
 const EXIT_MS = 130
 
 export interface Popover<T extends HTMLElement> {
@@ -9,15 +9,15 @@ export interface Popover<T extends HTMLElement> {
   closing: boolean
   mounted: boolean
   ref: React.RefObject<T | null>
-  /// A panel rendered through a portal is no longer a child of `ref`, so an
-  /// outside click has to know about it or the first click inside closes it.
+  
+  
   panelRef: React.RefObject<HTMLElement | null>
   toggle: () => void
   close: () => void
 }
 
-/// Dropdown panel that closes on outside click or Escape and keeps rendering
-/// itself long enough to animate out.
+
+
 export function usePopover<T extends HTMLElement>(): Popover<T> {
   const [open, setOpen] = useState(false)
   const [closing, setClosing] = useState(false)

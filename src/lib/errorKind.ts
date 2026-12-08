@@ -1,6 +1,6 @@
-/// Короткий устойчивый класс ошибки для телеметрии: текст ошибки меняется от
-/// версии к версии и от языка Windows, а дашборду нужен ключ, по которому
-/// считать (bughunt 25.09.2026).
+
+
+
 
 export type ErrorKind =
   | 'cancelled'
@@ -22,11 +22,11 @@ export type ErrorKind =
   | 'window_detached'
   | 'other'
 
-// Порядок важен: сначала то, что игрок чинит сам (место, права), потом
-// сценарий (Java, загрузчик, ранний выход JVM), потом сеть.
+
+
 const RULES: Array<[ErrorKind, RegExp]> = [
-  // Tauri's answer to a call from a window it no longer lists (two windows under one label, background.rs):
-  // every call of that page fails the same way, whatever it was doing.
+  
+  
   ['window_detached', /failed to acquire webview reference/i],
   ['cancelled', /отмен[аеиё]н|отменил|cancell?ed|aborted by user/i],
   ['disk_full', /os error (?:112|28)\b|недостаточно места|no space left|not enough space|disk (?:is )?full|ENOSPC/i],
@@ -40,7 +40,7 @@ const RULES: Array<[ErrorKind, RegExp]> = [
   ['network_dns', /os error (?:11001|11004|-2|8)\b|хост неизвестен|dns error|failed to lookup address|no such host|name or service not known|nodename nor servname|getaddrinfo|не удается разрешить/i],
   ['network_timeout', /timed? ?out|время ожидания|os error (?:10060|60|110)\b|deadline has elapsed|не ответил вовремя/i],
   ['network_reset', /connection reset|os error (?:10054|10053|10061|54|104|111)\b|разорвал|connection (?:refused|closed|aborted)|broken pipe|unexpected eof|обрыв загрузки|error decoding response body|ответ оборвался|\bssl\b|\btls\b|certificate|сертификат/i],
-  // Limit by address (CurseForge, the mirror): lifts by itself, apart from real 4xx (13.11.2026).
+  
   ['rate_limited', /too many requests|\b429\b|ограничил скорость|retry-after/i],
   ['http_5xx', /\b5\d\d (?:bad gateway|service unavailable|internal server error|gateway time-?out)|(?:http|status|статус|код ответа|ответ)\D{0,4}5\d\d\b/i],
   ['http_4xx', /\b4\d\d (?:not found|forbidden|unauthorized|bad request|too many requests|gone)|(?:http|status|статус|код ответа|ответ)\D{0,4}4\d\d\b/i],
@@ -54,12 +54,12 @@ export function classifyError(text: unknown): ErrorKind {
   return 'other'
 }
 
-// authlib-injector пишет свои INFO/DEBUG-строки в тот же вывод, и они съедали
-// весь бюджет поля до настоящей ошибки (1.0.115).
+
+
 const NOISE = /^\s*\[authlib-injector\]\s*\[(?:INFO|DEBUG|FINE)\].*$/gim
 
-/// Короткая выжимка раннего выхода JVM: без шума authlib-injector, строки
-/// склеены через « | ».
+
+
 export function earlyExitSummary(text: string, max = 300): string {
   return String(text || '')
     .replace(NOISE, '')

@@ -25,7 +25,7 @@ interface StageSkin {
 
 type SkinArms = 'classic' | 'slim'
 
-/** Экран скина без магазина: 3D-фигура слева, все скины аккаунта справа. */
+
 export function Skins({ on }: { on: boolean }) {
   const t = useT()
   const { list, active } = useAccounts()

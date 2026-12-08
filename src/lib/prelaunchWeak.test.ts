@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
 import type { RamCheck } from '../ipc/commands'
 
-// Окно «Сборка тяжелее ПК» перед запуском на ПК с 4 ГБ: что показано, что нажато, что применено.
+
 const store = new Map<string, string>()
 Object.defineProperty(globalThis, 'localStorage', {
   value: {

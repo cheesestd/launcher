@@ -19,10 +19,10 @@ beforeEach(() => {
   documentStyles = []
 })
 
-/// Входы и вердикты. Нонс приходит от Tauri: он ставит его на `<style>` из
-/// index.html и добавляет в `style-src`, после чего `'unsafe-inline'` перестаёт
-/// действовать и узел без нонса молча не работает — ровно это ломало темы в
-/// релизной сборке, оставляя dev рабочим.
+
+
+
+
 const cases: { name: string; styles: { nonce: string }[]; want: string }[] = [
   { name: 'нет ни одного нонса — политика без него, узел валиден и так', styles: [{ nonce: '' }], want: '' },
   { name: 'нонс на первом теге — берём его', styles: [{ nonce: 'abc' }], want: 'abc' },
@@ -53,8 +53,8 @@ test('без нонса в документе атрибут не выставл
   expect(el.nonce).toBe('')
 })
 
-/// Отсутствие stylesheet у подключённого узла — единственный читаемый признак,
-/// что правила не приняты. Неподключённый узел ещё не обязан его иметь.
+
+
 test('вердикт «заблокирован» только для подключённого узла без stylesheet', () => {
   const el = created as unknown as HTMLStyleElement
   expect(styleBlocked(el)).toBe(false)

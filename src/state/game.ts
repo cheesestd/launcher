@@ -33,7 +33,7 @@ export const anyGameRunning = () => useGame.getState().list.length > 0
 
 export const isGameRunning = (profile: string) => useGame.getState().list.includes(profile)
 
-// The game outlives a launcher window reload, so button state comes from the core.
+
 export function syncRunningGame(): Promise<string[]> {
   if (!hasTauri()) return Promise.resolve([])
   return runningGames()

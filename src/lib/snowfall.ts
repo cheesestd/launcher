@@ -1,22 +1,13 @@
 import { seeded } from './festiveMath'
 
-/**
- * Снегопад новогодней темы (components/festive/FestiveLayer): три плана снежинок на холсте
- * малого разрешения, ветер порывами, снег копится сугробом у нижнего края окна и шапками
- * на верхних кромках кнопок и карточек. Без DOM — только холст и прямоугольники, которые
- * слой меряет сам (surfaces), поэтому логика проверяется тестами.
- *
- * Планы: дальний — мелкие тусклые точки, медленно; средний — крестики и звёздочки;
- * ближний — крупные кристаллы с тенью, быстрее и сильнее на ветру. Ложатся на кнопки
- * только средний и ближний: дальний снег идёт «за» интерфейсом.
- */
+
 
 export type Sprite = readonly (readonly [number, number, number, 0 | 1])[]
 
 const spriteOf = (rows: string[]): Sprite =>
   rows.flatMap((row, y) => [...row].map((c, x) => [x, y, 1, c === '@' ? 1 : 0] as const).filter((_, x) => row[x] !== '.'))
 
-/** Формы снежинок: точка, крестик, звёздочка 5×5, кристалл 7×7, большой кристалл 9×9. «@» — светлая серединка. */
+
 export const FLAKES: readonly { sprite: Sprite; size: number }[] = [
   { sprite: spriteOf(['#']), size: 1 },
   { sprite: spriteOf(['.#.', '#@#', '.#.']), size: 3 },
@@ -26,10 +17,10 @@ export const FLAKES: readonly { sprite: Sprite; size: number }[] = [
 ]
 
 interface Plane {
-  /** Снежинок на 10 000 клеток. */
+  
   density: number
   speed: [number, number]
-  /** Формы и их веса. */
+  
   kinds: [number, number][]
   color: string
   core: string
@@ -57,7 +48,7 @@ export interface Flake {
 
 export interface Surface {
   key: object
-  /** Кромка в клетках: левый и правый край шапки и строка, на которой она лежит. */
+  
   left: number
   right: number
   top: number
@@ -72,16 +63,16 @@ export interface Snowfall {
   ground: Float32Array
   groundCap: Float32Array
   surfaces: Surface[]
-  /** Шапки или сугроб изменились — их слой надо перерисовать. */
+  
   dirty: boolean
   rnd: () => number
 }
 
-/** Сугроб у нижнего края не выше этого, клеток. */
+
 export const GROUND_MAX = 6
-/** Шапка на кнопке не выше этого, клеток. */
+
 export const CAP_MAX = 5
-/** Сколько клеток с краёв шапка сходит на нет: срез угла кнопки (5 px) плюс скругление сугроба. */
+
 export const CAP_TAPER = 3
 
 const pickKind = (p: Plane, r: number): number => {
@@ -108,7 +99,7 @@ function makeFlake(s: Snowfall, plane: number, top: boolean): Flake {
   }
 }
 
-/** Профиль шапки: к краям сходит на нет ступенями, середина не выше `max`. */
+
 export function capProfile(width: number, max: number): Float32Array {
   const cap = new Float32Array(Math.max(0, width))
   for (let i = 0; i < width; i++) {
@@ -134,10 +125,7 @@ export function makeSnowfall(w: number, h: number, scale = 1, seed = 31): Snowfa
   return s
 }
 
-/**
- * Новые кромки (каждые полсекунды из DOM). Шапка той же кнопки остаётся, если кнопка
- * не изменила ширину, — иначе растёт заново с половины.
- */
+
 export function setSurfaces(s: Snowfall, next: { key: object; left: number; right: number; top: number }[]) {
   const old = new Map(s.surfaces.map((x) => [x.key, x]))
   s.surfaces = next.map((n) => {
@@ -159,14 +147,14 @@ export function setSurfaces(s: Snowfall, next: { key: object; left: number; righ
   if (old.size !== s.surfaces.length) s.dirty = true
 }
 
-/** Ветер, клеток в секунду: ровный фон и два медленных порыва. */
+
 export const windAt = (t: number) => 3 + 6 * Math.sin(t / 6100) + 3.5 * Math.sin(t / 2300 + 1.3)
 
 function pile(heights: Float32Array, cap: Float32Array, from: number, to: number, gain: number) {
   for (let x = Math.max(0, from); x <= Math.min(heights.length - 1, to); x++) heights[x] = Math.min(cap[x]!, heights[x]! + gain)
 }
 
-/** Склон не круче двух клеток на столбец: лишнее съезжает к соседу. */
+
 function settle(h: Float32Array) {
   for (let x = 1; x < h.length; x++) {
     const d = h[x]! - h[x - 1]!
@@ -178,7 +166,7 @@ function settle(h: Float32Array) {
   }
 }
 
-/** Шаг на `dt` секунд в момент `t` (мс). */
+
 export function stepSnowfall(s: Snowfall, dt: number, t: number) {
   const wind = windAt(t)
   for (const f of s.flakes) {
@@ -216,7 +204,7 @@ export function stepSnowfall(s: Snowfall, dt: number, t: number) {
     }
   }
   settle(s.ground)
-  // Сугроб тает до своей высоты, а не растёт без конца; шапки — тоже, медленно.
+  
   const melt = 0.15 * dt
   for (let x = 0; x < s.w; x++) if (s.ground[x]! > s.groundCap[x]! * 0.98) s.ground[x] = s.ground[x]! - melt
   for (const sf of s.surfaces) for (let i = 0; i < sf.heights.length; i++) if (sf.heights[i]! > sf.cap[i]! * 0.9) sf.heights[i] = sf.heights[i]! - melt * 0.3
@@ -224,7 +212,7 @@ export function stepSnowfall(s: Snowfall, dt: number, t: number) {
 
 export const SNOW_TONES = { hi: '#ffffff', body: '#e4ecfb', shade: '#b4c3e6', deep: '#8698c9' }
 
-/** Сугроб и шапки — в отдельный холст, только когда изменились. */
+
 export function drawDrifts(g: CanvasRenderingContext2D, s: Snowfall) {
   g.clearRect(0, 0, s.w, s.h)
   for (let x = 0; x < s.w; x++) {
@@ -256,7 +244,7 @@ export function drawDrifts(g: CanvasRenderingContext2D, s: Snowfall) {
   }
 }
 
-/** Снежинки: ближние с тенью на клетку вниз-вправо — их видно и на белом. */
+
 export function drawFlakes(g: CanvasRenderingContext2D, s: Snowfall) {
   for (let plane = 0; plane < PLANES.length; plane++) {
     const p = PLANES[plane]!
@@ -291,7 +279,7 @@ export interface Spark {
 
 const SPARK_COLORS = ['#ffcf5a', '#ff6a5a', '#fff0c8', '#ff9a4a', '#ff7ab0']
 
-/** Салют в новогоднюю ночь: тёплые вспышки той же палитры, что лампы. */
+
 export function burst(sparks: Spark[], w: number, h: number, rnd: () => number) {
   const x = w * (0.15 + rnd() * 0.7)
   const y = h * (0.1 + rnd() * 0.3)

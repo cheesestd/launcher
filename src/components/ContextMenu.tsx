@@ -6,8 +6,8 @@ export interface ContextItem {
   label: string
   icon: string
   danger?: boolean
-  /// The separator is drawn ABOVE the item, so a destructive action stands
-  /// apart from the ordinary ones and is not hit by accident.
+  
+  
   separated?: boolean
   onPick: () => void
 }
@@ -19,14 +19,14 @@ interface Props {
   onClose: () => void
 }
 
-/// Right-click menu. Closes on an outside click, Escape, scrolling and a window
-/// resize — everything after which its coordinates stop meaning anything.
+
+
 export function ContextMenu({ x, y, items, onClose }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState({ x, y })
 
-  // Position is computed before paint: a menu opened near the bottom edge
-  // would otherwise flash outside the window first.
+  
+  
   useLayoutEffect(() => {
     const box = ref.current?.getBoundingClientRect()
     if (!box) return

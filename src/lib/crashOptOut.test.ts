@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
 
-// Отказ от телеметрии обязан выключать и отчёты об ошибках (аудит 24.09.2026,
-// CORE-9): раньше reportError и паники ядра уходили на /errors в обход настройки.
+
+
 let telemetryOn = true
 const posted: Array<{ path: string; body: any }> = []
 let crashes: Array<{ file: string; message: string; details: string }> = []

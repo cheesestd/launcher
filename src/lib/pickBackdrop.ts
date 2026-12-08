@@ -18,8 +18,8 @@ async function shrunk(file: File): Promise<string> {
   return canvas.toDataURL('image/jpeg', 0.85)
 }
 
-// The browser preview has no core to copy the file: the picture is kept as a
-// data URL, small enough for web storage. The app never takes this path.
+
+
 function pickInBrowser(): Promise<CustomWp | null> {
   return new Promise((resolve, reject) => {
     const input = document.createElement('input')

@@ -7,7 +7,7 @@ import { showToast } from './ui'
 import { t } from '../i18n'
 
 const VIDS = ['bg1', 'bg2', 'bg3', 'bg4']
-// Legacy canvas scenes were dropped; fall back if one is still stored.
+
 const SCENE_IDS = ['taiga', 'sunset', 'cave', 'end']
 const notScene = (id: string) => (SCENE_IDS.includes(id) ? 'bg4' : id)
 
@@ -35,19 +35,19 @@ function readGallery(): CustomWp[] {
 const initGallery = readGallery()
 const initCustom = readCustom() || initGallery[0] || null
 
-// A pick made before the lobby stopped drawing pictures may still sit in storage:
-// it must not come back on screen by itself.
+
+
 const PICTURES_BACK = 'm-wp-pictures'
 if (localStorage.getItem(PICTURES_BACK) !== '1') {
-  // Только в хранилище вебвью, не в копию на диске: та помнит выбор, сделанный уже после переезда на картинки.
+  
   localStorage.setItem(PICTURES_BACK, '1')
   localStorage.setItem('m-wp', 'pixels')
   localStorage.setItem('m-wp-mode', 'fixed')
 }
 
-// Фон Epoch теперь — обычный выбор из списка. У тех, кто ещё стоит на
-// прежней «Сцене» по умолчанию, один раз переносим выбор на картинку:
-// дальше «Сцена» снова доступна и не перебивается при запуске.
+
+
+
 const EPOCH_BACK = 'm-wp-epoch'
 if (localStorage.getItem(EPOCH_BACK) !== '1') {
   localStorage.setItem(EPOCH_BACK, '1')
@@ -61,9 +61,9 @@ if (localStorage.getItem(EPOCH_BACK) !== '1') {
 const firstRun = localStorage.getItem('m-wp-seen') !== '1'
 localStorage.setItem('m-wp-seen', '1')
 const initMode = firstRun ? 'fixed' : localStorage.getItem('m-wp-mode') || 'random'
-// По умолчанию в лобби — фон Epoch «Заснеженная крепость». «Сцена»
-// (PixelField) и остальные обои остаются выбором: кто сам выбрал фон или
-// включил «случайный», тот его и видит.
+
+
+
 const PIXELS = 'pixels'
 const storedCur = localStorage.getItem('m-wp') || EPOCH_WP_ID
 const explicitMode = localStorage.getItem('m-wp-mode')
@@ -76,12 +76,12 @@ const initCur = notScene(
       ? VIDS[Math.floor(Math.random() * 4)]
       : storedCur,
 )
-// WebKitGTK decodes video in software by default, so an animated wallpaper costs
-// a full core on Linux. Default it to a still frame; the toggle still overrides.
+
+
 const IS_LINUX =
   typeof navigator !== 'undefined' && /linux/i.test(navigator.userAgent) && !/android/i.test(navigator.userAgent)
 const storedAnim = localStorage.getItem('m-wp-anim')
-// Лёгкий режим (слабое железо) тоже по умолчанию отдаёт неподвижный кадр вместо ролика.
+
 const initAnim =
   (storedAnim === null ? !IS_LINUX && !liteOn() : storedAnim !== '0') &&
   !matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -103,7 +103,7 @@ interface WallpaperState {
   toggleAnim: () => void
 }
 
-/** The picture the scene is painted over, or null for the plain scene in the button colour. */
+
 export const backdropOf = (s: Pick<WallpaperState, 'wpCur' | 'custom'>): string | null => {
   if (s.wpCur !== 'custom') return stillOf(s.wpCur)?.src ?? null
   return s.custom && s.custom.kind !== 'video' ? convertFileSrc(s.custom.path) : null
@@ -150,7 +150,7 @@ export const useWallpaper = create<WallpaperState>((set) => ({
       if (wasActive) {
         if (custom) writePref('m-wp-custom', JSON.stringify(custom))
         else {
-          // 'null' вместо удаления: копия на диске тоже должна забыть картинку (readCustom читает его как «нет»).
+          
           writePref('m-wp-custom', 'null')
           writePref('m-wp', EPOCH_WP_ID)
         }
@@ -179,15 +179,11 @@ export const useWallpaper = create<WallpaperState>((set) => ({
     }),
 }))
 
-/**
- * Выбор фона из копии на диске (lib/prefs): хранилище вебвью пишется лениво, и выход через трей или
- * перезапуск после обновления откатывал последний выбор — свой фон сменялся сценой. Копия на диске
- * побеждает при запуске; выбранное сейчас — `null`, если менять нечего.
- */
+
 export function restoredPick(s: Pick<WallpaperState, 'wpCur' | 'wpMode'>, stored: string | null, custom: CustomWp | null): string | null {
   if (!stored || s.wpMode === 'random') return null
-  // Копия на диске могла не успеть за один разовым переносом на фон Epoch:
-  // пока на экране уже Epoch, старый «pixels» её не откатывает.
+  
+  
   if (stored === PIXELS && s.wpCur === EPOCH_WP_ID) return null
   const cur = notScene(stored === 'custom' ? (custom ? 'custom' : EPOCH_WP_ID) : stored)
   return cur === s.wpCur ? null : cur

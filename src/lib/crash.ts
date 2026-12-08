@@ -1,5 +1,5 @@
-// Error reports from the UI itself: POST to api.epoch.net/v2/errors. Before sending, the text and stack are cleaned of tokens and paths
-// with the user name, at most 10 per launch. Turned off by the same statistics switch as telemetry.ts.
+
+
 import { api } from './api'
 import { hasTauri } from '../ipc/tauri'
 import {
@@ -72,9 +72,9 @@ export function recentIssues(): RecentIssue[] {
   return issues.slice()
 }
 
-// Единственная дверь наружу для отчётов об ошибках: отказ от телеметрии
-// выключает их все, а текст и стек уходят без путей с именем пользователя и
-// без токенов (аудит 24.09.2026, CORE-9).
+
+
+
 async function send(body: ErrorReport) {
   if (!telemetryEnabled()) return
   const clean: ErrorReport = {
@@ -140,9 +140,9 @@ async function javaAt(path: string, knownVersion?: string): Promise<{ major: num
   return { major: javaMajorOf(probed), origin: 'system' }
 }
 
-// Mirrors the core's pick (engine/game/launch.rs, resolve_profile_java): a
-// pinned major, then the build's own path, then the default from settings, then
-// the runtime the version asks for, which the UI cannot see without a new command.
+
+
+
 async function javaFacts(s: ProfileSettings | null): Promise<{ javaMajor: number | null; javaSource: string }> {
   const pinned = Number(s?.javaMajor) || 0
   if (pinned) return { javaMajor: pinned, javaSource: 'pinned' }
@@ -192,7 +192,7 @@ export async function reportGameCrash(info: CrashInfo, meta: CrashMeta): Promise
     stack: tailForReport(hide(info.tail || '')) || undefined,
     url: pack ? 'catalog-pack:' + pack : undefined,
     context: compact({
-      // Имя своей сборки — личное: слаг каталога или отпечаток (аудит 24.09.2026).
+      
       profile: buildTag(name, pack),
       mc: p?.version,
       loader: p ? p.loader || (p.fabric ? 'fabric' : 'vanilla') : null,
@@ -214,14 +214,14 @@ export async function reportGameCrash(info: CrashInfo, meta: CrashMeta): Promise
   })
 }
 
-// Аргументы команды с именами сборок (profile, name, newName) уходят только
-// отпечатком: одинаковые склеиваются, а само имя не видно. Имена импорта
-// (import_instance name) — тоже.
+
+
+
 const NAME_ARGS = ['profile', 'name', 'newName'] as const
 
 function hashNames(cmd: string, args: Record<string, string | number>): Record<string, string | number> {
   const out = { ...args }
-  // У импорта «версия» — имя папки версии из чужого лаунчера, его выбирал человек.
+  
   const keys: readonly string[] = cmd === 'import_instance' ? [...NAME_ARGS, 'version'] : NAME_ARGS
   for (const k of keys) if (typeof out[k] === 'string' && out[k]) out[k] = 'h:' + shortHash(out[k] as string)
   return out
@@ -232,8 +232,8 @@ export async function reportCoreFailure(cmd: string, err: unknown, args?: Record
   const text = errorText(err)
   if (!text || expectedFailure(text, cmd)) return
   const raw = (key: string) => (args && typeof args[key] === 'string' ? (args[key] as string) : null)
-  // Отказ запуска сборки каталога помечается её слагом: по нему сервер
-  // собирает логи для разбора «здоровья сборки» (как у GameCrash).
+  
+  
   const launched = cmd === 'launch_profile' ? raw('profile') : null
   const settings = launched ? await loadProfileSettings(launched).catch(() => null) : null
   const pack = (settings?.catalogPackSlug || '').trim()
@@ -305,16 +305,16 @@ export async function flushNativeCrashes() {
     if (!crashes.length) return
     if (!version) version = await appVersion().catch(() => '')
     for (const c of crashes) remember('crash', c.file + ': ' + c.message)
-    // Без согласия на телеметрию паники только показываются в диагностике и
-    // стираются с диска — наружу не уходят.
+    
+    
     for (const c of telemetryEnabled() ? crashes.slice(0, 5) : []) {
       await post({
         source: 'LAUNCHER',
         level: 'FATAL',
-        // Зависание интерфейса — не паника: раньше оно шло как RustPanic и
-        // одной группой в 27 тыс. событий заслоняло настоящие падения ядра.
-        // Окно, чья страница так и не поднялась (webview_health.rs), — тоже не паника: по этим отчётам ищут, что
-        // помогло — чистый профиль WebView2 или запуск без видеокарты.
+        
+        
+        
+        
         name: c.kind === 'freeze' || /^freeze-/.test(c.file) ? 'UiFreeze' : c.kind === 'page' ? 'PageDidNotOpen' : 'RustPanic',
         message: c.message,
         stack: c.details,

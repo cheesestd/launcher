@@ -1,7 +1,7 @@
-/* High contrast: text at full white on black surfaces, a solid white edge on everything that can be
-   pressed and a yellow ring on the keyboard focus. Pixel buttons are cut with clip-path, which also
-   cuts an outside outline, so every edge here is drawn inside the shape: the stepped frame through
-   --px-ol and a plain outline with a negative offset for elements without the frame. */
+
+
+
+
 :root[data-contrast="high"] {
   --m-bg: #000000;
   --m-surface: #000000;

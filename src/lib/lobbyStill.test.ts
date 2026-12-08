@@ -7,7 +7,7 @@ mock.module('./idbCache', () => ({ idbGet: async () => null, idbSet: async () =>
 const { readLobbyStill, stillPlacement } = await import('./lobbyStill')
 const { lobbyFigureBox } = await import('./lobbyFrame')
 
-/** Окно без рамки по умолчанию: сцена на всю высоту лобби. */
+
 const base = { w: 1200, h: 760, top: 0, scene: 760 }
 
 describe('stillPlacement', () => {

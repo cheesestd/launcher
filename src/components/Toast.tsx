@@ -34,8 +34,8 @@ export function Toast() {
   )
 }
 
-/// The lobby shows launch progress on the Play button itself; on every other
-/// screen it lives here, in the same shell as the other notices.
+
+
 export function LaunchToast() {
   const t = useT()
   const pl = useUi((s) => s.prelaunch)

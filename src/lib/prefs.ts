@@ -1,9 +1,9 @@
 import { hasTauri } from '../ipc/tauri'
 
-// localStorage in the webview is committed to disk lazily, and quitting through
-// the tray kills the process before the commit lands, so the last change a user
-// made was silently rolled back on the next start. These keys are mirrored into
-// a file the core writes atomically; the disk copy wins on boot.
+
+
+
+
 const DURABLE = [
   'm-mus-vol',
   'm-mus-muted',
@@ -53,18 +53,18 @@ const DURABLE = [
   'm-lag-off',
   'm-lag-pending',
   'm-live-log',
-  // Ядро читает при запуске игры (engine/game/livelog.rs, HIDE_NICK_PREF): ник в живом логе → Player.
+  
   'm-log-hide-nick',
   'm-gfx-preset',
-  // Новогодняя тема (lib/festive): выключенная игроком не возвращается после выхода через трей.
+  
   'm-festive',
   'm-festive-snow',
-  // Отказ от статистики: потерянная запись молча включает отправку снова.
+  
   'm-telemetry-off',
-  // Копия списка аккаунтов (без токенов): стёртое хранилище вебвью не «забывает» аккаунт
-  // (state/accounts, restoreAccounts). Подставляется, только если своего списка нет.
+  
+  
   'm-accounts-backup',
-  // Фон лобби (state/wallpaper): выбор своего фона не откатывается выходом через трей и перезапуском после обновления.
+  
   'm-wp',
   'm-wp-mode',
   'm-wp-custom',
@@ -107,7 +107,7 @@ function schedule() {
   }, WRITE_DELAY_MS)
 }
 
-/** Столько раз подряд пробуем записать ключ, потом бросаем: ядро, которое не пишет, не крутит повтор вечно. */
+
 const MAX_FAILS = 5
 const fails = new Map<PrefKey, number>()
 
@@ -134,7 +134,7 @@ export async function flushPrefs(): Promise<void> {
   schedule()
 }
 
-// i18n reads prefs and the IPC layer reaches i18n through state/ui, so a static import here would close an import cycle.
+
 const ipc = () => import('../ipc/commands')
 
 const timeout = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))

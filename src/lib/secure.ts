@@ -1,19 +1,19 @@
-// Login state for the UI: is there a Epoch or Microsoft session. The tokens live only in the core store (secrets.rs).
-// Only the fact "a session exists" comes here. Old tokens from localStorage of earlier versions are deleted at start.
+
+
 import { hasTauri } from '../ipc/tauri'
 import { sessionStatus } from '../ipc/commands'
 
 export const SECRETS_CHANGED_EVENT = 'epoch-secrets-changed'
 
-// Tokens live in the core vault only. The webview keeps nothing but the fact
-// that a session exists, so an XSS has nothing to steal.
+
+
 let epoch = false
 const accounts = new Map<string, boolean>()
 let readyPromise: Promise<SessionCheck> | null = null
 
-/** Ответ ядра о сессии: `ok` — ответ есть (вход есть или нет), `failed` — ядро не ответило. */
+
 export type SessionCheck = 'ok' | 'failed'
-/** Паузы между повторами проверки, мс: «не смогли спросить» — не «сессии нет» (04.11.2026). */
+
 const CHECK_RETRY_MS = [300, 800, 1500]
 
 function announce() {
@@ -37,7 +37,7 @@ function knownAccountIds(): string[] {
   }
 }
 
-/// Plain-text tokens from launcher versions that predate the vault.
+
 function dropLegacyTokens() {
   localStorage.removeItem('m-token')
   localStorage.removeItem('m-mc-token')
@@ -51,10 +51,7 @@ function dropLegacyTokens() {
   } catch {}
 }
 
-/**
- * Спросить ядро, есть ли сессии. Сбой вызова — `failed`, и прежнее знание остаётся: раньше он молча
- * давал «входа нет», и старт уводил на вход, стирая живую сессию. `retries` — сколько раз повторить.
- */
+
 export async function refreshSessionState(retries = 0): Promise<SessionCheck> {
   if (!hasTauri()) {
     epoch = false

@@ -26,11 +26,7 @@ export async function keepLookSkin(nick: string, look: LookSkin): Promise<void> 
 
 const OUTFIT_KEY = 'lobby-outfit:v1:'
 
-/**
- * Вещи последнего образа по нику: первый кадр лобби до ответа сети встаёт уже одетым, а не голым
- * скином (04.11.2026: «при перезапуске первым кадром голый персонаж»). Вещи — как их собрала
- * сцена (карточка каталога и текстура варианта); любой сбой — просто «вещей нет».
- */
+
 export async function keptLookOutfit<T>(nick: string): Promise<T[]> {
   try {
     const row = await idbGet<T[]>(OUTFIT_KEY + nick)

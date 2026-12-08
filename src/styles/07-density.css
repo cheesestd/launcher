@@ -1,12 +1,12 @@
-/* ============ Interface density ============ */
-/* One axis, independent of the palette: the same theme can be drawn tight or
-   airy. Only spacing, control heights and type scale move — colours, radii and
-   motion stay where the theme put them, so a pack never has to opt in.
 
-   A rule here outranks the kit by two classes, so whenever the kit refines an
-   element with an extra class the refinement has to be repeated at this level
-   or it stops existing at that density. Both densities carry the same set of
-   selectors — density.test.ts fails on either gap. */
+
+
+
+
+
+
+
+
 
 :root[data-density="compact"] body{font-size:13px;line-height:1.45}
 :root[data-density="compact"] .titlebar{height:38px}

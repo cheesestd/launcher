@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 
-/// Custom slider instead of the native <input type="range"> OS control.
+
 export function Slider({
   value,
   min = 0,
@@ -16,7 +16,7 @@ export function Slider({
   step?: number
   onChange: (v: number) => void
   width?: number | string
-  /** Shown but not movable: something else decides the value. */
+  
   disabled?: boolean
 }) {
   const trackRef = useRef<HTMLDivElement>(null)

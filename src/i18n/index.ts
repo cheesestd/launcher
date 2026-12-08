@@ -27,14 +27,14 @@ const STORE_KEY = 'm-lang'
 
 type Loader = () => Promise<{ default: Table }>
 
-/// Spelled out instead of import.meta.glob so the same module also loads under
-/// bun test, where glob imports do not exist. Each table is its own chunk.
+
+
 const LOADERS: Record<Exclude<Locale, 'ru'>, Loader> = {
   en: () => import('./locales/en.json'),
   uk: () => import('./locales/uk.json'),
 }
 
-/// What lookups read: the built-in table with the site's fixes laid over it.
+
 const tables: Partial<Record<Locale, Table>> = {}
 const builtIn: Partial<Record<Locale, Table>> = {}
 const fixes: Partial<Record<Locale, Table>> = {}
@@ -47,7 +47,7 @@ function compose(code: Locale) {
   useI18n.setState((s) => ({ revision: s.revision + 1 }))
 }
 
-/// Saved fixes apply with the table; fresh ones are asked for a few seconds after start, off the first paint.
+
 const FIXES_DELAY_MS = 4000
 
 function followFixes(code: Locale) {
@@ -126,20 +126,20 @@ export function setLocale(code: Locale): Promise<void> {
 
 export const hasChosenLocale = (): boolean => isAvailableLocale(readPref(STORE_KEY, ''))
 
-/// The durable prefs file lands after the first render; a language picked in an
-/// earlier run has to win over the guess made from the system before it arrived.
+
+
 export function syncLocaleFromPrefs() {
   const stored = readPref(STORE_KEY, '')
   if (isAvailableLocale(stored) && stored !== useI18n.getState().locale) useI18n.setState({ locale: stored })
   void activate(useI18n.getState().locale)
 }
 
-/// Text translated outside a component waits for the table: before it arrives t() answers in Russian.
+
 export const i18nReady = (): Promise<void> => activate(useI18n.getState().locale)
 
 export const getLocale = (): Locale => useI18n.getState().locale
 
-/// The one place that decides what a player's market is; screens ask this, never the language.
+
 export const getMarket = (): Market => marketOf(getLocale())
 
 export function useMarket(): Market {

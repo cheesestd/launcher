@@ -87,9 +87,9 @@ export function restoreNavHint() {
   patch((h) => ({ ...h, hidden: false, opens: 0, runs: 1, firstAt: Date.now() }))
 }
 
-/// The sidebar cannot wait for the hosting screen to answer "does this player
-/// already own a server" — without the check the badge keeps selling a thing the
-/// player has. One cheap request per day, and only while the badge is still shown.
+
+
+
 export async function syncHostingOwned(): Promise<void> {
   const h = read()
   if (hostingStage(h, Date.now()) === 'off' || !hasEpochAccount()) return

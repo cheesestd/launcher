@@ -1,4 +1,4 @@
-// 3D Skin Layers: extrude outer-пикселей в воксели (порт SolidPixelWrapper / tr7zw)
+
 import type { SkinObject } from "skin3d";
 import {
   BoxGeometry,
@@ -12,18 +12,12 @@ import {
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 const TEX = 64;
-/** Как isPresent в моде: любой ненулевой alpha после sanitize */
+
 const ALPHA_PRESENT = 1;
-/**
- * Полупрозрачные тексели overlay (стёкла очков, крылья, вуаль) идут отдельным
- * мешем: общий с inner материал непрозрачен, и через него ничего не видно.
- */
+
 const ALPHA_OPAQUE = 250;
 
-/**
- * Имена граней как в SolidPixelWrapper (Minecraft Direction),
- * не путать с «стороной текстуры»: Top→DOWN, Front→NORTH и т.д.
- */
+
 type McDir = "down" | "up" | "north" | "south" | "west" | "east";
 
 interface PartSpec {
@@ -35,7 +29,7 @@ interface PartSpec {
   getOuter: (skin: SkinObject) => Mesh;
 }
 
-/** Outer UV 64×64 — как skin3d / SkinUtil мода */
+
 function partSpecs(slim: boolean): PartSpec[] {
   const armW = slim ? 3 : 4;
   return [
@@ -48,27 +42,22 @@ function partSpecs(slim: boolean): PartSpec[] {
   ];
 }
 
-/**
- * Менеджер 3D outer-слоя: прячет плоский outer и ставит merged-воксели.
- */
+
 export class OuterVoxelLayers {
   private readonly _groups: Group[] = [];
   private readonly _geometries: BufferGeometry[] = [];
-  /** Плоские outer, которые заменены вокселями — нельзя снова включать setOuterLayerVisible */
+  
   private readonly _replacedOuters: Mesh[] = [];
-  /** Общий материал с inner — не dispose (владеет skin3d) */
+  
   private _material: MeshStandardMaterial | null = null;
-  /** Клон inner для полупрозрачных текселей — наш, dispose обязателен */
+  
   private _glassMaterial: MeshStandardMaterial | null = null;
 
   get hasLayers(): boolean {
     return this._groups.length > 0;
   }
 
-  /**
-   * Пересобрать 3D-слой из canvas скина.
-   * Материал — тот же, что у основного слоя (блик/envMap/яркость).
-   */
+  
   rebuild(
     skin: SkinObject,
     canvas: HTMLCanvasElement,
@@ -87,7 +76,7 @@ export class OuterVoxelLayers {
     const img = ctx.getImageData(0, 0, width, height);
     const scale = width / TEX;
 
-    // Единый PBR с inner (голова/торс) — отражения и тон как у основы
+    
     this._material = (skin.head.innerLayer as Mesh).material as MeshStandardMaterial;
 
     for (const spec of partSpecs(slim)) {
@@ -145,11 +134,7 @@ export class OuterVoxelLayers {
     return mesh;
   }
 
-  /**
-   * Согласовать видимость flat outer / outer3d.
-   * Важно: setOuterLayerVisible(true) из skin3d снова показывает заменённые flat —
-   * отладка должна звать этот метод вместо него.
-   */
+  
   syncVisibility(showOuterLayer: boolean, preferVoxels: boolean): void {
     const useVoxels = preferVoxels && this._groups.length > 0;
     for (const g of this._groups) g.visible = showOuterLayer && useVoxels;
@@ -158,7 +143,7 @@ export class OuterVoxelLayers {
     }
   }
 
-  /** Продуктовый режим: воксели вкл., заменённый flat скрыт */
+  
   restoreProductVisibility(): void {
     this.syncVisibility(true, true);
   }
@@ -173,7 +158,7 @@ export class OuterVoxelLayers {
     for (const g of this._geometries) g.dispose();
     this._geometries.length = 0;
 
-    // Материал общий с skin3d — не dispose; стеклянный клон наш
+    
     this._material = null;
     this._glassMaterial?.dispose();
     this._glassMaterial = null;
@@ -183,14 +168,14 @@ export class OuterVoxelLayers {
       try {
         spec.getOuter(skin).visible = true;
       } catch {
-        /* ignore */
+        
       }
     }
     try {
       (skin.leftArm.outerLayer as Mesh).visible = true;
       (skin.rightArm.outerLayer as Mesh).visible = true;
     } catch {
-      /* ignore */
+      
     }
   }
 
@@ -199,7 +184,7 @@ export class OuterVoxelLayers {
   }
 }
 
-/** Масштаб оболочки как у stock outer */
+
 function applyShellScale(group: Group, outer: Mesh, w: number, h: number, d: number): void {
   const geom = outer.geometry;
   if (!(geom instanceof BoxGeometry)) {
@@ -218,12 +203,7 @@ const VOXEL_SOLID_RATIO = 0.08;
 const VOXEL_MIN_SOLID_TEXELS = 2;
 const FACE_ORDER: McDir[] = ["down", "up", "north", "south", "west", "east"];
 
-/**
- * Тонкие детали второго слоя (кромка куртки, лямка, одиночные пиксели) не должны
- * превращаться в объём: у скинов с полупустым overlay из них вырастают
- * блочные полки и кубики в воздухе. Признак «настоящей» плотной области —
- * тексели, у которых заняты все четыре соседа: у линии толщиной 1–2 их нет.
- */
+
 function partHasSolidOverlay(
   data: Uint8ClampedArray,
   imgW: number,
@@ -269,7 +249,7 @@ const BOX_FACE_NEIGHBOURS: ReadonlyArray<readonly [number, number, number]> = [
   [0, 0, 1],
 ];
 
-/** Один воксель на каждый непрозрачный тексель грани (как addPixel в моде) */
+
 function buildPartVoxels(
   data: Uint8ClampedArray,
   imgW: number,
@@ -334,11 +314,7 @@ function buildPartVoxels(
   return { solid, glass };
 }
 
-/**
- * Стекло второго слоя: клон inner-материала с blend'ом вместо cutout.
- * depthWrite оставляем — так стеклянные грани не просвечивают друг друга,
- * а inner под ними уже нарисован (renderOrder меньше).
- */
+
 function createGlassMaterial(inner: MeshStandardMaterial): MeshStandardMaterial {
   const glass = inner.clone();
   glass.transparent = true;
@@ -366,10 +342,10 @@ function keepBoxFaces(geo: BoxGeometry, visible: boolean[]): void {
 function faceSize(dims: { w: number; h: number; d: number }, face: McDir): [number, number] {
   if (face === "down" || face === "up") return [dims.w, dims.d];
   if (face === "north" || face === "south") return [dims.w, dims.h];
-  return [dims.d, dims.h]; // west / east
+  return [dims.d, dims.h]; 
 }
 
-/** getOnTextureUV — точный порт SolidPixelWrapper */
+
 function onTextureUV(
   texU: number,
   texV: number,
@@ -380,22 +356,22 @@ function onTextureUV(
 ): [number, number] {
   const { w, d } = dims;
   switch (face) {
-    case "down": // Top на атласе
+    case "down": 
       return [texU + d + fu, texV + fv];
-    case "up": // Bottom на атласе
+    case "up": 
       return [texU + w + d + fu, texV + fv];
-    case "north": // Front
+    case "north": 
       return [texU + d + fu, texV + d + fv];
-    case "south": // Back
+    case "south": 
       return [texU + d + w + d + fu, texV + d + fv];
-    case "west": // Left
+    case "west": 
       return [texU + fu, texV + d + fv];
-    case "east": // Right
+    case "east": 
       return [texU + d + w + fu, texV + d + fv];
   }
 }
 
-/** UVtoXYZ — координаты мода (Y вниз по текстуре, NORTH при z=0) */
+
 function uvToModXYZ(
   dims: { w: number; h: number; d: number },
   face: McDir,
@@ -419,10 +395,7 @@ function uvToModXYZ(
   }
 }
 
-/**
- * Mod → Three.js (центрированный бокс skin3d):
- * Y вверх, +Z = front (как setSkinUVs → pz).
- */
+
 function modToThreeCenter(
   mx: number,
   my: number,
@@ -465,13 +438,13 @@ function isPresent(
 
 const TEXEL_INSET = 0.25;
 
-/** Все грани куба → один тексель атласа (NearestFilter) */
+
 function paintBoxUvToTexel(geo: BufferGeometry, tu: number, tv: number): void {
   const uv = geo.attributes.uv as BufferAttribute;
   if (!uv) return;
   const u0 = (tu + TEXEL_INSET) / TEX;
   const u1 = (tu + 1 - TEXEL_INSET) / TEX;
-  // V в three: 0 снизу; атлас скина — v сверху
+  
   const v0 = 1 - (tv + 1 - TEXEL_INSET) / TEX;
   const v1 = 1 - (tv + TEXEL_INSET) / TEX;
   for (let i = 0; i < uv.count; i += 4) {

@@ -1,26 +1,26 @@
-// Profile privacy settings: stored on the Epoch server (GET/PATCH /users/me/privacy). localStorage holds only a copy of the last answer.
+
 import { create } from 'zustand'
 import { api, hasEpochAccount } from './api'
 import { t } from '../i18n'
 
-/// Приватность профиля — серверная настройка, общая с сайтом: переключатель в
-/// лаунчере и на epoch.net правят одни и те же поля у текущего пользователя.
-/// Договор с группой сайта: GET/PATCH /users/me/privacy, PATCH принимает любой
-/// поднабор полей и возвращает полный объект.
+
+
+
+
 const PRIVACY_PATH = '/users/me/privacy'
 
 export interface PrivacySettings {
-  /// Посторонние видят, когда игрок заходил последний раз.
+  
   showActivity: boolean
-  /// Список друзей открыт в профиле.
+  
   showFriends: boolean
-  /// Наигранные часы и статистика по сборкам.
+  
   showPlaytime: boolean
-  /// Достижения.
+  
   showAchievements: boolean
-  /// Покупки и объявления на Маркете.
+  
   showMarket: boolean
-  /// Серверы, на которых игрок играет.
+  
   showServers: boolean
 }
 
@@ -35,8 +35,8 @@ export const PRIVACY_FIELDS: PrivacyFlag[] = [
   'showMarket',
 ]
 
-/// Старые аккаунты приходят без полей: по умолчанию профиль открыт,
-/// скрытие — осознанное действие пользователя.
+
+
 const DEFAULTS: PrivacySettings = {
   showActivity: true,
   showFriends: true,
@@ -53,12 +53,12 @@ function normalize(raw: unknown): PrivacySettings {
   return out
 }
 
-/// Источник правды — сервер. localStorage только зеркало последнего ответа:
-/// оно нужно, чтобы до первого GET (или без сети) отправка статистики уже
-/// уважала выбор пользователя. Любой ответ сервера перезаписывает зеркало,
-/// поэтому переустановка лаунчера настройку не теряет и не подменяет.
+
+
+
+
 const MIRROR_KEY = 'm-privacy'
-/// Наследие: до общей приватности часы прятались локальным ключом.
+
 const LEGACY_STATS_KEY = 'm-share-stats'
 
 function readMirror(): PrivacySettings {
@@ -74,15 +74,15 @@ function readMirror(): PrivacySettings {
 function writeMirror(s: PrivacySettings) {
   try {
     localStorage.setItem(MIRROR_KEY, JSON.stringify(s))
-    // Старый ключ держим синхронным: на него смотрит код, который читает
-    // настройку до загрузки приватности.
+    
+    
     localStorage.setItem(LEGACY_STATS_KEY, s.showPlaytime ? '1' : '0')
   } catch {}
 }
 
 interface PrivacyState {
   settings: PrivacySettings
-  /// true — значения пришли с сервера, а не из зеркала.
+  
   loaded: boolean
   loading: boolean
   error: string
@@ -110,8 +110,8 @@ export const usePrivacy = create<PrivacyState>((set, get) => ({
       set({ loading: false, error: t('Не удалось загрузить настройки приватности') })
     }
   },
-  /// Переключаем только по ответу сервера: при ошибке тумблер остаётся
-  /// в прежнем положении и не «прыгает».
+  
+  
   patch: async (part) => {
     if (!hasEpochAccount()) throw new Error(t('нужен аккаунт Epoch'))
     const field = (Object.keys(part)[0] || null) as keyof PrivacySettings | null

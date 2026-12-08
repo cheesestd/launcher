@@ -1,12 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChipRow, type Chip } from './Sections'
 
-/**
- * Раздел общей ленты гардероба. Заголовок и чипы стоят сразу, а плитки
- * собираются, когда раздел подошёл к экрану: сотни плиток всех разделов сразу не
- * нужны, а `content-visibility` (character.css) не рисует то, что вне экрана.
- * Корень наблюдения — панель, если листается она, иначе окно (узкое окно).
- */
+
 export function FeedSection({
   id,
   title,
@@ -23,7 +18,7 @@ export function FeedSection({
   chip?: string
   onChip?: (key: string) => void
   tools?: ReactNode
-  /** Высота заглушки до сборки плиток: полоса прокрутки не прыгает. */
+  
   height: number
   children: () => ReactNode
 }) {

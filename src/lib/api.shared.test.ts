@@ -26,8 +26,8 @@ test('отказ не залипает', async () => {
   expect(await sharedGet('/vds/me/machines', '|', run)).toBe('ok')
 })
 
-// address -> do two identical reads in flight share one request. A catch-up after a reconnect fires several listeners
-// of one address in the same tick, and a fixed-rate poll would stack requests on a hung one.
+
+
 const joined: Array<[string, boolean, string]> = [
   ['/catalog/packs', false, 'a read opened by hand is not a background route'],
 ]

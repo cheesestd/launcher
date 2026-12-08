@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
 
-// Крестик (в трей) при работе, что живёт только в странице: окно прячется с удержанием, а когда работа
-// кончилась, страница сама просит выгрузку ещё раз (C1/C2 ревью 27.10.2026).
+
+
 const store = new Map<string, string>()
 Object.defineProperty(globalThis, 'localStorage', {
   value: {
@@ -14,7 +14,7 @@ Object.defineProperty(globalThis, 'localStorage', {
 
 const unloads: Array<{ reason: string; hold: string | null }> = []
 let visible = false
-// R9: what happened in what order after the cross — the window must leave the screen before the queues go out.
+
 const order: string[] = []
 let flushGate: Promise<void> | null = null
 let hideFails = false
@@ -78,7 +78,7 @@ describe('крестик под работой страницы', () => {
     expect(unloads).toEqual([{ reason: 'tray', hold: null }])
   })
 
-  // R9: до отправки очередей (до 1,5 с) окно уже ушло с экрана.
+  
   test('крестик: окно уходит с экрана сразу, очереди и выгрузка — после', async () => {
     let release: () => void = () => {}
     flushGate = new Promise<void>((r) => (release = r))

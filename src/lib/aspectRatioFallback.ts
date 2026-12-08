@@ -1,8 +1,8 @@
-// macOS 10.13-11 WebKit (Safari 13-14.1) has no aspect-ratio: covers and cards
-// collapse to their content. The build copies every aspect-ratio into a carrier
-// property inside `@supports not (aspect-ratio: 1 / 1)` (scripts/old-webkit-css.mjs);
-// here those rules size the matching elements inline. Engines with aspect-ratio
-// never see the carrier rules and this module does nothing there.
+
+
+
+
+
 
 export const CARRIER = '--old-webkit-ar'
 
@@ -21,7 +21,7 @@ export function parseCarrier(text: string): Pick<AspectRule, 'ratio' | 'axis'> |
   return { ratio, axis: axisText === 'h' ? 'h' : 'w' }
 }
 
-/** The size to set inline, or null when the element has nothing to size from. */
+
 export function aspectSize(rule: Pick<AspectRule, 'ratio' | 'axis'>, box: { width: number; height: number }) {
   if (rule.ratio === null) return null
   if (rule.axis === 'h') return box.height > 0 ? { prop: 'width' as const, px: box.height * rule.ratio } : null

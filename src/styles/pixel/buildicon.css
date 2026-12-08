@@ -1,8 +1,8 @@
-/* ============================================================
-   ИКОНКА СБОРКИ И ВЫБОР ИКОНКИ (правка владельца 23.09.2026, 19:40)
-   Квадрат глубокого плотного цвета и блок на нём, как в Modrinth.
-   Рамки — общим ступенчатым слоем --px-* (селекторы в 12-pixel.css).
-   ============================================================ */
+
+
+
+
+
 
 .bi {
   position: relative;
@@ -15,9 +15,9 @@
   background-color: var(--bi-bg, #2a2017);
   --px-n: 5px; clip-path: var(--px-5);
 }
-/* Рендер набора — 96 px, блок в нём занимает 60 px с прозрачным полем.
-   Картинка ~106 % квадрата: блок ≈ 2/3 стороны (48 px в квадрате 72),
-   и это уменьшение исходника, а не растяжение. Теней и свечения нет. */
+
+
+
 .bi img {
   flex: none;
   width: calc(var(--bi-size, 72px) * 1.06);
@@ -27,11 +27,11 @@
   pointer-events: none;
   filter: none;
 }
-/* Свой рендер травы (240 px) — блок без поля: 2/3 стороны. */
+
 .bi.big img { width: 66%; height: 66%; }
 .bi.photo img { width: 100%; height: 100%; object-fit: cover; }
 
-/* ---------- окно выбора ---------- */
+
 .ip-bg {
   position: fixed;
   inset: 0;
@@ -67,7 +67,7 @@
 }
 .ip-color.on { --px-ol: var(--m-accent); --px-ol-w: 3px; }
 
-/* Сетка блоков: вертикальная прокрутка, вбок ничего не листается. */
+
 .ip-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
@@ -97,7 +97,7 @@
 .ip-foot { display: flex; justify-content: space-between; gap: 10px; }
 .ip-foot .btn.on { color: var(--m-accent); }
 
-/* ---------- «Изменить» поверх иконки на карточке ---------- */
+
 .bi-edit { position: relative; flex: none; display: grid; padding: 0; background: none; }
 .bi-edit-lab {
   position: absolute;
@@ -121,14 +121,14 @@
 @media (max-width: 600px) {
   .ip-colors { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
-/* Цвета фона иконки не слипаются: зазор шире, обводки не касаются (17:55). */
+
 .ip-colors { gap: 10px; }
 .ip-grid, .ip-blocks { gap: 10px; }
 
-/* Иконки богаче (владелец 24.09.2026, 18:14: «очень обычно»): плитки крупнее,
-   с объёмом «кнопки» (светлая кромка сверху, тёмная подошва), блок на
-   подсвеченном пятачке, при наведении подпрыгивает, выбранный — с рамкой
-   акцента и золотой звездой. */
+
+
+
+
 .ip-grid { grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 10px; max-height: 330px; padding: 4px; }
 .ip-block {
   position: relative;
@@ -155,19 +155,19 @@
 .ip-color { height: 30px; --px-ft: rgba(255, 255, 255, 0.18); --px-ft-w: 2px; --px-fb: rgba(0, 0, 0, 0.35); --px-fb-w: 4px; }
 .ip-color:hover { transform: translateY(-1px); }
 @media (prefers-reduced-motion: reduce) { .ip-block, .ip-block img { transition: none; } }
-/* Блок крупнее, без отдельной тени-полоски. */
+
 .ip-block::before { display: none; }
 .ip-block img { width: 60px; height: 60px; }
-/* Отступы окна иконки (владелец 24.09.2026, 18:35): шире окно и поля,
-   сетка не прилипает к краям и полосе прокрутки. */
+
+
 .ip { width: min(600px, 100%); padding: 24px 26px; gap: 18px; }
 .ip-colors { padding: 2px 4px; }
 .ip-grid { gap: 14px; padding: 6px 10px 6px 4px; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
 .ip-foot { padding-top: 4px; }
 
-/* ══ Значки Modrinth App (10.10.2026): объёмный блок на ярком градиенте ══
-   Фон — градиент (background, не background-color), сверху мягкий блик; значок при
-   наведении на карточку чуть подпрыгивает и наклоняется — живой, но без мигания. */
+
+
+
 .bi { background: var(--bi-bg, #2a2017); }
 .bi.mr::after {
   content: ''; position: absolute; inset: 0; pointer-events: none;
@@ -179,19 +179,19 @@
 
 .ip-colors { grid-template-columns: repeat(11, minmax(0, 1fr)); }
 .ip-head .ip-roll { flex: none; gap: 6px; }
-/* Цвет и градиент — слоем --px-img (фон пиксельных плиток задаёт рамка, background-color не виден). */
+
 .ip-color, .ip-block { --px-img: var(--c); --px-img-size: 100% 100%; --px-img-repeat: no-repeat; --px-img-origin: border-box; }
 .ip-block:not(.on) img { opacity: 0.92; }
-/* Значки Modrinth в карточках библиотеки — крупнее блоков Epoch: детальный рендер на градиенте. */
+
 :root .hub-pane .ph-mine .ph-card-art .bi.mr img { max-height: 86px; width: 86px; height: 86px; transform: translateY(-14px); }
 :root .hub-pane .ph-mine:hover .ph-card-art .bi.mr img { transform: translateY(-17px) rotate(-4deg) scale(1.05); }
-/* Ряды сетки — явной высоты: в WebKit (окно лаунчера) квадрат через aspect-ratio не растягивал
-   ряд, и плитки наезжали друг на друга (владелец 10.10.2026: «очень баговано»). */
+
+
 .ip-grid { grid-auto-rows: 76px; align-content: start; }
 :root .ip-block { aspect-ratio: auto; height: 76px; min-height: 0; }
 :root .ip-block img { width: 56px; height: 56px; }
 
-/* Картинка сборки в «Моих сборках»: квадрат по центру над названием, фон — размытая копия */
+
 .ph-mine-photo { position: absolute; inset: 0; display: block; overflow: hidden; }
 :root .ph-mine .ph-card-art .ph-mine-photo img { max-height: none; transform: none; }
 :root .ph-mine .ph-card-art .ph-mine-photo-bg {
@@ -204,7 +204,7 @@
 :root .ph-mine:hover .ph-card-art .ph-mine-photo-fg { transform: translateY(-3px) scale(1.04); }
 @media (prefers-reduced-motion: reduce) { :root .ph-mine:hover .ph-card-art .ph-mine-photo-fg { transform: none; } }
 
-/* Обложка сборки из каталога — во всю карточку, как в «Сборках» */
+
 :root .ph-mine .ph-card-art img.ph-mine-cover {
   position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; object-fit: cover; transform: none;
   transition: transform 260ms var(--m-ease-out, ease);

@@ -1,4 +1,4 @@
-/* Колонка кнопки «Играть» и подсветка первого дня. */
+
 :root .lobby-row .play-col {
   flex: 0 0 290px;
   width: 290px;
@@ -17,7 +17,7 @@
   :root .lobby-row .play-col { flex-basis: 230px; width: 230px; }
 }
 
-/* Первый день: подпись режима и кнопка заметнее. */
+
 .lobby-side.day0 .lobby-mode-lab { color: var(--m-rarity-legendary); }
 .lobby-side.day0 #playBtn { animation: play-day0 2.4s var(--m-ease-smooth) infinite; }
 @keyframes play-day0 {

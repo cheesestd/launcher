@@ -1,5 +1,5 @@
-// List of launcher accounts (nickname, type, uuid) in localStorage (m-accounts) and the chosen active one (m-active). No tokens here:
-// they are in the core store. On logout the core deletes the session (msSessionForget).
+
+
 import { create } from 'zustand'
 import { hasTauri } from '../ipc/tauri'
 import { msSessionForget } from '../ipc/commands'
@@ -13,7 +13,7 @@ export interface Account {
   uuid?: string
   xuid?: string
   avatar?: string
-  /// Из какого скина нарисовано лицо: по нему видно, что оно устарело.
+  
   avatarFrom?: string
   balance?: number
   exp?: number
@@ -21,8 +21,8 @@ export interface Account {
 
 type AccountInput = Partial<Account> & { nick: string; kind: string }
 
-/// Faces drawn before 05.10.2026 came off a GPU canvas, which after a GPU crash
-/// returns white pixels; only faces carrying this mark were drawn on the CPU.
+
+
 export const HEAD_FROM_CPU = 'cpu:'
 
 const isHeadAvatar = (v?: string, from?: string): boolean =>
@@ -30,8 +30,8 @@ const isHeadAvatar = (v?: string, from?: string): boolean =>
 
 export const isEpochKind = (kind: string) => kind === 'epoch' || kind === 'tg'
 
-/// A licence or an offline nick is what the first-run screen offers to play with,
-/// so such an account opens the launcher without a Epoch sign-in.
+
+
 export const isGameAccountKind = (kind: string) => kind === 'microsoft' || kind === 'offline'
 
 function readAccounts(): Account[] {
@@ -52,9 +52,9 @@ function persist(list: Account[]) {
   const clean = list.map((a) => (isHeadAvatar(a.avatar, a.avatarFrom) ? a : { ...a, avatar: undefined, avatarFrom: undefined }))
   const json = JSON.stringify(clean)
   localStorage.setItem('m-accounts', json)
-  // И на диск ядра (lib/prefs): хранилище вебвью и хранилище токенов живут в разных папках, и
-  // чистильщики стирали первое — лаунчер «забывал» аккаунт при живой сессии (04.11.2026).
-  // Лица в копии нет: это самая длинная часть строки, и лаунчер рисует его заново.
+  
+  
+  
   writePref('m-accounts-backup', JSON.stringify(clean.map(({ avatar: _avatar, avatarFrom: _from, ...row }) => row)))
 }
 
@@ -62,10 +62,10 @@ function readActive(): string {
   return localStorage.getItem('m-active') || ''
 }
 
-/// The Epoch session lives in one vault slot for the whole launcher, so a second
-/// sign-in replaces the first one instead of adding to it. Rows written before that
-/// was enforced still sit in storage: they all point at the current session and show
-/// its nick, so the list reads as the same account twice.
+
+
+
+
 function collapseEpoch(list: Account[], active: string): { list: Account[]; active: string } {
   const epoch = list.filter((a) => isEpochKind(a.kind))
   if (epoch.length < 2) return { list, active }
@@ -76,9 +76,9 @@ function collapseEpoch(list: Account[], active: string): { list: Account[]; acti
 
 const RETIRED_ELYBY = 'elyby'
 
-/// Ely.by sign-in is gone from the launcher. Its rows become offline nicks instead
-/// of vanishing: the player keeps the name they played under and Play keeps working,
-/// while the core has no way left to use the stored Ely.by session.
+
+
+
 export function retireElyby(list: Account[], active: string): { list: Account[]; active: string; retired: string[] } {
   const retired: string[] = []
   const next: Account[] = []
@@ -99,11 +99,11 @@ export function retireElyby(list: Account[], active: string): { list: Account[];
   return { list: next, active: current, retired }
 }
 
-/// Guest mode is gone (owner 27.10.2026): the launcher needs a Epoch sign-in. "Play as
-/// guest" rows from earlier versions are dropped, or they would linger in the account list.
+
+
 export const dropGuests = (list: Account[]): Account[] => list.filter((a) => a.kind !== 'guest')
 
-/// Demo rows from preview builds must never survive into the real launcher.
+
 const isDemoAccount = (a: Account) => a.id === 'epoch-player' || !!a.uuid?.startsWith('epoch-demo-')
 export const dropDemoAccounts = (list: Account[]): Account[] => list.filter((a) => !isDemoAccount(a))
 
@@ -149,8 +149,8 @@ export const useAccounts = create<AccountsState>((set, get) => ({
       ? l.findIndex((x) => isEpochKind(x.kind))
       : l.findIndex((x) => x.nick === acc.nick && x.kind === acc.kind)
     if (i >= 0) {
-      // A Epoch row is replaced, not merged: keeping the previous balance, avatar
-      // or uuid would show one user's facts under another user's login.
+      
+      
       l[i] = isEpochKind(acc.kind) ? { ...acc, id: l[i].id } : Object.assign(l[i], acc)
       acc.id = l[i].id
     } else {
@@ -181,10 +181,7 @@ export const useAccounts = create<AccountsState>((set, get) => ({
   },
 }))
 
-/**
- * Список аккаунтов пропал из вебвью, а копия на диске есть — вернуть её (зови после hydratePrefs).
- * Копия повторяет каждое сохранение, удаления тоже, поэтому убранный аккаунт не воскресает.
- */
+
 export function restoreAccounts(): boolean {
   if (useAccounts.getState().list.length) return false
   try {
@@ -207,10 +204,7 @@ export function getAccount(): Account | null {
   return list.find((a) => a.id === active) || list[0]
 }
 
-/**
- * Чей образ на экране. Строка Epoch сохраняет id при входе другим пользователем (add), поэтому
- * одного id мало: кэши образа показали бы новому игроку вещи и uuid прежнего.
- */
+
 export function lookOwner(account: Account | null = getAccount()): string {
   return account ? account.id + ':' + account.nick : ''
 }
@@ -220,16 +214,16 @@ export function getEpochAccount(): Account | null {
   return list.find((a) => isEpochKind(a.kind)) || null
 }
 
-/// The Epoch game profile carries its own name, and the game uses that one — the site
-/// login is not the in-game nick. Read from cache so callers stay synchronous.
+
+
 export const GAME_NICK_KEY = 'm-game-nick'
 
-/// The public profile lives at /u/<publicSlug>, and that slug is not the nick:
-/// it can be taken, renamed or missing entirely when the profile is hidden.
+
+
 export const PROFILE_SLUG_KEY = 'm-profile-slug'
 
-/// Which user the cached game nick and profile slug belong to, so a sign-in with a
-/// different Epoch account is told apart from a renamed one.
+
+
 export const EPOCH_USER_KEY = 'm-epoch-uid'
 
 export function profileSlug(): string {
@@ -255,19 +249,19 @@ export const isOfflineNick = (nick: string): boolean => OFFLINE_NICK.test(nick)
 
 export const epochGameNick = (): string => localStorage.getItem(GAME_NICK_KEY) || ''
 
-/// While a Epoch login is present an offline account is created under the
-/// Epoch profile name: that name is held by the account on the server, and a
-/// launch under it can carry the Epoch session into servers with Epoch sign-in.
+
+
+
 export function pinnedOfflineNick(epochSession: boolean, profileNick: string): string {
   return epochSession && isOfflineNick(profileNick) ? profileNick : ''
 }
 
-/// A Epoch session names the player after the Epoch profile, so an offline
-/// account takes it only when its nick is exactly that name: the offline UUID is
-/// derived from the exact spelling, and a new profile's UUID is that same one.
-/// Any other offline nick starts plain offline and keeps its own name.
-/// A server that checks sessions only against our Yggdrasil turns away a licence
-/// and an offline nick alike, so its build always starts on the Epoch session.
+
+
+
+
+
+
 export function launchAuthKind(acc: Account | null, epochSession: boolean, epochOnly = false, profileNick = ''): LaunchAuthKind {
   if (epochOnly) return epochSession ? 'epoch' : 'offline'
   if (acc && acc.kind === 'microsoft') return 'microsoft'
@@ -280,11 +274,11 @@ export function hasLicenseSession(a: Account): boolean {
   return hasAccountSession(a.id)
 }
 
-// Refresh ahead of real expiry: a token this close to the edge dies mid-launch.
+
 const MS_TOKEN_SKEW_MS = 5 * 60 * 1000
 
-/// `ahead` — renew earlier than the usual margin (the lobby renews a token that ends within ten minutes, so a
-/// token with seven left must not count as fresh there).
+
+
 export function msTokenFresh(a: Account, ahead = 0): boolean {
   return hasAccountSession(a.id) && !!a.exp && a.exp - Date.now() > Math.max(MS_TOKEN_SKEW_MS, ahead)
 }

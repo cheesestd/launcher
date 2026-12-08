@@ -1,5 +1,5 @@
-// Bridge between the UI and the launcher core (Rust): a wrapper over invoke from Tauri. It does not use the network by itself.
-// The UI can call only the commands the core registered and allowed in capabilities.
+
+
 import { convertFileSrc, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
@@ -29,15 +29,15 @@ export interface TauriGlobal {
   }
 }
 
-// Imported from the packages rather than window.__TAURI__: exposing the global
-// would hand any XSS in the webview full IPC access, secrets included.
+
+
 const api = {
   core: { invoke, convertFileSrc },
   event: { listen },
   window: { getCurrentWindow },
 } as unknown as TauriGlobal
 
-// window.isTauri only exists with withGlobalTauri enabled, so probe the bridge.
+
 export const hasTauri = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
 
 export const tauri = (): TauriGlobal | null => (hasTauri() ? api : null)

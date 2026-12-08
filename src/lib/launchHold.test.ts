@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
 
-// Крестик во время подготовки к «Играть» (C2): окно не должно уничтожаться вместе с подготовкой,
-// а ошибка запуска, случившаяся при спрятанном окне, должна дойти до игрока.
+
+
 let tauriPresent = true
 const shown: number[] = []
 let showFails = false

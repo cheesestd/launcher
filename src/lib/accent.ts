@@ -55,12 +55,12 @@ function luminance(hex: string) {
 }
 
 const UI_BACKGROUND = '#161718'
-/// The darkest stock swatch sits at 3.87 against the window background: a colour
-/// of the player's own is held to the same line, so no stock colour moves.
+
+
 const MIN_UI_CONTRAST = 3.8
-/// A colour that fails the line is raised to where the middle of the stock
-/// palette sits: the kit prints dark ink on every accent fill, and it needs a
-/// fill that bright to read.
+
+
+
 const RAISED_UI_CONTRAST = 5.5
 
 function contrast(a: string, b: string) {
@@ -93,8 +93,8 @@ function fromHsl(h: number, s: number, l: number) {
 
 export const readsOnUi = (hex: string) => contrast(hex, UI_BACKGROUND) >= MIN_UI_CONTRAST
 
-/// The same hue and saturation, raised until it reads on the dark window:
-/// buttons, links and marks all draw with this one colour.
+
+
 export function readableOnUi(hex: string): string {
   if (readsOnUi(hex)) return hex
   const { h, s, l } = toHsl(hex)
@@ -108,9 +108,9 @@ export function readableOnUi(hex: string): string {
   return fromHsl(h, s, light)
 }
 
-/// Достраивает акцент по базовому цвету: контрастный текст на заливке, читаемый
-/// цвет самого акцента, градиент и rgb для свечения. Слишком тёмный цвет остаётся
-/// цветом сцены (`c`), а кнопки и текст берут его читаемый оттенок.
+
+
+
 export function computeAccent(a: Accent): Accent {
   const ui = readableOnUi(a.c)
   const tone = ui === a.c ? a : accentFromHex(ui)
@@ -126,8 +126,8 @@ export function computeAccent(a: Accent): Accent {
   }
 }
 
-/// Из одного цвета — полный набор: наведение светлее на 18%, мягкая заливка той
-/// же краской с прозрачностью.
+
+
 export function accentFromHex(hex: string): Accent {
   const { r, g, b } = hexToRgb(hex)
   const lift = (v: number) => Math.round(v + (255 - v) * 0.18)
@@ -146,15 +146,15 @@ function node(): HTMLStyleElement {
   const found = document.getElementById(STYLE_ID)
   styleEl = found instanceof HTMLStyleElement ? found : createStyleNode(STYLE_ID)
   styleEl.id = STYLE_ID
-  // `:root:root` outranks the plain `:root` palette in the kit wherever the
-  // style node lands in <head>.
+  
+  
   if (!styleEl.isConnected) document.head.appendChild(styleEl)
   return styleEl
 }
 
-/// The stored accent comes back through web storage, so it is built into a rule
-/// through a style object: the engine parses every value and drops what it does
-/// not understand, which no hand-written escape of the same text would match.
+
+
+
 function declarations(a: AccentVars): string {
   const probe = document.createElement('div')
   const set = (k: (typeof VARS)[number], v: string | undefined) => {
@@ -170,11 +170,11 @@ function declarations(a: AccentVars): string {
   return probe.style.cssText
 }
 
-/// `boot.js` paints the accent inline on `<html>` before any app stylesheet
-/// exists; once the kit is loaded the same values move into a rule.
+
+
 export const ACCENT_EVENT = 'm-accent-change'
 
-/** Базовый цвет акцента как #rrggbb — от него строятся фон лобби и волна. */
+
 export function accentBase(): string {
   const style = getComputedStyle(document.documentElement)
   const picked = /^#[0-9a-f]{6}$/i.exec(style.getPropertyValue('--m-accent-base').trim())
@@ -192,7 +192,7 @@ export function paintAccent(a: AccentVars, settled = false) {
   const inline = document.documentElement.style
   for (const v of VARS) inline.removeProperty(v)
   node().textContent = ':root:root{' + declarations(a) + '}'
-  // Фон лобби и волна перехода перекрашиваются вслед (правка владельца 23.09.2026).
+  
   window.dispatchEvent(new CustomEvent<AccentChange>(ACCENT_EVENT, { detail: { color: a.c, settled } }))
 }
 
@@ -222,9 +222,9 @@ function paintStored(): boolean {
   return false
 }
 
-/// Web storage can start empty
-/// while the durable copy still holds it, so the paint runs again once that copy
-/// has landed. Until then the inline values `boot.js` wrote stay in place.
+
+
+
 export async function initAccent(): Promise<void> {
   if (!paintStored()) for (const v of VARS) document.documentElement.style.removeProperty(v)
   await hydratePrefs()
@@ -234,9 +234,9 @@ export async function initAccent(): Promise<void> {
 const PAINT_MS = 320
 let paintTimer: ReturnType<typeof setTimeout> | undefined
 
-/// Colours live in CSS variables, and a variable swap repaints instantly. The
-/// class turns on a blanket colour transition only while the accent changes, so
-/// nothing pays for it during normal use.
+
+
+
 export function withColorFade(change: () => void) {
   const root = document.documentElement
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -244,8 +244,8 @@ export function withColorFade(change: () => void) {
     return
   }
   root.classList.add('color-fade')
-  // A transition only starts when the declaration that carries it was already in
-  // effect on the previous computed style: the flush gives it a "before".
+  
+  
   void root.offsetWidth
   change()
   clearTimeout(paintTimer)

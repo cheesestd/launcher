@@ -15,10 +15,7 @@ function loadSkin(url: string): Promise<HTMLImageElement> {
   )
 }
 
-/**
- * Скин спереди, 16×32 пикселя скина, растянутых без сглаживания. Без WebGL:
- * замена 3D-фигуры в лёгкой графике (lib/gpuLite).
- */
+
 export function FlatFigure({
   url,
   slim,
@@ -28,7 +25,7 @@ export function FlatFigure({
 }: {
   url: string
   slim?: boolean
-  /** Высота в CSS px; без неё фигура заполняет высоту родителя. */
+  
   height?: number
   className?: string
   onReady?: () => void

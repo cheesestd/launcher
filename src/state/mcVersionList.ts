@@ -1,4 +1,4 @@
-// Minecraft version list to pick from. In the app the core gives it. In the preview browser the list is read straight from piston-meta.mojang.com (the official Mojang list).
+
 import { create } from 'zustand'
 import { listVersionsTyped } from '../ipc/commands'
 import type { McVersion } from '../ipc/commands'
@@ -48,8 +48,8 @@ export const useMcVersionList = create<State>((set) => ({
   },
 }))
 
-// В браузере (предпросмотр) — тот же манифест Mojang напрямую, что ядро
-// читает в приложении; не ответил — короткий демо-список.
+
+
 const MANIFEST = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json'
 function browserManifest(): Promise<McVersion[]> {
   return fetch(MANIFEST)
@@ -63,14 +63,14 @@ function browserManifest(): Promise<McVersion[]> {
 let pending: Promise<void> | null = null
 let loadedAt = 0
 
-// Pickers opened back to back share one answer instead of asking the core each.
+
 const REUSE_MS = 60_000
 
-// One store feeds every picker: the manifest is the same for all of them, and a
-// second copy only bought a second way to show a different list. The list is
-// asked again on a later open: a session-long copy hid a snapshot released
-// while the launcher sat in the tray. The core keeps its own short TTL and
-// answers from disk when offline.
+
+
+
+
+
 export function ensureMcVersionList(): Promise<void> {
   if (pending) return pending
   const held = useMcVersionList.getState().list.length > 0

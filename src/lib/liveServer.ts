@@ -1,4 +1,4 @@
-// Decides which server may be shown in live online statistics: only one from the rating or ours. The player's private server stays home.
+
 import { isOwnServerAddr, serverNeedsEpochAuth } from './ownServer'
 
 const key = (ip: string) =>
@@ -9,12 +9,7 @@ const key = (ip: string) =>
 
 const OUR_HOSTS = /(^|\.)(epoch\.net|epoch\.host|mcru\.me)(:\d+)?$/
 
-/**
- * Что о сервере уходит в живой онлайн. Только сервер из рейтинга или наш
- * собственный: приватный сервер друга (домашний IP, название) остаётся дома.
- * Для события входа на сервер так было с аудита 24.09.2026, а пульс «в игре»
- * слал адрес любого сервера (найдено 13.10.2026 при описи телеметрии).
- */
+
 export function publicServerLabel(
   addr: string | null | undefined,
   name: string | null | undefined,

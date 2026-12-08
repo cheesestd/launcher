@@ -1,5 +1,5 @@
-/// Worlds and servers the player entered through Quick Play, newest first: the
-/// arrow next to «Играть» takes them back in one click.
+
+
 export interface RecentPlay {
   profile: string
   world: string | null
@@ -34,7 +34,7 @@ export function rememberPlay(profile: string, world: string | null, server: stri
   }
 }
 
-/// Only targets whose build still exists: a deleted build cannot take anyone back.
+
 export function recentPlays(builds: string[], limit = 5): RecentPlay[] {
   const have = new Set(builds)
   return read()

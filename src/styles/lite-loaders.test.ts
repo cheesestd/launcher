@@ -2,8 +2,8 @@ import { describe, expect, it } from 'bun:test'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
-// 13-lite.css гасит бесконечные анимации всех, кроме загрузчиков. Если загрузчик переименуют,
-// его анимация молча остановится после одного круга и интерфейс «зависнет»: тест держит список живым.
+
+
 
 const css = readFileSync(join(import.meta.dir, '13-lite.css'), 'utf8')
 const lists = [...css.matchAll(/:is\(([\s\S]*?)\n\s*\) \{/g)].map((m) =>

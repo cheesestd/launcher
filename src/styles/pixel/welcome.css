@@ -1,20 +1,16 @@
-/* Заставка «С возвращением, <ник>» — src/components/Welcome.tsx.
-   Фон — зелёная сцена лобби (как у PixelField), текст крупный и жирный,
-   появляется ступенями. Уход — растворение клетками на холсте. */
 .welcome {
-  /* Выше загрузочного экрана (#boot, z-index 9999): заставка перекрывает его и
-     лобби с первого кадра, иначе при гашении #boot на миг мелькало лобби
-     (владелец 25.09.2026). */
   position: fixed; inset: 0; z-index: 10000;
   display: grid; place-items: center;
-  background: linear-gradient(160deg, #23883d 0%, #0e4a20 100%);
+  background: radial-gradient(circle at 50% 42%, var(--m-accent-soft) 0%, var(--m-bg) 68%);
   cursor: pointer;
 }
 .welcome.is-out { background: none; }
-.welcome-cells { position: absolute; inset: 0; width: 100%; height: 100%; }
+.welcome > canvas.pixel-field { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; display: block; }
+.welcome > canvas.pixel-fx { pointer-events: none; image-rendering: pixelated; }
+.welcome-cells { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; }
 .welcome-body {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px;
-  text-align: center; color: #fff;
+  text-align: center; color: #fff; z-index: 2;
 }
 .welcome.is-out .welcome-body { opacity: 0; transition: opacity 120ms var(--m-ease-smooth); }
 .welcome-logo { width: 72px; height: 72px; margin-bottom: 8px; animation: welcome-pop 420ms var(--m-ease-smooth) both; }
@@ -25,7 +21,7 @@
 }
 .welcome-nick {
   font: 900 64px/1 var(--m-font); letter-spacing: -0.02em; color: #fff;
-  text-shadow: 0 5px 0 #0b3a18;
+  text-shadow: 0 5px 0 rgba(0, 0, 0, 0.35);
   animation: welcome-up 360ms var(--m-ease-smooth) 360ms both;
 }
 @keyframes welcome-pop {
@@ -41,7 +37,7 @@
   .welcome-logo, .welcome-hi, .welcome-nick { animation: none; }
 }
 
-/* Подарок новичку (модель предметов v2): карточка вещи падает под приветствием. */
+
 .welcome-gift { width: 260px; margin-top: 18px; align-items: center; text-align: center; animation: welcome-gift 520ms var(--m-ease-smooth) 260ms both; }
 .welcome-gift .sh-art.lg { width: 100%; height: 190px; }
 .welcome-gift .sh-art.lg img { width: 160px; height: 160px; }

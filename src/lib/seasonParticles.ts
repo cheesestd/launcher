@@ -1,8 +1,8 @@
 import type { ParticleStyle, Season } from './ambience'
 
-/// Seasonal particles on a low-resolution canvas (one canvas pixel = several screen pixels, drawn pixelated):
-/// falling snow or pumpkins, snow drifts that pile up along the bottom edge, firework bursts.
-/// Shared by the lobby layer and the window-wide festive layer, so both fall the same way.
+
+
+
 
 export interface Flake {
   x: number
@@ -47,11 +47,11 @@ export interface Spark {
 }
 
 export interface SceneOptions {
-  /** Screen pixels per canvas pixel. */
+  
   pixel: number
-  /** Tallest snow drift in canvas pixels; 0 — no drifts. */
+  
   drift?: number
-  /** Firework spark size in canvas pixels (the lobby keeps 1). */
+  
   spark?: number
 }
 
@@ -63,16 +63,16 @@ export interface Scene {
   flakes: Flake[]
   sparks: Spark[]
   nextBurst: number
-  /** Snow lying along the bottom edge: height per column, in canvas pixels. */
+  
   ground: Float32Array | null
-  /** How tall each column may grow: low hills rather than a flat shelf. */
+  
   cap: Float32Array | null
 }
 
 const SPARKS_PER_BURST = 28
-/** A drift starts half grown, so the theme looks wintry from the first minute. */
+
 const DRIFT_START = 0.5
-/** How much of a landed flake stays on the drift, per canvas pixel of its size. */
+
 const DRIFT_GAIN = 0.45
 const DRIFT_SINK = 0.25
 const DRIFT_TOP = '#ffffff'
@@ -134,7 +134,7 @@ function burst(scene: Scene, style: ParticleStyle) {
   }
 }
 
-/** A landed flake adds to the drift under it; the slope then settles so no column stands alone. */
+
 function land(scene: Scene, f: Flake) {
   const { ground, cap } = scene
   if (!ground || !cap) return
@@ -174,7 +174,7 @@ export function dumpSnow(scene: Scene, screenX: number, screenSize: number) {
   }
 }
 
-/** Advance the scene by `dt` seconds at clock time `t` (ms). */
+
 export function stepScene(scene: Scene, style: ParticleStyle, dt: number, t: number) {
   const { w, h, ground } = scene
   for (const f of scene.flakes) {

@@ -6,7 +6,7 @@ import '../../styles/pixel/rust-badge.css'
 
 export const HORIZON_CHANGED = 'm-horizon-changed'
 
-/** «Rust» on a build that Play starts through Horizon. Asks the core only for vanilla 26.3. */
+
 export function useRustBuild(profile: string, version: string, loader: string): boolean {
   const [on, setOn] = useState(false)
   const fits = horizonFits(version, loader) && hasTauri()

@@ -1,8 +1,8 @@
 export const FLAG_COLUMNS = 16
 export const FLAG_ROWS = 11
 
-/// Cell colors of the flags. Each key names a CSS custom property pair in 02-kit.css:
-/// `--pxf-<name>` for the face and `--pxf-<name>-d` for the darker shadow row under it.
+
+
 export const FLAG_COLORS = {
   w: 'white',
   r: 'red',
@@ -32,8 +32,8 @@ function bands(...parts: readonly (readonly [string, number])[]): string[] {
 const W = 'wwwwwwwwwwwwwwww'
 const R = 'rrrrrrrrrrrrrrrr'
 
-/// Face of every flag: 16 x 11 cells, a thick black frame and a darker shadow row are added by the
-/// renderer. Shapes stay large and stepped, without emblems smaller than two cells.
+
+
 export const PX_COUNTRY_FLAGS: Readonly<Record<FlagCountry, readonly string[]>> = {
   ru: bands([W, 4], ['bbbbbbbbbbbbbbbb', 4], [R, 3]),
   us: [
@@ -196,8 +196,8 @@ export const PX_COUNTRY_FLAGS: Readonly<Record<FlagCountry, readonly string[]>> 
   ],
 }
 
-/// The shadow continues the field, not the emblem: a row that is mostly one color (a crescent or a
-/// rhombus touching the edge) casts a plain shadow, while vertical stripes keep their own shades.
+
+
 export function shadowRow(bottom: string): string {
   const counts = new Map<string, number>()
   for (const cell of bottom) counts.set(cell, (counts.get(cell) ?? 0) + 1)

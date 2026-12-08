@@ -64,8 +64,8 @@ export function BuildCard({
     })
   }
 
-  // Запуск сборки — тоже выбор режима: лобби вернёт в неё, как Fortnite
-  // возвращает в последний режим.
+  
+  
   const play = () => {
     useLobby.getState().pick({ kind: 'build', name: p.name })
     realLaunch(p.name)
@@ -170,7 +170,7 @@ export function BuildCard({
             {LOADER_NAME(p) + ' · ' + p.version}
             <RustBadge profile={p.name} version={p.version} loader={loaderId(p)} />
           </span>
-          {/* Рядом с «Играть» на обложке: сразу к пресетам графики сборки. */}
+          {}
           {GRAPHICS_PRESETS_PUBLIC ? (
             <span className="build-gfx" data-nosound aria-label={t('Графика')}>
               <Icon id="i-settings" />

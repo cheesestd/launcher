@@ -30,8 +30,8 @@ function formatter(tag: string, style: 'long' | 'short' | 'narrow'): Intl.Relati
 
 export const hasRelativeFormat = (): boolean => typeof Intl.RelativeTimeFormat === 'function'
 
-// WebKit before Safari 14 (macOS 10.15 and older) has no Intl.RelativeTimeFormat,
-// and the constructor call used to take the whole screen down with it.
+
+
 function absoluteMoment(tag: string, then: number, now: number): string {
   const moment = new Date(then)
   return Math.abs(then - now) < DAY

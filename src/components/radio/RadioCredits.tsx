@@ -12,10 +12,7 @@ const CC_BY = 'https://creativecommons.org/licenses/by/4.0/deed.ru'
 
 const authors = [...new Set(RADIO.map((t) => t.author))].join(', ')
 
-/**
- * «Авторы музыки» для Настроек → Звук. Треки радио под CC BY 4.0 и CC0:
- * CC BY требует назвать автора и лицензию там, где трек звучит, — это здесь.
- */
+
 export function RadioCredits() {
   const t = useT()
   const [shown, setShown] = useState(false)

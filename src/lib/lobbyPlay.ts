@@ -8,9 +8,9 @@ import { t } from '../i18n'
 
 const launch = (name: string) => (hasTauri() ? realLaunch(name) : startPrelaunch(name))
 
-/** «Играть» для сборки или версии Minecraft. */
+
 export async function playMode(m: LobbyMode, profiles: Profile[]): Promise<void> {
-  // Уже идёт подготовка — повторный «Играть» любой сборки отменяет её.
+  
   if (useUi.getState().prelaunch.open) {
     cancelPrelaunch()
     return

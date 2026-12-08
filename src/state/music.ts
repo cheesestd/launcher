@@ -18,21 +18,21 @@ function storedLevel(): number {
 
 const storedMuted = () => readPref('m-mus-muted', '0') === '1'
 
-/// Музыка начинает играть сама только по выбору игрока: включил «Музыку при запуске» или сам запускал радио
-/// и не ставил на паузу. Без выбора лаунчер молчит до первого нажатия «играть».
+
+
 export function autostartChosen(auto: string, play: string): boolean {
   return auto === '1' || (auto !== '0' && play === '1')
 }
 
 export const musicAutostartOn = () => autostartChosen(readPref('m-mus-auto', ''), readPref('m-mus-play', ''))
 
-/// Выбранный автозапуск уступает паузе, которую игрок нажал сам.
+
 const storedPlaying = () => readPref('m-mus-play', '1') !== '0'
 
 const storedRadio = () => readPref('m-mus-radio', '1') !== '0'
 
-// One address per setting: the core caps a stored value at 256 bytes, a list
-// of addresses in one value would not fit.
+
+
 const LINK_SLOTS = ['m-mus-link-0', 'm-mus-link-1', 'm-mus-link-2', 'm-mus-link-3', 'm-mus-link-4', 'm-mus-link-5', 'm-mus-link-6', 'm-mus-link-7'] as const
 
 const storedLinks = () => restoreLinks(LINK_SLOTS.map((k) => readPref(k, '')).filter(Boolean))
@@ -43,14 +43,14 @@ export interface Track {
   src: string
   title: string
   author?: string
-  /** Лицензия и страница трека — для экрана «Авторы музыки» (CC BY требует указать автора). */
+  
   license?: 'CC0 1.0' | 'CC BY 4.0'
   url?: string
-  /** Имя файла в папке music — есть только у своих треков игрока. */
+  
   file?: string
-  /** Имя в media/manifest.json: трек радио качается ядром при первом обращении (src — только его опознавательный знак). */
+  
   media?: string
-  /** Плейлист по ссылке: играет встроенный плеер сервиса, а не наш audio. */
+  
   link?: MusicLink
 }
 
@@ -59,11 +59,7 @@ const PPEAK = 'https://opengameart.org/content/free-action-chiptune-music-pack'
 const JUNKALA = 'https://opengameart.org/content/5-chiptunes-action'
 const ZANE = 'https://opengameart.org/content/starlight-city-loop-included'
 
-/**
- * Радио Epoch: чиптюн 115–160 BPM, мажор, громкость выровнена до −18 LUFS.
- * Первым всегда идёт «Starlight City» — с него радио начинает, когда игрок
- * его включил (само оно не стартует). Откуда треки и почему они — docs/MUSIC.md.
- */
+
 export const RADIO: Track[] = [
   { src: '/music/01-starlight-city.mp3', media: 'music/01-starlight-city.mp3', title: 'Starlight City', author: 'Zane Little', license: 'CC0 1.0', url: ZANE },
   { src: '/music/02-chibi-ninja.mp3', media: 'music/02-chibi-ninja.mp3', title: 'Chibi Ninja', author: 'Eric Skiff', license: 'CC BY 4.0', url: SKIFF },
@@ -74,16 +70,12 @@ export const RADIO: Track[] = [
   { src: '/music/07-dizzy-spells.mp3', media: 'music/07-dizzy-spells.mp3', title: 'A Night Of Dizzy Spells', author: 'Eric Skiff', license: 'CC BY 4.0', url: SKIFF },
 ]
 
-// Файлы лежат в media/music: внутри сборки или (MEDIA_REMOTE=1) на CDN, откуда их качает ядро при первом
-// обращении (media/manifest.json, src/lib/media.ts); сборка без медиа (чистый checkout) должна собираться —
-// флаг ставит vite.config.ts.
+
+
+
 const BUNDLED: Track[] = __HAS_BUNDLED_MUSIC__ ? RADIO : []
 
-/**
- * Свои треки игрока из папки music. Музыку Minecraft (C418, Lena Raine) радио
- * само не подмешивает: она спокойная и растворяла энергию лобби (docs/MUSIC.md,
- * 24.09.2026); команда ядра download_mc_music осталась, но не вызывается.
- */
+
 async function loadOwn(): Promise<Track[]> {
   if (!hasTauri()) return []
   const list = await musicTracks()
@@ -92,11 +84,7 @@ async function loadOwn(): Promise<Track[]> {
 
 const linkTrack = (link: MusicLink): Track => ({ src: link.url, title: link.title, author: SERVICE_NAME[link.service], link })
 
-/**
- * Сезонный трек: новогодняя тема ставит <html data-season-track="/music/…">, и он встаёт вместо радио Epoch
- * в этот же плеер — пауза, громкость и «без звука» у него общие с радио (владелец 29.11: «музыка должна быть
- * вместо обычного саундтрека, а я не могу её выключить»). Атрибут, а не импорт: слой темы грузится отдельно.
- */
+
 const SEASON_ATTR = 'data-season-track'
 const FESTIVE_SRC = 'https://commons.wikimedia.org/wiki/Category:MIDI_files_of_Christmas_music'
 function seasonTrack(): Track | null {
@@ -115,23 +103,23 @@ interface MusicState {
   level: number
   muted: boolean
   tracks: Track[]
-  /** Встроенное радио Epoch в плейлисте. Выключено — играют только свои треки. */
+  
   radio: boolean
   own: Track[]
   links: MusicLink[]
-  /** Что сейчас играет плейлист по ссылке: название приходит от плеера сервиса. */
+  
   now: EmbedNow | null
-  /** Плейлист собран хотя бы раз: пустой список до этого — «загружается», после — «нет треков». */
+  
   loaded: boolean
   index: number
   playing: boolean
-  /** Остался для совместимости: Play.tsx закрывает им старый поповер. Радио поповера не имеет. */
+  
   open: boolean
   setOpen: (v: boolean) => void
   setVolume: (v: number) => void
   toggleMute: () => void
   togglePlay: () => void
-  /** Радио: один тумблер. Включает с того места, где плейлист остановился. */
+  
   toggleRadio: () => void
   next: () => void
   prev: () => void
@@ -140,13 +128,13 @@ interface MusicState {
   refreshOwn: () => Promise<void>
   addOwn: () => Promise<void>
   removeOwn: (file: string) => Promise<void>
-  /** Ложь — ссылку не взяли, причина уже показана. */
+  
   addLink: (raw: string) => boolean
   removeLink: (key: string) => void
   openFolder: () => void
 }
 
-// The player lives outside the React tree so navigation cannot unmount audio.
+
 let audio: HTMLAudioElement | null = null
 let started = false
 
@@ -233,7 +221,7 @@ function waitForTrack(cur: Track, want: boolean) {
   })
 }
 
-/// Следующий трек качается заранее, пока играет этот: к его началу он уже в кэше.
+
 function prefetchNext() {
   const { tracks, index } = useMusic.getState()
   const next = tracks[(index + 1) % Math.max(tracks.length, 1)]
@@ -257,7 +245,7 @@ function apply(fadeMs = 0) {
   }
   dropEmbed()
   const want = s.playing && !s.muted && s.level > 0
-  // Трек радио ещё не скачан: ядро качает, пока играть нечем; как только файл лёг — доигрываем с этого места.
+  
   const playSrc = cur.media ? mediaUrl(cur.media) : cur.src
   if (!playSrc) {
     clearFade()
@@ -299,9 +287,9 @@ function apply(fadeMs = 0) {
     })
 }
 
-// Game start and the tray both stop the music on their own. They share one flag,
-// so playback comes back only when it was us who stopped it: a pause the user
-// asked for is never undone by a later automatic resume.
+
+
+
 let autoPaused = false
 
 function setPlaying(playing: boolean, fadeMs: number) {
@@ -311,8 +299,8 @@ function setPlaying(playing: boolean, fadeMs: number) {
   apply(fadeMs)
 }
 
-// The current track keeps playing when the list changes around it; a track
-// that left the list hands over to the start of the new one.
+
+
 function rebuild(radio: boolean, own: Track[], links: MusicLink[] = useMusic.getState().links) {
   const s = useMusic.getState()
   const cur = s.tracks[s.index]
@@ -333,8 +321,8 @@ function autoPause(fadeMs: number) {
   apply(fadeMs)
 }
 
-// The launcher started by the OS sits in the tray from its first frame, and the
-// hide event fires before anyone listens, so the starting state is asked for.
+
+
 let windowHidden = false
 let visibilityReported = false
 
@@ -407,8 +395,8 @@ export const useMusic = create<MusicState>((set, get) => ({
       showToast(emptyHint(), 'error')
       return
     }
-    // Выключенный звук или нулевая громкость — это тоже «радио выключено»:
-    // включение обязано быть слышно, поэтому громкость возвращается к базовой.
+    
+    
     if (s.level === 0) {
       writePref('m-mus-vol', String(DEFAULT_LEVEL))
       set({ level: DEFAULT_LEVEL })
@@ -417,7 +405,7 @@ export const useMusic = create<MusicState>((set, get) => ({
     set({ muted: false })
     setPlaying(true, FADE_MS)
   },
-  // Плейлист идёт по кругу: после последнего трека снова первый.
+  
   next: () => {
     const { tracks, index } = get()
     const inLink = Boolean(tracks[index]?.link)
@@ -513,8 +501,8 @@ export const useMusic = create<MusicState>((set, get) => ({
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
-// Каждый запуск открывается одной и той же темой (как меню Brawl Stars):
-// повтор первых секунд и делает её «звуком Epoch». Дальше — по кругу.
+
+
 function pickStart(list: Track[]) {
   if (started || !list.length) return
   started = true
@@ -527,8 +515,8 @@ export function initMusic() {
   if (inited) return
   inited = true
 
-  // The store was built from web storage, which can be a start behind the disk
-  // copy; the volume the user actually set is applied before anything plays.
+  
+  
   void Promise.all([hydratePrefs(), startVisibility()]).then(() => {
     useMusic.setState({ level: storedLevel(), muted: storedMuted() })
     apply()
@@ -539,12 +527,12 @@ export function initMusic() {
   window.addEventListener('mc-started', () => autoPause(FADE_MS))
   window.addEventListener('mc-stopped', () => autoResume(FADE_MS))
 
-  // Hidden in the tray the webview keeps running, so audio has to be stopped
-  // explicitly — otherwise the launcher looks closed but still plays.
+  
+  
   void listenWindowVisibility(onWindowVisibility)
 }
 
-/** Новогодняя тема включила или убрала свой трек: плейлист пересобирается, фоновая музыка стартует сама. */
+
 function watchSeason() {
   if (typeof MutationObserver === 'undefined') return
   new MutationObserver(() => {
@@ -555,14 +543,14 @@ function watchSeason() {
       useMusic.setState({ index: 0 })
       autostart()
     } else if (useMusic.getState().playing && !musicAutostartOn()) {
-      // Тему выключили: фон умолкает, пауза игрока в настройках не записывается.
+      
       useMusic.setState({ playing: false })
       apply(FADE_MS)
     }
   }).observe(document.documentElement, { attributes: true, attributeFilter: [SEASON_ATTR] })
 }
 
-/** Радио играет: слышно прямо сейчас (или ждёт жеста пользователя, чтобы начать). */
+
 export function radioOn(s: Pick<MusicState, 'playing' | 'muted' | 'level'>): boolean {
   return s.playing && !s.muted && s.level > 0
 }
@@ -575,8 +563,8 @@ export function resumeMusic() {
   autoResume(FADE_MS)
 }
 
-// Turning autostart on is an explicit "play on launch", so an old manual pause
-// must not keep the player silent forever.
+
+
 export function setMusicAutostart(on: boolean) {
   writePref('m-mus-auto', on ? '1' : '0')
   if (on) writePref('m-mus-play', '1')
@@ -611,9 +599,9 @@ function autostart() {
   if (!useUi.getState().logged) return
   const s = useMusic.getState()
   if (!s.tracks.length || s.muted || s.level === 0) return
-  // Сезонный трек играет фоном сам, пока игрок не нажал паузу.
+  
   if (!musicAutostartOn() && !seasonTrack()) return
-  // A pause the user asked for outlives the restart, so autostart stays quiet.
+  
   if (!storedPlaying()) return
   if (windowHidden) {
     autoPaused = true
@@ -622,7 +610,7 @@ function autostart() {
   autoPaused = false
   useMusic.setState({ playing: true })
   apply(FADE_MS)
-  // Webviews block playback until a user gesture, so retry on the first click.
+  
   const once = () => {
     const a = getAudio()
     const cur = useMusic.getState()
@@ -637,6 +625,6 @@ export function startMusicAfterLogin() {
   autostart()
 }
 
-// <html data-radio> — радио слышно сейчас (стили и слой темы читают атрибут, а не импортируют модуль:
-// статическая связь перекраивала общие чанки и раздувала стартовый index).
+
+
 useMusic.subscribe((s) => globalThis.document?.documentElement?.toggleAttribute('data-radio', radioOn(s)))

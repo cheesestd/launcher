@@ -2,21 +2,21 @@ import type { ReactNode } from 'react'
 import { Icon } from '../Icon'
 import { useT } from '../../i18n'
 
-/** Карточка скина в гардеробе: картинка, название и одна строка статуса. */
+
 export interface ItemTileProps {
   art: ReactNode
   name: string
-  /** Строка статуса: «Тонкие руки», «Надето» и т.п. */
+  
   note?: string
   status?: ReactNode
   on?: boolean
   loading?: boolean
-  /** Плитка-действие: «Загрузить скин». */
+  
   action?: boolean
   onClick?: () => void
   onRemove?: () => void
   mark?: ReactNode
-  /** Внутренние кнопки в углу. */
+  
   tools?: ReactNode
 }
 

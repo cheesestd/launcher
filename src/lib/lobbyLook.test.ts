@@ -24,16 +24,7 @@ const settledValue = async <T>(p: Promise<T>) => {
   return out as { v: T } | null
 }
 
-/**
- * How long the home figure waits for the wardrobe.
- *
- * case                                  verdict                                  pinned by
- * wardrobe answers in time              the wardrobe skin, no stand-in asked     a fast answer must not flash the nick skin
- * wardrobe hangs past the limit         the nick skin at the limit               a stalled answer left the scene empty
- * wardrobe hangs, then answers          `full` brings the wardrobe skin          the stand-in must be replaced
- * nothing before the limit              no look yet                              the stand-in waits its turn
- * outfit in time, wardrobe hangs        nick skin wearing the outfit             the worn items must not wait on the skin
- */
+
 describe('the home figure does not wait on a hung wardrobe', () => {
   it('a wardrobe answer in time wins and the stand-in is never asked', async () => {
     const c = clock()

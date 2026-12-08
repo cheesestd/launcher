@@ -14,14 +14,7 @@ import { replyText, type BugAck } from '../lib/bugReplies'
 import { checkForUpdate } from '../lib/updater'
 import { BugPx } from './BugPx'
 
-/**
- * Отзыв о лаунчере (владелец 24.09.2026, 16:41): зелёный «жучок» в верхней
- * полосе лобби — оценить лаунчер звёздами или сообщить о баге.
- * Отзыв идёт в POST /launcher/feedback: сервер кладёт его в оценки сервисов,
- * а не в баг-репорты, и сам решает, давать ли осколки (раз в неделю).
- * Показываем ровно то, что ответил сервер. Отзыв привязан к аккаунту Epoch:
- * без входа его некуда положить. Баг-репорт — всегда POST /bug-reports.
- */
+
 
 type Mode = 'pick' | 'rate' | 'bug'
 
@@ -53,11 +46,7 @@ async function sendFeedback(text: string, stars: number): Promise<void> {
   })
 }
 
-/**
- * `about` — открыть сразу баг-репорт про конкретную вещь (страница сборки:
- * «Сообщить о проблеме»). Строка уходит в заголовок и описание, чтобы
- * поддержка видела, о какой сборке речь, без вопросов игроку.
- */
+
 export function FeedbackModal({ onClose, about, kind: startKind }: { onClose: () => void; about?: string; kind?: string }) {
   const t = useT()
   const [mode, setMode] = useState<Mode>(about ? 'bug' : 'pick')
@@ -70,7 +59,7 @@ export function FeedbackModal({ onClose, about, kind: startKind }: { onClose: ()
   const submit = async () => {
     if (busy) return
     setBusy(true)
-    // Аналитика: оценка, длина и тип — сам текст отзыва не уходит никогда.
+    
     const sent: Record<string, string | number | boolean> = { kind: mode === 'rate' ? 'review' : kind, len: text.trim().length }
     if (mode === 'rate' && stars) sent.rating = stars
     try {
@@ -85,7 +74,7 @@ export function FeedbackModal({ onClose, about, kind: startKind }: { onClose: ()
           title: (BUG_KINDS.find((k) => k[0] === kind)?.[1] || 'Баг') + ': ' + (about ? about + ' — ' : '') + trimmed.slice(0, 60),
           description: about ? about + '\n\n' + trimmed : trimmed,
         })
-        // Known problem: answer at once instead of "we will look" — with the advice, or "update" when it is already fixed.
+        
         if (ack) {
           showToast(
             replyText(ack, t),

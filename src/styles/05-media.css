@@ -1,7 +1,7 @@
-/* Kept in the CSS bundle rather than injected from React: WKWebView ignores
-   <style> tags inserted at runtime. */
 
-/* ---- Background music player ---- */
+
+
+
 .mus-title {
   display: block;
   font-size: 13px;
@@ -109,15 +109,15 @@
   text-overflow: ellipsis;
 }
 
-/* ---- Skins screen ---- */
+
 .skin-stage {
   position: relative;
   width: 300px;
   height: 430px;
   background: transparent;
   overflow: hidden;
-  /* Фигура держит свой размер: полотно рисуется движком, и сжатие рамки
-     срезало бы ему ноги вместо того, чтобы дать карточке прокрутиться. */
+  
+
   flex: none;
 }
 .skin-aura {
@@ -156,8 +156,8 @@
   align-items: center;
   gap: 5px;
   width: 100%;
-  /* Подпись под вещью переносится на две строки, и без этого вторая строка
-     прижималась к левому краю - карточка выглядела кривой. */
+  
+
   text-align: center;
 }
 .sk-del {
@@ -189,14 +189,14 @@
   align-items: center;
   gap: 4px;
 }
-/* Дингбат «✓» заменён иконкой Lucide (канон 3.14) */
+
 .cape-ok svg {
   width: 13px;
   height: 13px;
   flex: none;
 }
 
-/* ---- Custom wallpaper gallery ---- */
+
 .wp-gallery {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -296,7 +296,7 @@
   left: 0;
   right: 0;
   text-align: center;
-  /* Канон 2.1: Unbounded — только wordmark, имя скина — Geist */
+  
   font-weight: 700;
   font-size: 15px;
   color: var(--m-fg);
@@ -309,8 +309,8 @@
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 12px;
 }
-/* Неделя входов — ровно семь столбцов: цикл читается строкой, а седьмой день
-   с сундуком не должен уезжать вниз в одиночестве. */
+
+
 .day-cards {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -321,11 +321,11 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
-/* Итог открытого сундука: раньше он дописывался строкой в самый хвост карточки,
-   ниже пустого состояния, и нажатие читалось как «ничего не произошло». Теперь
-   стоит первым, на месте нажатой плитки, и приезжает коротким появлением —
-   движение здесь подтверждает действие, поэтому при prefers-reduced-motion
-   снимается только оно, а сам блок остаётся. */
+
+
+
+
+
 .chest-open {
   display: flex;
   align-items: center;
@@ -376,8 +376,8 @@
     animation: none;
   }
 }
-/* В узком окне кнопка уходит под текст: превью, три подписи и кнопка в одну
-   строку сжимают название выпавшей вещи до многоточия. */
+
+
 @media (max-width: 560px) {
   .chest-open {
     flex-wrap: wrap;
@@ -394,15 +394,15 @@
   gap: 5px;
   padding: 12px 8px;
   border-radius: 12px;
-  /* Плитка лежит на карточке того же цвета: без своей подложки десятки вещей
-     сливались в одно полотно, и взгляд не цеплялся за границы. */
+  
+
   background: var(--m-inset);
   border: 2px solid transparent;
   cursor: pointer;
   transition: all var(--m-t-fast);
 }
-/* Наведение подсвечивает карточку целиком: из сетки в семьсот плиток человек
-   должен видеть, на какой он стоит, до нажатия. */
+
+
 @media (hover: hover) and (pointer: fine) {
   .cape-card:hover {
     background: var(--m-surface-2);
@@ -413,9 +413,9 @@
   border-color: var(--m-accent);
   background: var(--m-accent-soft);
 }
-/* Картинка растягивается на всю плитку, сохраняя пропорции: так вещь выходит
-   настолько крупной, насколько позволяет карточка. Светлый контур в один
-   пиксель отделяет тёмную вещь от подложки, не трогая её собственный цвет. */
+
+
+
 .cape-render > img,
 .cape-render > canvas {
   --m-art-edge: color-mix(in srgb, var(--m-accent-fg) 22%, transparent);
@@ -428,8 +428,8 @@
   object-fit: contain;
 }
 
-/* Имя вещи ложится в две строки: половина каталога называется длиннее одной,
-   и обрезка многоточием превращала разные вещи в одинаковые огрызки. */
+
+
 .cape-card b {
   font-size: 12.5px;
   font-weight: 600;
@@ -447,8 +447,8 @@
   text-align: center;
   color: var(--m-fg-subtle);
 }
-/* Кнопка карточки повторяет её ширину, а не ширину своего текста: у .btn стоит
-   nowrap с overflow:hidden, и «Не выполнено» обрезалось до «е выполнен». */
+
+
 .cape-card > .btn {
   width: 100%;
   height: auto;
@@ -459,8 +459,8 @@
   line-height: 1.2;
   text-align: center;
 }
-/* Плитка занимает всю ширину карточки: вещи нарисованы с разным запасом полей,
-   и в узкой плитке одна выглядела крупной, другая - потерянной. */
+
+
 .cape-render {
   position: relative;
   width: 100%;
@@ -471,10 +471,10 @@
   border-radius: 8px;
   overflow: hidden;
 }
-/* Косые полосы под вещью: чёрных вещей в каталоге больше всего, и на ровной
-   тёмной подложке они пропадали - силуэт было видно только вплотную. Рисунок
-   даёт контур, за который цепляется глаз, и не спорит с цветом самой вещи.
-   Полосы нарисованы маской, а не картинкой: цвет берётся из токена. */
+
+
+
+
 .cape-render::before {
   content: "";
   position: absolute;
@@ -488,8 +488,8 @@
   position: relative;
   z-index: 1;
 }
-/* Рубин и сундук - предметы, а не плащ: им квадратная плитка, а не высокая
-   фигура в рост. В плащовой рамке рубин читался как силуэт плаща. */
+
+
 .ruby-tile {
   position: relative;
   width: 58px;
@@ -509,11 +509,11 @@
   width: 18px;
   height: 18px;
 }
-/* Закрытый плащ каталога: видно, но надеть нельзя. Прячем — теряем мотивацию,
-   поэтому показываем затемнённым, с замком и условием по нажатию. На нажатие
-   он отвечает как все остальные: карточка, которая молчит под курсором,
-   читается как неживая, и на неё перестают нажимать - а именно нажатием и
-   открывается условие. */
+
+
+
+
+
 .cape-card.locked,
 .cape-card.locked .cape-hit {
   cursor: pointer;
@@ -522,14 +522,14 @@
 .cape-card.locked .cape-sub {
   color: var(--m-fg-subtle);
 }
-/* Замок - метка в углу плитки, а не завеса поверх вещи: из-под завесы не было
-   видно, что именно закрыто, и человек проходил мимо, не разглядев вещь. Угол
-   нижний: верхние заняты звездой и кнопкой «Подробнее», которые всплывают при
-   наведении, и замок перекрывал бы их. */
-/* Замок стоит на самой вещи, в нижнем углу плитки - напротив звезды в верхнем.
-   Сидит он не внутри плитки, а на карточке: плитка обрезает всё за своим краем,
-   и подсказка с ценой из неё не вылезла бы. Оба значка убраны внутрь квадрата,
-   чтобы не липнуть к кнопкам, которые всплывают по наведению. */
+
+
+
+
+
+
+
+
 .cape-lock {
   position: absolute;
   z-index: 3;
@@ -544,8 +544,8 @@
   background: var(--m-raised);
   color: var(--m-fg-subtle);
 }
-/* Условие выполнено — плащ ждёт, чтобы его забрали. Замок остаётся замком:
-   галочка читалась как «уже получен», и человек проходил мимо своей награды. */
+
+
 .cape-lock.ready {
   background: var(--m-accent-soft);
 }
@@ -577,8 +577,8 @@
   font-size: 10px;
   color: var(--m-fg-faint);
 }
-/* Плащ в окне условия: ради него и открывают окно, поэтому он крупный и сразу
-   под именем. */
+
+
 .cape-info-art {
   display: grid;
   place-items: center;
@@ -588,7 +588,7 @@
   background: var(--m-inset);
 }
 
-/* ---- Friend row menu ---- */
+
 .fr-more-wrap {
   position: relative;
   display: inline-flex;
@@ -661,7 +661,7 @@
   flex: none;
 }
 
-/* ---- Add friend popup ---- */
+
 .fr-add-wrap {
   position: relative;
 }
@@ -728,15 +728,15 @@
   height: 15px;
 }
 
-/* ---- Add account modal (lived in a <style> tag, which WKWebView ignores) ---- */
-/* Kit rule 3.4/5.4: hover shifts the surface, it does not reveal an outline. */
+
+
 .acc-opt{display:flex;align-items:center;gap:12px;width:100%;text-align:start;background:var(--m-inset);border:0;color:inherit;padding:12px;border-radius:12px;cursor:pointer;transition:background var(--m-t-fast)}
 .acc-opt:hover{background:var(--m-surface-2)}
 .acc-opt-ic{width:38px;height:38px;border-radius:10px;background:var(--m-surface-2);display:grid;place-items:center;flex:none}
 .acc-opt-ic svg{width:18px;height:18px;color:var(--m-accent)}
 .acc-code{display:flex;align-items:center;gap:10px;justify-content:center;width:100%;font-size:22px;font-weight:700;letter-spacing:.14em;padding:14px;border-radius:12px;background:var(--m-inset);border:1px dashed var(--m-border);color:var(--m-fg);cursor:pointer}
 
-/* ---- Incoming message popup ---- */
+
 .chat-notify-stack{position:absolute;top:52px;right:16px;z-index:400;display:flex;flex-direction:column;gap:10px;width:392px;max-width:calc(100% - 32px)}
 .chat-notify{display:flex;align-items:flex-start;gap:12px;padding:14px 15px;border-radius:16px;background:var(--m-surface-2);border:1px solid var(--m-border);box-shadow:var(--m-shadow-lg);cursor:pointer;animation:frMenuIn .16s ease}
 .chat-notify:hover{background:var(--m-surface)}
@@ -752,7 +752,7 @@
 .chat-notify-act{display:flex;align-items:center;gap:5px;margin-top:5px;font-size:12.5px;font-weight:700;color:var(--m-accent)}
 .chat-notify-act svg{width:12px;height:12px}
 
-/* ---- Playtime stats ---- */
+
 .icon-nudge{display:flex;align-items:center;gap:14px;padding:14px 18px;margin-bottom:14px}
 .icon-nudge-art{width:40px;height:40px;flex:none;border-radius:var(--m-r-mini);background:var(--m-inset);color:var(--m-accent);display:grid;place-items:center}
 .icon-nudge-art svg.icon{width:20px;height:20px}
@@ -792,7 +792,7 @@
 .fr-stat-row b{font-weight:650;color:var(--m-fg);text-align:right}
 .fr-stat-empty{padding:8px 2px 0}
 
-/* ---- Server detail card ---- */
+
 .srv-row-click{cursor:pointer}
 .srv-detail-banner{position:relative;height:150px;background:var(--m-inset);display:grid;place-items:center;overflow:hidden}
 .srv-detail-banner img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -814,7 +814,7 @@
 .srv-detail-fact.as-btn{cursor:pointer;transition:background var(--m-t-fast)}
 .srv-detail-fact.as-btn:hover{background:var(--m-surface-2)}
 
-/* ---- Custom color picker replacing input[type=color] ---- */
+
 .cpk{position:absolute;top:calc(100% + 8px);right:0;z-index:120;width:216px;padding:12px;border-radius:14px;background:var(--m-surface-2);border:1px solid var(--m-border);box-shadow:var(--m-shadow-lg);animation:frMenuIn .14s ease}
 .cpk-sv{position:relative;width:100%;height:130px;border-radius:10px;cursor:crosshair;touch-action:none;overflow:hidden}
 .cpk-sv-thumb{position:absolute;width:14px;height:14px;border-radius:50%;border:2px solid var(--m-accent-fg);box-shadow:0 0 0 1px rgba(0,0,0,.4);transform:translate(-50%,-50%);pointer-events:none}
@@ -824,9 +824,9 @@
 .cpk-preview{width:32px;height:32px;flex:none;border-radius:8px;border:1px solid var(--m-border)}
 .cpk-foot .input{min-width:0;text-transform:uppercase}
 
-/* ---- Live instance log ---- */
-/* The pulse animates transform+opacity on its own circle: animating box-shadow
-   forces a CPU repaint every frame while the console stays open. */
+
+
+
 .log-live-dot{position:relative;width:7px;height:7px;border-radius:50%;background:var(--m-accent);margin-left:2px}
 .log-live-dot::after{content:"";position:absolute;inset:0;border-radius:50%;background:color-mix(in srgb,var(--m-accent) 60%,transparent);animation:logLive 1.4s ease-out infinite;will-change:transform,opacity}
 @keyframes logLive{from{transform:scale(1);opacity:.7}to{transform:scale(2.7);opacity:0}}
@@ -836,7 +836,7 @@
 .log-file-chip:hover{background:var(--m-surface-2);color:var(--m-fg)}
 .log-file-chip.on{background:var(--m-accent-soft);color:var(--m-accent)}
 
-/* ---- Server ping ---- */
+
 .srv-line-body{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}
 .srv-line-meta{font-size:11.5px;color:var(--m-fg-subtle);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .srv-ping-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:7px;vertical-align:middle}
@@ -846,7 +846,7 @@
 .srv-ping-dot.loading::after{content:"";position:absolute;inset:0;border-radius:50%;background:rgba(224,163,74,.6);animation:logLive 1.2s ease-out infinite}
 @media (prefers-reduced-motion: reduce){.srv-ping-dot.loading::after{animation:none;opacity:0}}
 
-/* ---- Crash report modal ---- */
+
 .crash-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
 .crash-ic{width:44px;height:44px;flex:none;border-radius:12px;display:grid;place-items:center;background:var(--m-danger-soft);color:var(--m-danger)}
 .crash-ic svg{width:22px;height:22px}
@@ -861,7 +861,7 @@
 .crash-acts-min{display:flex;gap:10px;margin-top:2px}
 .crash-acts-min .btn{flex:1}
 
-/* Boot-time update screen, shown before the launcher UI. */
+
 .boot-upd{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:var(--m-bg)}
 .boot-upd-card{display:flex;flex-direction:column;align-items:center;gap:10px;width:280px;text-align:center}
 .boot-upd-title{font-size:15px;font-weight:700;color:var(--m-fg);margin-top:6px}
@@ -873,16 +873,16 @@
 @media (prefers-reduced-motion: reduce){.boot-upd-fill.pulse{animation:none;width:100%}}
 .boot-upd-note{font-size:11.5px;color:var(--m-fg-faint)}
 
-/* In-game overlay: its own window, so the page itself must stay transparent
-   and must not scroll — anything opaque here paints over Minecraft. */
+
+
 html.overlay-root,html.overlay-root body,html.overlay-root #root{background:transparent;overflow:hidden;height:100%}
 .ov{position:fixed;inset:0;font-family:inherit}
 .ov-passive{pointer-events:none}
-/* Cards are the only clickable spot of a click-through window: the core lifts
-   the flag over them, so they take the pointer while the stack does not. */
+
+
 .ov-cards{position:absolute;bottom:22px;right:22px;display:flex;flex-direction:column;gap:10px;width:420px}
-/* The card is the mod menu's window in small: a black stepped edge around a
-   solid plate, so it reads the same over any game frame. */
+
+
 .ov-card{position:relative;isolation:isolate;display:flex;align-items:center;gap:14px;min-height:76px;padding:14px 16px 17px 14px;background:#000;clip-path:var(--px-5);color:#edefee;animation:ovIn 220ms steps(4,jump-start)}
 .ov-card::before{content:'';position:absolute;inset:3px;z-index:-1;clip-path:var(--px-4);background:#1b1c1f;box-shadow:inset 0 3px 0 rgba(255,255,255,.05),inset 0 -5px 0 rgba(0,0,0,.45)}
 .ov-card.ov-kind-msg{--ov-accent:var(--m-info)}
@@ -910,8 +910,8 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
 .ov-card-x svg{width:12px;height:12px}
 .ov-cards.held .ov-card-x{opacity:1}
 .ov-card-x:hover{background:rgba(255,255,255,.14);color:#fff}
-/* Time left as segments that go out one by one from the right: each waits its
-   share of the card's life, so pausing the stack pauses all of them. */
+
+
 .ov-card-ttl{position:absolute;left:3px;right:3px;bottom:3px;height:5px;display:flex;gap:2px}
 .ov-card-ttl i{flex:1;background:var(--ov-accent,var(--m-info));animation:ovSeg 1ms linear forwards}
 .ov-cards.held .ov-card-ttl i{animation-play-state:paused}
@@ -920,12 +920,12 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
 @keyframes ovIn{from{opacity:0;transform:translateX(16px)}}
 @media (prefers-reduced-motion: reduce){.ov-card{animation:none}}
 
-/* Audio device settings */
+
 .aud-meter-row{display:flex;align-items:center;gap:10px}
 .aud-meter{flex:1;min-width:0;height:6px;border-radius:3px;background:var(--m-inset);overflow:hidden}
 .aud-meter i{display:block;height:100%;border-radius:3px;background:var(--m-accent);transition:width .06s linear}
 
-/* ---- Image lightbox ---- */
+
 .lightbox{position:fixed;inset:0;z-index:900;display:grid;place-items:center;background:rgba(0,0,0,.88);overscroll-behavior:contain}
 .lightbox-img{max-width:92%;max-height:92%;border-radius:10px;user-select:none;transform-origin:center;transition:transform .12s ease-out;cursor:zoom-in}
 .lightbox-img.zoomed{cursor:grab;transition:none}
@@ -940,16 +940,16 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
 .lightbox-btn svg{width:15px;height:15px}
 .lightbox-zoom{min-width:44px;text-align:center;font-size:12px;font-weight:600;color:var(--m-fg-muted);font-variant-numeric:tabular-nums}
 
-/* Подпись внутри карточки встаёт по её левому краю. Класс родом из бокового
-   рельса и несёт его отступ в 12px: рядом с заголовком карточки текст уезжал
-   вправо и выглядел съехавшим. */
+
+
+
 .card > .side-cap {
   padding-left: 0;
   padding-right: 0;
 }
 
-/* Плитка пакета рубинов: рисунок занимает её целиком, пиксели не сглаживаем -
-   арт нарисован по клеткам, и честное сглаживание превращает его в мыло. */
+
+
 .pack-tile {
   position: relative;
   width: 72px;
@@ -966,8 +966,8 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
   image-rendering: pixelated;
 }
 
-/* Вещь без картинки - эмоция или эффект: рисовать нечего, поэтому плитка
-   показывает знак вида, а не пустоту, которую читают как сбой загрузки. */
+
+
 .cosmetic-sign {
   display: grid;
   place-items: center;
@@ -979,16 +979,16 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
   width: 22px;
   height: 22px;
 }
-/* Счётчик на полке фильтра: сколько вещей за ней стоит. */
+
 .seg-count {
   margin-left: 6px;
   opacity: 0.6;
   font-size: 11px;
 }
 
-/* Открытие сундука во весь экран. Ответ приходит за доли секунды, и без этой
-   сцены нажатие проходит мимо глаз: сундук трясётся, потом искры и приз. Это
-   единственное место, где движение самоценно - ради него сюда и возвращаются. */
+
+
+
 .chest-reveal {
   position: fixed;
   inset: 0;
@@ -1046,7 +1046,7 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
   height: 150px;
   margin-bottom: 8px;
 }
-/* Кольцо редкости: цвет говорит, что именно выпало, раньше подписи. */
+
 .chest-prize {
   display: grid;
   place-items: center;
@@ -1070,7 +1070,7 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
   height: 52px;
   color: var(--m-fg-muted);
 }
-/* Вспышка в момент, когда крышка сходит: держится меньше трети секунды. */
+
 .chest-flash {
   position: absolute;
   inset: 0;
@@ -1079,7 +1079,7 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
   animation: chestFlash 340ms var(--m-ease-out) both;
   pointer-events: none;
 }
-/* Волна расходится от приза и задаёт ему размер, пока он влетает. */
+
 .chest-ring {
   position: absolute;
   inset: 12px;
@@ -1103,7 +1103,7 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
   transform-origin: 50% 50%;
   animation: chestSpark 820ms var(--m-ease-out) both;
 }
-/* Счёт награды: цифра доезжает сама, поэтому она в моноширинных цифрах. */
+
 .chest-count {
   font-variant-numeric: tabular-nums;
 }
@@ -1170,15 +1170,15 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
   }
 }
 
-/* Заголовок внутри карточки не липнет к тому, что под ним: без отступа лента
-   дней начиналась вплотную к строке и читалась как её продолжение. */
+
+
 .card > .cap {
   margin-bottom: 10px;
 }
 
-/* Предложение подписки стоит над каталогом: закрытых вещей больше, чем
-   открытых, и человек должен видеть, чем они открываются, до того как начнёт
-   тыкать в замки. */
+
+
+
 .plus-offer {
   display: flex;
   align-items: center;
@@ -1211,13 +1211,13 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
   gap: 2px;
   text-align: start;
 }
-/* Подпись в плашке идёт по левому краю под заголовком: класс родом из карточки,
-   где текст стоит по центру, и здесь он расползался посередине строки. */
+
+
 .plus-offer-body .cape-sub {
   text-align: start;
 }
-/* Цена стоит у кнопки, а не в конце описания: решение принимают, глядя на
-   число рядом с действием. «В месяц» — приписка под ним, а не часть суммы. */
+
+
 .plus-offer-price {
   display: flex;
   flex: none;
@@ -1234,8 +1234,8 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
   color: var(--m-fg-faint);
 }
 
-/* Картинку вещи можно приблизить: на мелком пикселе не видно, чем одна пара
-   крыльев отличается от другой. */
+
+
 .cape-info-art.zoomable {
   width: 100%;
   border: 0;
@@ -1250,8 +1250,8 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
   transform: scale(0.99);
 }
 
-/* Пока картинка вещи едет, плитка держит её место мерцающей заглушкой: пустое
-   место читается как «картинки нет», хотя она просто ещё не пришла. */
+
+
 .cosmetic-wait {
   display: block;
   width: 72px;
@@ -1268,9 +1268,9 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
   .cosmetic-wait { animation: none; }
 }
 
-/* Пакеты рубинов — витрина, а не список: четыре крупные карточки во всю
-   ширину, рисунок сверху, цена на кнопке. Мелкими плитками их пролистывали
-   мимо, не разглядев, чем один отличается от другого. */
+
+
+
 .pack-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -1287,9 +1287,9 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
   background: var(--m-surface);
   border: 1px solid var(--m-border);
 }
-/* Название и количество — одна группа, поэтому стоят вплотную и ровно между
-   рисунком и кнопкой. По отдельности они висели ближе к кнопке и читались как
-   её подпись. */
+
+
+
 .pack-body {
   display: flex;
   flex: 1;
@@ -1302,10 +1302,10 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
   font-size: 14px;
   font-weight: 650;
 }
-/* Подъём кнопки на пиксель поднимал слой рисования всей плитки, и знак рубина
-   рядом с числом перерисовывался с новым округлением — он дёргался вверх-вниз,
-   хотя двигалась кнопка. Плитка получает свой слой заранее, и перерисовки
-   больше нет. */
+
+
+
+
 .pack-card {
   transform: translateZ(0);
 }
@@ -1330,8 +1330,8 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
   align-items: center;
   justify-content: center;
   gap: 6px;
-  /* Высота строки фиксирована: без неё строка меряется по картинке, и любая
-     перерисовка сдвигала её на полпикселя. */
+  
+
   height: 20px;
   font-size: 13px;
   font-weight: 600;
@@ -1356,9 +1356,9 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
   }
 }
 
-/* Неделя входов - как боевой пропуск: линия PLUS сверху, обычная снизу, а
-   между ними дорожка дней. Закрытая линия PLUS видна целиком, чтобы было
-   понятно, что именно человек пропускает без подписки. */
+
+
+
 .pass-scroll {
   overflow-x: auto;
   margin-bottom: 14px;
@@ -1470,7 +1470,7 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
   place-items: center;
   padding: 14px 0 6px;
 }
-/* Дорожка идёт через середину номеров и обрывается по краям недели. */
+
 .pass-node {
   position: relative;
   display: grid;
@@ -1516,17 +1516,17 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
   outline: 2px solid var(--m-accent);
 }
 
-/* Строка без разделителя: баланс и предложение подписки — одна мысль, черта
-   между ними делила её пополам без причины. */
+
+
 .set-row.bare {
   border-bottom: 0;
 }
 
-/* Примерочная: что надето на фигуру в окне, но ещё не на игроке. Список стоит
-   под фигурой, потому что решение принимают, глядя на неё, а не на каталог. */
-/* Цвета одной вещи: половина каталога нарисована в нескольких, и первый из
-   них не всегда тот, за которым пришли. */
-/* Значок места на теле в фильтре: категория узнаётся быстрее, чем по слову. */
+
+
+
+
+
 .seg-art {
   width: 16px;
   height: 16px;
@@ -1539,8 +1539,8 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
   gap: 8px;
   margin-top: 12px;
 }
-/* Расцветки под строкой примерки: ряд принадлежит своей вещи, а не панели, и
-   прижат к ней вплотную, иначе при двух примеренных вещах не видно, чей он. */
+
+
 .fitting-list .tone-row {
   margin: 2px 0 8px 2px;
   gap: 6px;
@@ -1645,21 +1645,21 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
   gap: 6px;
   font-variant-numeric: tabular-nums;
 }
-/* Вещь на примерке видно и в каталоге: иначе, пролистав вниз, не вспомнишь,
-   что именно висит на фигуре. */
+
+
 .cape-card.trying {
   border-color: var(--m-accent);
 }
-/* Подробности вещи — отдельной кнопкой: нажатие на саму карточку примеряет, и
-   отнимать у неё это ради описания значит ломать главный жест. */
-/* Звёздочка на карточке: отмеченное поднимается в начало своего раздела. */
-/* Звезда и «Подробнее» лежат над плиткой: картинка вещи поднята внутри плитки,
-   и без своего слоя кнопки оказывались под ней и не ловили нажатие. */
-/* Звезда - в правом верхнем углу: там её ищут по привычке, и вместе с замком
-   в левом нижнем они встают по диагонали, а не друг под другом. */
-/* Цена стоит на карточке, а не всплывает подсказкой: до покупки человек
-   сравнивает вещи между собой, и ради каждого числа наводить курсор - значит
-   не сравнить ничего. Угол верхний левый, напротив звезды. */
+
+
+
+
+
+
+
+
+
+
 .cape-price {
   position: absolute;
   z-index: 3;
@@ -1724,20 +1724,20 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
 }
 
 
-/* Выбранный стиль рук отмечается тем же знаком, что и выбранная карточка скина
-   рядом - акцентной рамкой. Серая заливка сегмента возле неё читалась как
-   «ничего не выбрано». */
+
+
+
 .seg[data-skvar].on {
   background: var(--m-accent-soft);
   color: var(--m-accent);
   box-shadow: inset 0 0 0 1.5px var(--m-accent);
 }
 
-/* «Примерить» всплывает по наведению посередине плитки: нажатие на саму карточку
-   делает то же самое, но по кнопке это видно, а по картинке - нет. Там, где
-   наведения нет (телефон), кнопка стоит всегда. */
-/* Замок, имя и кнопки живут в одной строке под вещью: так замок и «Примерить»
-   стоят на одной линии, а не каждый по своей. */
+
+
+
+
+
 .cape-name {
   position: relative;
   display: flex;
@@ -1748,12 +1748,12 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
   min-height: 24px;
 }
 
-/* Примерка и покупка всплывают в нижнем ряду плитки, на одной линии с замком:
-   имя при этом остаётся на месте, а низ вещи закрывает меньше, чем середина.
-   Покупка - узкая, чтобы случайное нажатие не стоило рубинов. */
-/* Своя подсказка под замком вместо системной: браузерная приходит с задержкой,
-   рисуется чужим шрифтом в светлой рамке и не умеет показать знак рубина -
-   а цена без знака читается как случайное число. */
+
+
+
+
+
+
 .lock-tip {
   position: absolute;
   z-index: 4;
@@ -1775,8 +1775,8 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
   pointer-events: none;
   transition: opacity var(--m-t-fast);
 }
-/* Условие плаща длиннее цены, но плитка обрезает всё, что шире её: подсказка
-   переносится по строкам внутри этой ширины, а не уезжает за край. */
+
+
 .lock-tip.wide {
   width: 96px;
   white-space: normal;
@@ -1786,8 +1786,8 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
 .cape-star:hover .lock-tip {
   opacity: 1;
 }
-/* Подсказки верхних кнопок открываются вниз и внутрь карточки: вверх им некуда,
-   а вправо у правой кнопки край. */
+
+
 .lock-tip.below {
   top: calc(100% + 6px);
   left: 0;
@@ -1798,8 +1798,8 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
   right: 0;
 }
 
-/* Пока модель вещи едет с CDN, фигура выглядит так, будто нажатие не сработало.
-   Плашка снизу сцены говорит, что примерка началась и вот-вот покажется. */
+
+
 .stage-note {
   position: absolute;
   z-index: 4;
@@ -1827,7 +1827,7 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
   border-top-color: var(--m-accent);
   animation: skin-spin 0.8s linear infinite;
 }
-/* На карточке кружок стоит по центру вещи: видно, какая именно вещь грузится. */
+
 .cape-load {
   position: absolute;
   z-index: 2;
@@ -1844,9 +1844,9 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
   }
 }
 
-/* Украшения - новый раздел, и его надо заметить: вкладка носит свой цвет и
-   метку, пока новизна не выветрилась. Цвет отдельный от акцента: акцентом
-   помечается выбранное, а тут речь о «смотри сюда», а не «ты здесь». */
+
+
+
 .seg.seg-new {
   color: var(--m-rarity-epic);
   background: color-mix(in srgb, var(--m-rarity-epic) 10%, transparent);
@@ -1872,8 +1872,8 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
   letter-spacing: 0.04em;
 }
 
-/* Что падает из сундука - показываем значками мест на теле, а не перечислением
-   через запятую: список из шести слов человек не дочитывает. */
+
+
 .chest-drops {
   display: flex;
   justify-content: center;
@@ -1893,7 +1893,7 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
   width: 17px;
   height: 17px;
 }
-/* Шансы - полоса, а не строка процентов: доли видно глазом, без чтения. */
+
 .chest-tier {
   display: grid;
   gap: 5px;
@@ -1931,8 +1931,8 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
   border-radius: 3px;
 }
 
-/* Не доехавший список - это не пустой список: человеку нужна кнопка, а не
-   сообщение о том, что вещей нет. */
+
+
 .load-again {
   display: flex;
   align-items: center;
@@ -1946,8 +1946,8 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
   font-weight: 600;
 }
 
-/* Заказ скина стоит отдельной строкой над своими скинами, а не плиткой среди
-   них: плитка читалась как ещё один готовый скин, и услугу не замечали. */
+
+
 .skin-order-banner {
   display: flex;
   align-items: center;
@@ -2008,8 +2008,8 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
   color: var(--m-fg-faint);
 }
 
-/* Два счёта в одной строке: рубины и деньги. Пока стоял только один, из магазина
-   уходили в профиль проверять, хватит ли на пакет. */
+
+
 .wallet-row {
   display: flex;
   flex-wrap: wrap;
@@ -2071,8 +2071,8 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
   color: var(--m-fg-subtle);
 }
 
-/* Что даёт подписка - списком под ценой. Одно число «100 предметов» не отвечало
-   на вопрос, за что платят. */
+
+
 .plus-perks {
   display: flex;
   flex-wrap: wrap;
@@ -2092,12 +2092,12 @@ html.overlay-root,html.overlay-root body,html.overlay-root #root{background:tran
   color: var(--m-accent);
 }
 
-/* Кнопки просмотра картинки — ниже полосы заголовка окна: она лежит поверх всего (z 10100)
-   и перетаскивает окно, поэтому верхняя половина кнопок раньше не нажималась (06.10.2026). */
+
+
 .lightbox-top{top:calc(44px + 12px)}
 :root[data-density="compact"] .lightbox-top{top:calc(38px + 12px)}
 
-/* Картинка, которая ещё качается из кэша медиа (src/lib/media.ts, MEDIA_WAIT): плоская плитка, без блеска и текста. */
+
 img[src^="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw"] {
   background: var(--m-surface-2);
 }

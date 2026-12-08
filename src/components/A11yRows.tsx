@@ -9,7 +9,7 @@ const fitting = (): TextScale[] => {
   return usefulScales(w, h)
 }
 
-/** Sizes that change something in this window; the rest wait for a bigger one. */
+
 function useFittingScales(): TextScale[] {
   const [list, setList] = useState(fitting)
   useEffect(() => {

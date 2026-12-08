@@ -1,4 +1,4 @@
-/* «Играть» чуть ниже и уже блока «Сегодня играем». */
+
 :root:root .lobby-row .play-col {
   flex: 0 0 272px;
   width: 272px;
@@ -27,7 +27,7 @@
   }
 }
 
-/* Экран скина без магазина: 3D-фигура слева, скины аккаунта справа. */
+
 #s-skins .ch-stage-bg {
   top: 0;
   height: 100%;
@@ -58,12 +58,12 @@
   margin: auto;
 }
 
-/* Панель загрузки не склеивается с плитками скинов. */
+
 #s-skins .ch-import {
   margin-bottom: 12px;
 }
 
-/* Обводка в цветах самого баннера, как зелёная у Arcania. */
+
 :root:root .ht-wardrobe .px-run-ring {
   --run-lo: color-mix(in srgb, var(--ht-bg) 40%, #000);
   --run-mid: var(--ht-bg-hi);

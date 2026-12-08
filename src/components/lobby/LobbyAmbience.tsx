@@ -68,8 +68,8 @@ function SeasonLayer({ season, on }: { season: Season; on: boolean }) {
   return <canvas ref={ref} className="lobby-season" aria-hidden="true" />
 }
 
-/// Lobby extras over the scene: a light that follows the clock and seasonal particles.
-/// Both stay still when the player turned background animation off or asked the OS for less motion.
+
+
 export function LobbyAmbience({ on }: { on: boolean }) {
   const daytime = useAmbience((s) => s.daytime)
   const seasonal = useAmbience((s) => s.seasonal)
@@ -77,11 +77,11 @@ export function LobbyAmbience({ on }: { on: boolean }) {
   const perf = useViewPrefs((s) => s.perf)
   const now = useNow(daytime || seasonal)
   const phase: DayPhase = dayPhase(now)
-  // Зимний сезон — по времени службы (lib/festive), остальные — по часам ПК.
+  
   const snow = useFestive((s) => s.season)
   const byClock = seasonal ? seasonOf(now) : null
   const season = byClock === 'halloween' ? byClock : seasonal ? snow : null
-  // Новогодняя тема рисует снег во всём окне (components/festive): второй слой в лобби задвоил бы его.
+  
   const festive = useFestive((s) => festiveActive(s) !== null)
   const animate = on && bgAnim && perf !== 'low' && !reducedMotion() && !festive
   return (

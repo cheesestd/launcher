@@ -1,6 +1,6 @@
-/* Пресеты графики: ползунок на пять ступеней, «Авто — под мой ПК», картинка
-   выбранной ступени и метки «что включено». Онбординг, «Настройки → Графика»,
-   параметры сборки. */
+
+
+
 
 .gp-wrap { display: grid; gap: 12px; padding: 12px; }
 .gp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
@@ -8,8 +8,8 @@
 .gp-build { margin: 22px 0 8px; display: grid; gap: 10px; scroll-margin-top: 12px; }
 .gp-build .gp-head .bx-opts-cap { margin: 0; width: auto; }
 
-/* Ползунок качества, как в играх: ступень крупно, «Авто» справа, большая
-   картинка выбранной ступени под ползунком. */
+
+
 .gp-ctl { display: grid; gap: 12px; }
 .gp-ctl.skel { min-height: 360px; }
 .gp-ctl-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
@@ -22,7 +22,7 @@
 
 .gp-slide { display: grid; gap: 8px; }
 .gp-slide .m-slider { padding: 6px 0; }
-/* Подписи стоят под своими делениями ползунка (left задаёт разметка). */
+
 .gp-steps { position: relative; height: 24px; }
 .gp-step {
   position: absolute;
@@ -47,7 +47,7 @@
 .gp-step.off { opacity: 0.45; }
 .gp-step:focus-visible { outline: 2px solid var(--m-accent); outline-offset: 2px; }
 
-/* Одна большая картинка выбранной ступени: меняется вместе с ползунком. */
+
 .gp-preview { position: relative; margin: 0; aspect-ratio: 16 / 7; overflow: hidden; background-color: var(--m-inset, #111); }
 :root:root .gp-preview { --px-n: 10px; clip-path: var(--px-10); }
 .gp-preview img { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -75,7 +75,7 @@
 }
 :root:root .gp-tags span { --px-n: 4px; clip-path: var(--px-4); }
 
-/* Железо одной строкой чисел. */
+
 .gp-hw { display: flex; flex-wrap: wrap; gap: 6px; }
 .gp-hw span {
   padding: 4px 8px;
@@ -88,7 +88,7 @@
 
 .gp-optimize { display: flex; justify-content: flex-start; }
 
-/* Старый драйвер: одна строка и одна кнопка к производителю. */
+
 .gp-driver { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; background-color: var(--m-danger-soft, var(--m-surface-2)); }
 :root:root .gp-driver { --px-n: 5px; clip-path: var(--px-5); }
 .gp-driver span { display: grid; gap: 2px; min-width: 0; }
@@ -100,11 +100,11 @@
 .gp-note.on { color: var(--m-accent); font-weight: 700; }
 .gp-head-end .gp-note { margin: 0; }
 
-/* Шаг онбординга шире обычного: ползунок и большая картинка. */
+
 :root .modal.onb-modal.onb-gfx { width: min(860px, calc(100vw - 48px)); }
 #onbModal .gp-hw { margin: -4px 0 12px; }
 
-/* Кнопка «Графика» на карточке сборки — под названием, рядом с «Играть» на обложке. */
+
 .build-gfx {
   display: inline-flex;
   align-items: center;

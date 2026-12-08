@@ -1,23 +1,19 @@
-// Фасад движка: Three.js + PlayerObject из skin3d, продуктовый рендер под референс
+
 import { PlayerObject } from "skin3d";
 
-/**
- * Точка, где висящая вещь держится на спине, в координатах фигуры. Те же
- * координаты, что у мода (MeshPose.HANG = 0, 2, 2 в модели): ось высоты и ось
- * глубины у просмотрщика смотрят в другую сторону, отсюда минусы.
- */
+
 const HANG_Y = -2;
 const HANG_Z = -2;
-/** The torso's rest position inside the figure, the same as NEUTRAL_PART_POS.body. */
+
 const TORSO_REST: readonly [number, number, number] = [0, -6, 0];
 
-/** How far the torso leans forward or back, read from where its down axis points. */
+
 function torsoLean(q: Quaternion): number {
   const down = new Vector3(0, -1, 0).applyQuaternion(q);
   return Math.atan2(-down.z, -down.y);
 }
 
-/** Кость фигуры, на которую вешается вещь. */
+
 export type CosmeticAnchorName =
   | "root"
   | "head"
@@ -123,19 +119,13 @@ export type { EngineOptions, SkinSource, CameraSettings, LightSettings, Presenta
 export type { ShotPresetId };
 export { DEFAULT_SKIN_DEBUG_OPTIONS };
 
-/** Имя движка в оверлее отладки лаунчера */
+
 export const ENGINE_DISPLAY_NAME = "Mine3D Embedded";
-/** Версия движка для HUD отладки */
-export const ENGINE_VERSION = "0.2.0";
+
+export const ENGINE_VERSION = "0.3.2";
 
 const MAX_PIXEL_RATIO = 2;
-/**
- * Transparent preview has no SMAA (StudioPostFx is skipped there), and MSAA on
- * the default framebuffer is not enough for a pixel-art silhouette at DPR 1:
- * the outline shows a visible staircase. Render at twice the display density
- * and let the browser downscale — supersampling smooths the silhouette without
- * the UV fringing MSAA-on-render-target produces with NearestFilter.
- */
+
 const SUPERSAMPLE_FACTOR = 2;
 const SUPERSAMPLE_MAX_PIXEL_RATIO = 3;
 const SUPERSAMPLE_LONG_SIDE_BUDGET = 1100;
@@ -148,16 +138,16 @@ const LOOK_WEIGHT_RATE = 5;
 
 const QUALITY_TARGET_FPS = 45;
 const QUALITY_WINDOW_SEC = 2.5;
-/** Запас на погрешность времени кадра: кадр «чуть раньше срока» рисуется. */
+
 const FRAME_SLACK_MS = 1.5;
 const QUALITY_LOW_PIXEL_RATIO = 1.5;
 const QUALITY_LOW_SHADOW_MAP = 1024;
 
-/** Ближняя/дальняя плоскости камеры; модель ~32 units, орбита ≥ 18 units */
+
 const CAMERA_NEAR = 1;
 const CAMERA_FAR = 500;
 
-/** Дефолты камеры продукта */
+
 export const DEFAULT_CAMERA_SETTINGS: CameraSettings = {
   fov: 20,
   zoom: 1.16,
@@ -168,19 +158,19 @@ export const DEFAULT_CAMERA_SETTINGS: CameraSettings = {
   maxPolarAngleDeg: 96,
 };
 
-/** Преобразование типа модели в формат skin3d */
+
 function toSkin3dModelType(type: SkinModelType): "default" | "slim" {
   return type === SkinModelType.Slim ? "slim" : "default";
 }
 
-/** Where one figure of a pair stands: x and z in model pixels, yaw in radians. */
+
 export interface StageSpot {
   x: number;
   z: number;
   yaw: number;
 }
 
-/** A second figure beside the player, playing its own half of a shared scene. */
+
 export interface PartnerFigure {
   skin: SkinSource;
   slim: boolean;
@@ -197,12 +187,8 @@ interface PartnerState {
   stage: PartnerFigure["stage"];
 }
 
-/** Что получает поправка позы каждый кадр. */
-/**
- * Ещё одна фигура на сцене (пьедестал топа, 06.10.2026): свой скин, своя
- * анимация, своё место. Стоит в той же обёртке, что и игрок, — кадр, свет,
- * тени и материалы у всех одни, контекст WebGL один.
- */
+
+
 export interface ExtraFigure {
   skin: SkinSource;
   slim: boolean;
@@ -221,24 +207,21 @@ export interface PoseHookContext {
   head: Object3D;
   camera: PerspectiveCamera;
   canvas: HTMLCanvasElement;
-  /** Секунды с прошлого кадра */
+  
   dt: number;
-  /** Угол от лица фигуры к камере вокруг вертикали: 0 — смотрит в камеру */
+  
   facing: number;
-  /** Сейчас покой (idle), а не клип или эмоция, и голову не занял толчок */
+  
   idle: boolean;
 }
 
-/**
- * Главный класс движка.
- * Геометрия/UV — skin3d; визуал — продуктовый three-quarter shot.
- */
+
 export class SkinViewEngine {
   readonly canvas: HTMLCanvasElement;
   readonly controls: OrbitControls;
-  /** Дефолтная hero-idle анимация (можно вернуть через setAnimation) */
+  
   readonly idleAnimation: HeroIdleAnimation;
-  /** Освещение сцены — key/fill/ambient, настраивается через публичные методы */
+  
   readonly lighting: ProductLighting;
 
   private readonly scene: Scene;
@@ -246,17 +229,12 @@ export class SkinViewEngine {
   private readonly renderer: WebGLRenderer;
   private readonly playerObject: PlayerObject;
   private _cosmetics: { part: Object3D; object: Object3D }[] = [];
-  /**
-   * Вещи, которые висят на игроке и обязаны качаться вместе с тканью: плащи,
-   * накидки, всё, что нарисовано свисающим со спины. До 16.09.2026 такая вещь
-   * висела на корпусе неподвижно, а родной плащ рядом качался - на бегу это
-   * читалось как доска, приклеенная к спине.
-   */
+  
   private _swaying: Object3D[] = [];
-  /** Where each cape cosmetic is fastened: carried along with the torso every frame. */
+  
   private _fastened: Object3D[] = [];
   private readonly playerWrapper: Group;
-  /** Holds the player where a paired scene puts it; left at the origin otherwise. */
+  
   private readonly _mainSpot = new Group();
   private _partner: PartnerState | null = null;
   private _extras: ExtraState[] = [];
@@ -272,9 +250,9 @@ export class SkinViewEngine {
   private readonly _ground: Mesh;
   private readonly _contactShadow: Mesh;
   private readonly _atmosphere: StudioAtmosphere;
-  /** Bloom + OutputPass — только основной вьювер, не мини-превью */
+  
   private _postFx: StudioPostFx | null = null;
-  /** Extrude outer-пикселей в воксели (3D Skin Layers) */
+  
   private readonly _outerVoxels = new OuterVoxelLayers();
 
   private skinTexture: CanvasTexture | null = null;
@@ -284,12 +262,12 @@ export class SkinViewEngine {
   private _freeLegs = false;
   private _transparent = false;
   private _presentation: PresentationMode = "full";
-  /** Кроссфейд между анимациями */
+  
   private _blendFrom: PoseSnapshot | null = null;
   private _blendElapsed = 0;
-  /** Короткий кроссфейд — смена анимации ощущается почти мгновенной */
+  
   private readonly _blendDuration = 0.12;
-  /** Взгляд за курсором (только поверх idle) */
+  
   private _cursorFollow = false;
   private _cursorAimX = 0;
   private _cursorAimY = 0;
@@ -297,10 +275,10 @@ export class SkinViewEngine {
   private _smoothAimY = 0;
   private _autoDetectModel: boolean;
   private _modelType: SkinModelType;
-  /** Тип рук, который просил вызывающий; _modelType может быть узким по самому скину. */
+  
   private _requestedModelType: SkinModelType;
   private _skinLoaded = false;
-  // ===== Отладка =====
+  
   private _debugEnabled = false;
   private _debugOpts: SkinDebugOptions = { ...DEFAULT_SKIN_DEBUG_OPTIONS };
   private _hitboxHelper: BoxHelper | null = null;
@@ -324,7 +302,7 @@ export class SkinViewEngine {
   private readonly _fpsSamples: number[] = [];
   private _running = false;
   private _rafId = 0;
-  /** Наименьший шаг между кадрами, мс; 0 — рисовать с частотой экрана. */
+  
   private _minFrameMs = 0;
   private _nextFrameAt = 0;
   private _shadersStale = true;
@@ -343,11 +321,11 @@ export class SkinViewEngine {
   private _particlesEnabled = true;
   private _lookWeight = 0;
   private _lookYaw = 0;
-  /** Поправка позы после анимации, до кадра (взгляд за мышкой — src/lib/headLook.ts) */
+  
   private _poseHook: ((ctx: PoseHookContext) => void) | null = null;
   private _qualityLevel = 0;
   private _qualityElapsed = 0;
-  /** Клик по модели: запомнить попадание и точку, чтобы отличить от вращения */
+  
   private _nudgePointerId: number | null = null;
   private _nudgePointerHit = false;
   private _nudgePointerX = 0;
@@ -357,9 +335,9 @@ export class SkinViewEngine {
   private _dressBaseYaw = 0;
   private static readonly DRESS_DURATION = 1.15;
   private _shotPreset: ShotPresetId | null = null;
-  /** Частицы / «переоделся» — выкл. на мини-превью */
+  
   private readonly _enableEffects: boolean;
-  /** Плотность рендера при полном качестве; ниже опускает только _adaptQuality */
+  
   private _basePixelRatio = 1;
 
   constructor(canvas: HTMLCanvasElement, options: EngineOptions = {}) {
@@ -388,7 +366,7 @@ export class SkinViewEngine {
     }
     this._freeLegs = animationControlsLegs(this._animation);
 
-    // ===== Three.js сцена =====
+    
     ColorManagement.enabled = true;
     this.scene = new Scene();
     this._atmosphere = new StudioAtmosphere();
@@ -400,11 +378,11 @@ export class SkinViewEngine {
     this._ground = floorParts.ground;
     this._contactShadow = floorParts.contactShadow;
 
-    // near/far под масштаб персонажа (~32 units) и minDistance орбиты: узкий
-    // диапазон даёт запас точности depth-буфера на копланарных гранях overlay
+    
+    
     this.camera = new PerspectiveCamera(this._fov, 1, CAMERA_NEAR, CAMERA_FAR);
 
-    // alpha всегда включён — прозрачный режим переключается setClearColor/background
+    
     this.renderer = new WebGLRenderer({
       canvas: this.canvas,
       antialias: options.antialias ?? true,
@@ -413,8 +391,8 @@ export class SkinViewEngine {
       premultipliedAlpha: options.premultipliedAlpha === true,
       powerPreference: "high-performance",
     });
-    // Имя видеокарты нужно до выбора плотности и частоты кадров: по нему
-    // встроенная графика получает облегчённую сцену с первого же кадра.
+    
+    
     this._readGpuInfo();
     noteWebviewGpu(this._gpuRenderer);
     this.setMaxFps(currentSceneFpsCap());
@@ -426,13 +404,13 @@ export class SkinViewEngine {
 
     this._envMap = setupSceneEnvironment(this.scene, this.renderer);
 
-    // Постпроцессинг: bloom + SMAA (не MSAA — с NearestFilter даёт чёрные/белые полосы)
+    
     if (this._enableEffects && !options.transparent) {
       this._postFx = new StudioPostFx(this.renderer, this.scene, this.camera);
       this._postFx.setPixelRatio(this.renderer.getPixelRatio());
     }
 
-    // ===== Модель игрока (skin3d) =====
+    
     this.playerObject = new PlayerObject();
     this.playerObject.name = "player";
     this.playerObject.skin.visible = false;
@@ -455,7 +433,7 @@ export class SkinViewEngine {
     this.scene.add(this.playerWrapper);
     this.scene.add(this._particles.group);
 
-    // ===== Орбита камеры =====
+    
     this.controls = new OrbitControls(this.camera, this.canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
@@ -492,19 +470,16 @@ export class SkinViewEngine {
     if (options.presentation === "bust") this.setPresentationMode("bust");
   }
 
-  /** Текущая анимация персонажа */
+  
   get animation(): SkinAnimation | null {
     return this._animation;
   }
 
-  /**
-   * Смена анимации с плавным кроссфейдом (~0.38 с).
-   * null — заморозить текущую позу.
-   */
+  
   setAnimation(animation: SkinAnimation | null): void {
-    // Эмоция двигает части фигуры с места (src/lib/cosmeticEmote.ts), а бленд
-    // ниже помнит только повороты: без возврата рука так и висела бы там, где
-    // её оставил танец.
+    
+    
+    
     const skin = this.playerObject.skin as unknown as Record<string, { userData?: Record<string, unknown>; position?: { set(x: number, y: number, z: number): void }; visible?: boolean } | undefined>;
     for (const name of ["head", "body", "leftArm", "rightArm", "leftLeg", "rightLeg"]) {
       const part = skin[name];
@@ -515,14 +490,14 @@ export class SkinViewEngine {
         part.visible = true;
       }
     }
-    // Плащ эмоция тоже сдвигала вслед за телом — возвращаем на место.
+    
     const capeRest = this.playerObject.cape.userData?.["epochRest"] as [number, number, number] | undefined;
     if (capeRest) this.playerObject.cape.position.set(capeRest[0], capeRest[1], capeRest[2]);
     if (this.playerObject.cape.userData["epochGone"]) {
       this.playerObject.cape.userData["epochGone"] = false;
       this.playerObject.cape.visible = true;
     }
-    // Снимок до смены — из него начинаем бленд к новой анимации
+    
     this._blendFrom = capturePose(this.playerObject);
     this._blendElapsed = 0;
     this._animation = animation;
@@ -530,14 +505,14 @@ export class SkinViewEngine {
     if (animation) animation.progress = 0;
     this._syncIdleModelSlim();
     this._syncIdleLookSuppression();
-    // Взгляд за курсором имеет смысл только в idle
+    
     if (!(animation instanceof HeroIdleAnimation)) {
       this._cursorAimX = 0;
       this._cursorAimY = 0;
     }
   }
 
-  /** Включить/выключить взгляд головы за курсором (idle) */
+  
   setCursorFollow(enabled: boolean): void {
     this._cursorFollow = enabled;
     if (!enabled) {
@@ -547,10 +522,7 @@ export class SkinViewEngine {
     this._syncIdleLookSuppression();
   }
 
-  /**
-   * Поправка позы: вызывается каждый кадр после анимации и до отрисовки —
-   * то, что она запишет в кости, попадёт в кадр, анимация это не перетрёт.
-   */
+  
   setPoseHook(fn: ((ctx: PoseHookContext) => void) | null): void {
     this._poseHook = fn;
   }
@@ -574,7 +546,7 @@ export class SkinViewEngine {
     });
   }
 
-  /** Idle не анимирует голову, пока взгляд ведёт курсор */
+  
   private _syncIdleLookSuppression(): void {
     if (this._animation instanceof HeroIdleAnimation) {
       this._animation.suppressAutoLook = this._cursorFollow;
@@ -591,19 +563,13 @@ export class SkinViewEngine {
     return this._cursorFollow;
   }
 
-  /**
-   * Цель взгляда относительно сцены: центр = 0, y вверх.
-   * Допускаем чуть больше ±1 — курсор на боковых панелях тоже тянет взгляд.
-   */
+  
   setCursorAim(x: number, y: number): void {
     this._cursorAimX = Math.max(-1.4, Math.min(1.4, x));
     this._cursorAimY = Math.max(-1.25, Math.min(1.25, y));
   }
 
-  /**
-   * Реакция «подтолкнули» в idle: шаг назад, тряска головой, возврат.
-   * @returns false, если сейчас не idle
-   */
+  
   nudge(): boolean {
     if (!(this._animation instanceof HeroIdleAnimation)) return false;
     return this._animation.nudge();
@@ -613,10 +579,7 @@ export class SkinViewEngine {
     return this._shotPreset;
   }
 
-  /**
-   * Пресет кадра под скриншот: герой / бюст / спина / Discord.
-   * Кадрирование (fitPlayerToFrame) вызывает UI со своими fill-опциями.
-   */
+  
   applyShotPreset(id: ShotPresetId): void {
     this._shotPreset = id;
     this.setCursorFollow(false);
@@ -634,7 +597,7 @@ export class SkinViewEngine {
     this.resetCameraPose();
   }
 
-  /** Сброс пресета скриншота (ноги/yaw) — анимацию задаёт вызывающий код */
+  
   clearShotPreset(): void {
     this._shotPreset = null;
     this.playerWrapper.rotation.y = 0;
@@ -649,11 +612,11 @@ export class SkinViewEngine {
     return this._transparent;
   }
 
-  /** Прозрачный фон: без атмосферы, пола и контактной тени */
+  
   setTransparentBackground(enabled: boolean): void {
     this._transparent = enabled;
-    // Прозрачный кадр идёт мимо SMAA — плотность рендера пересчитываем, иначе
-    // после переключения силуэт остаётся с лесенкой.
+    
+    
     if (this._qualityLevel === 0) this._applyPixelRatio(this._targetPixelRatio(enabled));
     if (enabled) {
       this.scene.background = null;
@@ -693,10 +656,7 @@ export class SkinViewEngine {
     return this._presentation;
   }
 
-  /**
-   * full — весь рост; bust — ноги скрыты, hero-поза и прозрачный фон.
-   * Для карточек/аватаров: после смены режима нужен fitPlayerToFrame.
-   */
+  
   setPresentationMode(mode: PresentationMode): void {
     this._presentation = mode;
     if (this._debugEnabled) this._applySkinPartVisibility();
@@ -708,7 +668,7 @@ export class SkinViewEngine {
     }
   }
 
-  /** Загрузка скина — единый пайплайн для файла, URL и data URL */
+  
   async setSkin(source: SkinSource): Promise<void> {
     const hadSkin = this.playerObject.skin.visible;
     const resolved = isTextureSource(source)
@@ -721,22 +681,22 @@ export class SkinViewEngine {
     this.recreateSkinTexture();
     this._syncModelAndUVsAfterSkinLoad();
     tuneSkinMaterials(this.playerObject.skin, this._envMap, this.skinTexture);
-    // Идемпотентно: renderOrder и depth-bias не должны зависеть от порядка загрузок
+    
     this._configureSkinMeshRendering();
     enableShadows(this.playerObject.skin);
 
     this.playerObject.skin.visible = true;
     this._shadersStale = true;
-    // setSkin не должен возвращать ноги в bust-режиме
+    
     if (this._debugEnabled) this._syncDebugOverlays();
     else this._applyPresentationVisibility();
     this._syncIdleModelSlim();
 
-    // Повторная смена — короткий «переоделся» (не на карточках-превью)
+    
     if (hadSkin && this._enableEffects) this._playDressEffect();
   }
 
-  /** Определение типа модели и применение UV-inset (идемпотентно) */
+  
   private _syncModelAndUVsAfterSkinLoad(): void {
     if (this._autoDetectModel) {
       const inferred = inferModelType(this.skinCanvas);
@@ -750,15 +710,12 @@ export class SkinViewEngine {
     }
   }
 
-  /** @deprecated Используйте setSkin */
+  
   async loadSkin(source: string): Promise<void> {
     await this.setSkin(source);
   }
 
-  /**
-   * Загрузка плаща (cape). null — скрыть и освободить текстуру.
-   * Источник: URL, data URL, Image/Canvas (как у setSkin).
-   */
+  
   async setCape(source: SkinSource | null): Promise<void> {
     if (source === null) {
       this.clearCape();
@@ -775,7 +732,7 @@ export class SkinViewEngine {
     this._shadersStale = true;
   }
 
-  /** Скрыть плащ и освободить cape-текстуру */
+  
   clearCape(): void {
     this.playerObject.backEquipment = null;
     this.playerObject.cape.map = null;
@@ -784,21 +741,18 @@ export class SkinViewEngine {
     this.capeTexture = null;
   }
 
-  /** @deprecated Используйте setCape */
+  
   async loadCape(source: SkinSource | null): Promise<void> {
     await this.setCape(source);
   }
 
-  /** Переключение classic (Steve) / slim (Alex) */
+  
   setModelType(type: SkinModelType): void {
     this._requestedModelType = type;
     this._applyModelType(this._modelTypeForSkin(type));
   }
 
-  /**
-   * Широкие руки на скине, нарисованном под узкие, показали бы пустые нижнюю грань и задний
-   * столбец руки чёрными полосами: тогда фигура берёт узкие руки, что бы ни сказал гардероб.
-   */
+  
   private _modelTypeForSkin(type: SkinModelType): SkinModelType {
     if (type !== SkinModelType.Classic || !this._skinLoaded) return type;
     return canvasClassicArmsMissing(this.skinCanvas) ? SkinModelType.Slim : type;
@@ -808,7 +762,7 @@ export class SkinViewEngine {
     this._modelType = type;
     this.playerObject.skin.modelType = toSkin3dModelType(type);
     this._applySkinUVInsets();
-    // Listeners skin3d сбрасывают scale рук — пересобираем 3D outer
+    
     this._rebuildOuterVoxels();
     this._syncIdleModelSlim();
     this._shadersStale = true;
@@ -818,7 +772,7 @@ export class SkinViewEngine {
     return this._modelType;
   }
 
-  /** Включить/выключить сбор телеметрии и активные debug-оверлеи */
+  
   setDebugEnabled(enabled: boolean): void {
     this._debugEnabled = !!enabled;
     this._syncDebugOverlays();
@@ -828,7 +782,7 @@ export class SkinViewEngine {
     return this._debugEnabled;
   }
 
-  /** Частичное обновление визуальных опций отладки */
+  
   setDebugOptions(partial: Partial<SkinDebugOptions>): void {
     this._debugOpts = { ...this._debugOpts, ...partial };
     this._syncDebugOverlays();
@@ -838,7 +792,7 @@ export class SkinViewEngine {
     return { ...this._debugOpts };
   }
 
-  /** Текущий снимок телеметрии для HUD */
+  
   getDebugStats(): SkinDebugStats {
     const render = this.renderer.info.render;
     const memory = this.renderer.info.memory;
@@ -891,17 +845,13 @@ export class SkinViewEngine {
     };
   }
 
-  /**
-   * Вешает вещь на кость фигуры: шляпа едет с головой, наручи — с рукой.
-   * Косметика приходит из мода, движок про неё ничего не знает и не должен:
-   * его дело — держать объект там, куда его повесили.
-   */
+  
   attachCosmetic(anchor: CosmeticAnchorName, object: Object3D): void {
     this._shadersStale = true;
     const part = this.cosmeticAnchor(anchor);
     if (anchor === "cape") {
-      // Плащ игрока и плащ-вещь занимают одно место: показывать оба - значит
-      // показать ткань, торчащую сквозь ткань. Свой плащ уступает надетому.
+      
+      
       this.playerObject.cape.visible = true;
       this.playerObject.cape.cape.visible = false;
       this.playerObject.elytra.visible = false;
@@ -915,11 +865,7 @@ export class SkinViewEngine {
     this._cosmetics.push({ part, object });
   }
 
-  /**
-   * Подвес: вещь качается вокруг точки, где ткань держится на спине, а не
-   * вокруг начала модели у шеи. Те же координаты, что у мода (MeshPose.HANG),
-   * иначе в окне и в игре ткань ходила бы по разным дугам.
-   */
+  
   private _hanging(object: Object3D): Object3D {
     const pivot = new Group();
     pivot.position.set(0, HANG_Y, HANG_Z);
@@ -928,9 +874,9 @@ export class SkinViewEngine {
     back.add(object);
     pivot.add(back);
     this._swaying.push(pivot);
-    // The cape is drawn around the figure, but a bow or a squat moves only the
-    // torso: fastened to the figure root, the cape stayed upright and stood off
-    // the bent back. The mount replays the torso's move from its rest pose.
+    
+    
+    
     const mount = new Group();
     const rest = new Group();
     rest.position.set(-TORSO_REST[0], -TORSO_REST[1], -TORSO_REST[2]);
@@ -940,11 +886,7 @@ export class SkinViewEngine {
     return mount;
   }
 
-  /**
-   * Наклон подвеса за родным плащом: вещь-плащ обязана отклоняться в ту же
-   * сторону и на тот же угол, что ткань рядом. Знак проверен замером - кончик
-   * вещи и кончик плаща уходят назад с одинаковой скоростью на радиан угла.
-   */
+  
   private _swayCosmetics(): void {
     if (this._swaying.length === 0) return;
     const body = this.playerObject.skin.body;
@@ -952,18 +894,18 @@ export class SkinViewEngine {
       mount.position.copy(body.position);
       mount.quaternion.copy(body.quaternion);
     }
-    // The mount already carries the torso's lean; the swing is measured against
-    // the figure, so that lean is taken back out or the cloth would tilt twice.
+    
+    
     const swing = capeSwing(this.playerObject.cape) - torsoLean(body.quaternion);
     for (const pivot of this._swaying) {
       pivot.rotation.x = swing;
     }
   }
 
-  /** Снимает всё, что вешали: смена набора не должна копить старые вещи. */
+  
   clearCosmetics(): void {
-    // Свой плащ возвращается ровно в то состояние, в каком его оставили: он
-    // виден, только когда у игрока есть его текстура.
+    
+    
     this.playerObject.cape.cape.visible = true;
     this.playerObject.cape.visible = Boolean(this.capeTexture);
     this._swaying = [];
@@ -983,13 +925,13 @@ export class SkinViewEngine {
   private cosmeticAnchor(anchor: CosmeticAnchorName): Object3D {
     const skin = this.playerObject.skin;
     switch (anchor) {
-      // Корень вещи меряется от шеи игрока, а она внутри скина: сам
-      // playerObject стоит на восемь пикселей ниже, и вещь съезжала к тазу.
+      
+      
       case "root":
         return skin;
       case "cape":
-        // Вещь-плащ стоит в координатах фигуры, а не внутри откинутой назад
-        // части своего плаща: художник рисует её вокруг игрока.
+        
+        
         return skin;
       case "head":
         return skin.head;
@@ -1006,12 +948,7 @@ export class SkinViewEngine {
     }
   }
 
-  /**
-   * A second figure for a paired emote. It stands inside the same wrapper as
-   * the player, so framing, the floor and the turn by mouse take in both.
-   * The partner joins at the player's current moment of the clip: its skin
-   * loads later than the player's emote starts, and the halves would drift.
-   */
+  
   async setPartner(partner: PartnerFigure | null): Promise<void> {
     const ticket = ++this._partnerTicket;
     this._dropPartner();
@@ -1075,10 +1012,7 @@ export class SkinViewEngine {
     partner.texture.dispose();
   }
 
-  /**
-   * The mouse turns the pair round its middle: each spot is carried round by
-   * the player's own yaw, and the partner takes the same yaw on top of its spot.
-   */
+  
   private _posePartner(deltaTime: number): void {
     const partner = this._partner;
     if (!partner) return;
@@ -1098,33 +1032,30 @@ export class SkinViewEngine {
     partner.object.rotation.y = yaw;
   }
 
-  /** Место главной фигуры в обёртке: высота блока, сдвиг, поворот. */
+  
   setMainSpot(at: { x: number; y: number; z: number; yaw: number }): void {
     this._mainSpot.position.set(at.x, at.y, at.z);
     this._mainSpot.rotation.set(0, at.yaw, 0);
   }
 
-  /** Поворот всей сцены (игрок, фигуры, реквизит) — лёгкий параллакс за мышью. */
+  
   setStageYaw(yaw: number): void {
     this.playerWrapper.rotation.y = yaw;
   }
 
-  /**
-   * The frame follows the player alone: party figures and props stand around him
-   * without changing his size or moving him off centre.
-   */
+  
   setSoloFrame(solo: boolean): void {
     this._soloFrame = solo;
   }
 
-  /** Реквизит сцены (блоки пьедестала): в кадре и под светом вместе с фигурами. */
+  
   addStageProp(object: Object3D): void {
     enableShadows(object);
     this._props.push(object);
     this.playerWrapper.add(object);
   }
 
-  /** Дополнительные фигуры: пайплайн материалов тот же, что у игрока. */
+  
   async setExtras(figures: ExtraFigure[]): Promise<void> {
     const ticket = ++this._extrasTicket;
     this._dropExtras();
@@ -1162,13 +1093,13 @@ export class SkinViewEngine {
     }
   }
 
-  /** Сменить движение фигуры (эмоция ↔ покой). */
+  
   setExtraAnimation(index: number, animation: SkinAnimation): void {
     const extra = this._extras[index];
     if (extra) extra.animation = animation;
   }
 
-  /** Кость головы фигуры: для таблички над ней и взгляда. 0 — игрок. */
+  
   figureHead(index: number): Object3D | null {
     if (index === 0) return this.playerObject.skin.head;
     return this._extras[index - 1]?.object.skin.head ?? null;
@@ -1216,7 +1147,7 @@ export class SkinViewEngine {
     this._props.length = 0;
   }
 
-  /** Поворот модели вокруг Y (рад); π — вид со спины для превью плаща */
+  
   setPlayerYaw(yaw: number): void {
     this.playerObject.rotation.y = yaw;
   }
@@ -1233,21 +1164,21 @@ export class SkinViewEngine {
     return this._disposed;
   }
 
-  // ===== Камера =====
+  
 
-  /** Текущий FOV перспективной камеры (градусы) */
+  
   getCameraFov(): number {
     return this._fov;
   }
 
-  /** Установка FOV и обновление projection matrix */
+  
   setCameraFov(fov: number): void {
     this._fov = Math.max(10, Math.min(120, fov));
     this.camera.fov = this._fov;
     this.camera.updateProjectionMatrix();
   }
 
-  /** Масштаб камеры (skin3d zoom) — сохраняется в настройках, не меняет текущую дистанцию */
+  
   getZoom(): number {
     return this._zoom;
   }
@@ -1256,7 +1187,7 @@ export class SkinViewEngine {
     this._zoom = Math.max(0.1, Math.min(4, zoom));
   }
 
-  /** Высота точки look-at (орбитальный центр) */
+  
   getLookTargetY(): number {
     return this.lookTarget.y;
   }
@@ -1267,18 +1198,18 @@ export class SkinViewEngine {
     this.camera.lookAt(this.lookTarget);
   }
 
-  /** Дистанция камеры от точки look-at */
+  
   getCameraDistance(): number {
     return this.camera.position.distanceTo(this.controls.target);
   }
 
-  /** Задать дистанцию, сохраняя направление обзора */
+  
   setCameraDistance(distance: number): void {
     const clamped = Math.max(this.controls.minDistance, Math.min(this.controls.maxDistance, distance));
     this.applyCameraDistance(clamped);
   }
 
-  /** Автовращение орбиты */
+  
   getAutoRotate(): boolean {
     return this.controls.autoRotate;
   }
@@ -1288,7 +1219,7 @@ export class SkinViewEngine {
     this.controls.autoRotateSpeed = 1.2;
   }
 
-  /** Ограничения полярного угла орбиты (градусы от вертикали) */
+  
   getPolarLimitsDeg(): { min: number; max: number } {
     return {
       min: (this.controls.minPolarAngle * 180) / Math.PI,
@@ -1303,7 +1234,7 @@ export class SkinViewEngine {
     this.controls.maxPolarAngle = (max * Math.PI) / 180;
   }
 
-  /** Снимок настроек камеры для UI */
+  
   getCameraSettings(): CameraSettings {
     const polar = this.getPolarLimitsDeg();
     return {
@@ -1317,7 +1248,7 @@ export class SkinViewEngine {
     };
   }
 
-  /** Частичное применение настроек камеры */
+  
   applyCameraSettings(partial: Partial<CameraSettings>): void {
     if (partial.fov !== undefined) this.setCameraFov(partial.fov);
     if (partial.zoom !== undefined) this.setZoom(partial.zoom);
@@ -1333,7 +1264,7 @@ export class SkinViewEngine {
     }
   }
 
-  /** Сброс камеры к product shot по умолчанию */
+  
   resetCamera(): void {
     this._fov = DEFAULT_CAMERA_SETTINGS.fov;
     this._zoom = DEFAULT_CAMERA_SETTINGS.zoom;
@@ -1346,23 +1277,15 @@ export class SkinViewEngine {
     this.resetCameraPose();
   }
 
-  // ===== Кадрирование =====
+  
 
-  /**
-   * Замер кадрирования: экранный bbox модели (NDC), доля кадра и смещение от
-   * центра. Камеру не меняет — нужен для проверки кадра в тестах и отладке.
-   */
+  
   measurePlayerFrame(options: { withCosmetics?: boolean } = {}): FrameMeasure | null {
     if (options.withCosmetics) return measureObjectFrame(this.playerWrapper, this.camera);
     return this._bodyOnly(() => measureObjectFrame(this.playerWrapper, this.camera));
   }
 
-  /**
-   * Замер по одному телу: вещи, свой плащ и элитры на время замера скрыты.
-   * Кадр и центр считаются по фигуре — крылья, питомец или плащ за спиной
-   * расширяли облако точек, и при надевании персонаж отъезжал вбок и мельчал
-   * (владелец 23.09.2026: «неправильно стоит, не по центру»).
-   */
+  
   private _bodyOnly<T>(measure: () => T): T {
     const hidden: Object3D[] = [];
     const hide = (node: Object3D | null | undefined): void => {
@@ -1371,7 +1294,7 @@ export class SkinViewEngine {
       hidden.push(node);
     };
     for (const worn of this._cosmetics) {
-      // Плащ-вещь висит на подвесе: прятать его целиком, а не только модель
+      
       const pivot = worn.object.parent?.parent;
       hide(pivot && this._swaying.includes(pivot) ? pivot : worn.object);
     }
@@ -1389,21 +1312,14 @@ export class SkinViewEngine {
     }
   }
 
-  /**
-   * Кадрирование модели под текущий размер канваса: персонаж целиком, по центру
-   * и на заданную долю кадра. Направление обзора (орбита) сохраняется —
-   * меняются только дистанция и точка look-at.
-   *
-   * Перед замером кратко ставится нейтральная стойка (без смещений анимации),
-   * иначе бег/плащ уводят центр кадра. После замера поза восстанавливается.
-   */
+  
   fitPlayerToFrame(options: FrameFitOptions = {}): (FrameFitResult & { outfit: NdcBox }) | null {
     const savedPose = capturePose(this.playerObject);
     const savedProgress = this._animation?.progress ?? 0;
     const savedBlend = this._blendFrom;
     const savedBlendElapsed = this._blendElapsed;
 
-    // Стабильный кадр: без root-offset анимаций и без бленда
+    
     this._blendFrom = null;
     resetLimbPose(this.playerObject);
     if (this._presentation === "bust") {
@@ -1419,12 +1335,12 @@ export class SkinViewEngine {
       fitObjectToFrame(this.playerWrapper, this.camera, this.lookTarget, {
         ...options,
         centerX: true,
-        // По умолчанию строго по центру; явный offsetY от вызывающего сохраняем
+        
         offsetY: options.offsetY ?? 0,
       }),
     );
-    // Габарит вместе с вещами — в той же нейтральной стойке: по нему ставят
-    // ник над самой высокой вещью, но кадр от него не зависит.
+    
+    
     const outfit = result ? measureObjectFrame(this.playerWrapper, this.camera) : null;
 
     applyPose(this.playerObject, savedPose);
@@ -1435,8 +1351,8 @@ export class SkinViewEngine {
 
     if (!result) return null;
 
-    // Лимиты орбиты должны вмещать новую дистанцию, иначе следующий
-    // controls.update() вернёт камеру к прежнему радиусу
+    
+    
     if (result.distance > this.controls.maxDistance) this.controls.maxDistance = result.distance;
     if (result.distance < this.controls.minDistance) this.controls.minDistance = result.distance;
     this.controls.target.copy(this.lookTarget);
@@ -1444,39 +1360,35 @@ export class SkinViewEngine {
     return { ...result, outfit: outfit ? outfit.ndc : result.ndc };
   }
 
-  // ===== Освещение =====
+  
 
-  /** Текущие настройки освещения */
+  
   getLightSettings(): LightSettings {
     return this.lighting.getSettings();
   }
 
-  /** Частичное применение настроек света */
+  
   applyLightSettings(partial: Partial<LightSettings>): void {
     this.lighting.applySettings(partial);
   }
 
-  /** Сброс освещения к дефолтам */
+  
   resetLighting(): void {
     this.lighting.resetToDefaults();
   }
 
-  /** Запуск render loop */
+  
   start(): void {
     if (this._running || this._disposed) return;
     this._running = true;
     this.clock.start();
-    // Первый кадр после запуска рисуется всегда: «один кадр стоящей сцены»
-    // (start + stop) не должен попасть под потолок кадров и остаться старым.
+    
+    
     this._nextFrameAt = 0;
     this._tick();
   }
 
-  /**
-   * Потолок частоты кадров. Экран на 144–240 Гц будит цикл чаще, чем нужно
-   * персонажу: лишние пробуждения пропускаются до расчёта анимации и отрисовки.
-   * 0 снимает потолок.
-   */
+  
   setMaxFps(fps: number): void {
     this._minFrameMs = fps > 0 ? 1000 / fps : 0;
     this._nextFrameAt = 0;
@@ -1486,7 +1398,7 @@ export class SkinViewEngine {
     return this._minFrameMs > 0 ? Math.round(1000 / this._minFrameMs) : 0;
   }
 
-  /** Остановка render loop */
+  
   stop(): void {
     this._running = false;
     cancelAnimationFrame(this._rafId);
@@ -1502,15 +1414,15 @@ export class SkinViewEngine {
     this._qualityElapsed += deltaTime;
     if (this._qualityElapsed < QUALITY_WINDOW_SEC) return;
     this._qualityElapsed = 0;
-    // Под потолком кадров «медленно» — это заметно ниже потолка, а не ниже 45:
-    // иначе сцена на 30 кадрах сама себе снижала бы качество.
+    
+    
     const target = this._minFrameMs > 0 ? Math.min(QUALITY_TARGET_FPS, (1000 / this._minFrameMs) * 0.75) : QUALITY_TARGET_FPS;
     if (this._fpsSamples.length < 3 || this._fpsAvg <= 0 || this._fpsAvg >= target) return;
 
     this._qualityLevel += 1;
     if (this._qualityLevel === 1) {
-      // Плотность режем не до 1: на слабой машине лесенка видна так же, как на
-      // быстрой, поэтому запас суперсэмплинга снимаем только наполовину.
+      
+      
       const dpr = Math.max(1, window.devicePixelRatio || 1);
       this._applyPixelRatio(
         Math.min(
@@ -1528,7 +1440,7 @@ export class SkinViewEngine {
     this._fpsSamples.length = 0;
   }
 
-  /** Compiles the scene's shaders without blocking the main thread (KHR_parallel_shader_compile where available). */
+  
   async compileAsync(): Promise<void> {
     if (this._disposed) return;
     await this.renderer.compileAsync(this.scene, this.camera);
@@ -1549,10 +1461,10 @@ export class SkinViewEngine {
       });
   }
 
-  /** Один кадр без запуска loop — для статичных мини-превью */
+  
   renderFrame(): void {
     if (this._disposed) return;
-    // В статичном кадре кроссфейд не нужен — сразу конечная поза
+    
     this._blendFrom = null;
     this._sampleAnimationPose(0);
     this._posePartner(0);
@@ -1560,10 +1472,7 @@ export class SkinViewEngine {
     this._renderFrame();
   }
 
-  /**
-   * Семпл текущей анимации в модель + опциональный кроссфейд.
-   * delta=0 — поза без продвижения progress (карточки).
-   */
+  
   private _sampleAnimationPose(deltaTime: number): void {
     resetLimbPose(this.playerObject);
     this._animation?.update(this.playerObject, deltaTime);
@@ -1581,7 +1490,7 @@ export class SkinViewEngine {
     }
   }
 
-  /** Освобождение GPU-ресурсов */
+  
   dispose(): void {
     if (this._disposed) return;
     this._disposed = true;
@@ -1609,15 +1518,7 @@ export class SkinViewEngine {
     this.renderer.dispose();
   }
 
-  /**
-   * three r182 держит одну DFG-таблицу (DataTexture 'DFG_LUT') на весь модуль
-   * для всех PBR-материалов. Каждый WebGLRenderer вешает на неё слушатель
-   * 'dispose' со своим контекстом WebGL, а renderer.dispose() его не снимает:
-   * таблица в памяти модуля навсегда держит контекст, холст и оторванный экран
-   * вокруг (аудит 24.09.2026, UI-6). dispose() таблицы вызывает все эти
-   * слушатели и снимает их; живые сцены при следующем кадре просто загрузят её
-   * заново (16×16 пикселей). Искать нужно до того, как материалы освобождены.
-   */
+  
   private _releaseSharedLut(): void {
     const luts = new Set<Texture>();
     try {
@@ -1631,19 +1532,12 @@ export class SkinViewEngine {
         }
       });
     } catch {
-      // Не нашли — утечка останется, но сцену всё равно освобождаем.
+      
     }
     for (const lut of luts) lut.dispose();
   }
 
-  /**
-   * OrbitControls снимает свой keydown с `canvas.getRootNode()`. Экраны
-   * лаунчера зовут dispose() из очистки эффекта React, когда холст уже вынут
-   * из документа: корнем тогда оказывается сам оторванный узел, слушатель на
-   * document остаётся навсегда и держит холст со всем экраном вокруг него
-   * (аудит 24.09.2026, UI-6: +177 узлов на каждый заход в лобби). Снимаем его
-   * с документа явно, где бы ни был холст.
-   */
+  
   private _releaseControlsDocumentListeners(): void {
     const doc = this.canvas.ownerDocument;
     const c = this.controls as unknown as {
@@ -1659,26 +1553,19 @@ export class SkinViewEngine {
     if (c._onPointerUp) doc.removeEventListener("pointerup", c._onPointerUp);
   }
 
-  /** Product pose ног (±1.9, y=−12, z=0) — после idle ноги не анимируем */
+  
   private _applyLegPoseCorrection(): void {
     applyStockLegPose(this.playerObject.skin);
   }
 
-  /** Видимость ног по режиму presentation */
+  
   private _applyPresentationVisibility(): void {
     const showLegs = this._presentation === "full";
     this.playerObject.skin.leftLeg.visible = showLegs;
     this.playerObject.skin.rightLeg.visible = showLegs;
   }
 
-  /**
-   * Порядок отрисовки и единый depth-bias — против тонких линий на стыках.
-   *
-   * Overlay соседних частей пересекается копланарными гранями, поэтому исход
-   * depth-теста должен решаться порядком, а не bias'ом (см. normalizeSkinDepthBias).
-   * inner → outer торса/головы → outer конечностей: на стыке рука–торс и
-   * бедро–торс выигрывает непрерывная поверхность куртки, а не полоска рукава.
-   */
+  
   private _configureSkinMeshRendering(): void {
     const skin = this.playerObject.skin;
 
@@ -1687,19 +1574,19 @@ export class SkinViewEngine {
       obj.renderOrder = obj.name === "outer" ? 1 : 0;
     });
 
-    // Штанины overlay перекрывают друг друга в центре (позиция ±1.9 при ширине 4.2),
-    // поэтому у каждой конечности свой порядок — исход не зависит от сортировки сцены
+    
+    
     const limbs = [skin.rightArm, skin.leftArm, skin.rightLeg, skin.leftLeg];
     limbs.forEach((part, index) => {
       (part.outerLayer as Mesh).renderOrder = 2 + index;
     });
 
     normalizeSkinDepthBias(skin);
-    // Extrude outer → 3D-воксели (после bias/order)
+    
     this._rebuildOuterVoxels();
   }
 
-  /** Пересборка 3D Skin Layers из текущего canvas */
+  
   private _rebuildOuterVoxels(): void {
     this._outerVoxels.rebuild(
       this.playerObject.skin,
@@ -1710,7 +1597,7 @@ export class SkinViewEngine {
     );
   }
 
-  /** UV-inset на stock-мeshах после setSkinUVs (skin3d) */
+  
   private _applySkinUVInsets(): void {
     applySkinUVInsets(this.playerObject.skin, {
       insetTexels: this._uvInsetTexels,
@@ -1718,7 +1605,7 @@ export class SkinViewEngine {
     });
   }
 
-  /** Текстура скина — skin3d map setter раздаёт map на все 4 материала */
+  
   private recreateSkinTexture(): void {
     this.skinTexture?.dispose();
     this.skinTexture = new CanvasTexture(this.skinCanvas);
@@ -1726,7 +1613,7 @@ export class SkinViewEngine {
     this.playerObject.skin.map = this.skinTexture;
   }
 
-  /** Текстура плаща — общая для cape и elytra (как в skin3d) */
+  
   private recreateCapeTexture(): void {
     this.capeTexture?.dispose();
     this.capeTexture = new CanvasTexture(this.capeCanvas);
@@ -1735,10 +1622,7 @@ export class SkinViewEngine {
     this.playerObject.elytra.map = this.capeTexture;
   }
 
-  /**
-   * В idle полностью задаёт угол головы/корпуса по курсору
-   * (idle при этом не крутит голову — см. suppressAutoLook).
-   */
+  
   private _applyCursorLook(deltaTime: number): void {
     const idle = this._animation instanceof HeroIdleAnimation ? this._animation : null;
     const wantLook = this._cursorFollow && idle !== null;
@@ -1779,7 +1663,7 @@ export class SkinViewEngine {
     const head = this.playerObject.skin.head;
     const body = this.playerObject.skin.body;
     const w = this._lookWeight;
-    // В skin3d: +y — влево/вправо, +x — вниз; нейтральный pitch −0.04
+    
     head.rotation.y += (this._lookYaw - head.rotation.y) * w;
     head.rotation.x += (-0.04 - this._smoothAimY * 0.4 - head.rotation.x) * w;
     head.rotation.z += (this._lookYaw * 0.07 - head.rotation.z) * w;
@@ -1799,17 +1683,17 @@ export class SkinViewEngine {
     this._frameOwed = false;
 
     if (this._minFrameMs > 0) {
-      // Время кадра от браузера привязано к развёртке и не дрожит, как
-      // performance.now() в занятом потоке: на экране 60 Гц потолок 60 не
-      // пропускает ни одного кадра.
+      
+      
+      
       const now = typeof frameTime === "number" ? frameTime : performance.now();
       const due = this._nextFrameAt;
       if (now < due - FRAME_SLACK_MS) {
-        // Часы не трогаем: пропущенное пробуждение не должно мельчить шаг анимации.
+        
         this._rafId = requestAnimationFrame(this._tick);
         return;
       }
-      // Опоздали меньше чем на шаг — держим фазу; больше — начинаем отсчёт заново.
+      
       this._nextFrameAt = (due > 0 && now - due < this._minFrameMs ? due : now) + this._minFrameMs;
     }
 
@@ -1914,7 +1798,7 @@ export class SkinViewEngine {
     }
   }
 
-  /** Вернуть продуктовую картинку после выключения отладки */
+  
   private _restoreProductVisuals(): void {
     this._disposeDebugOverlays();
     this._applyWireframe(false);
@@ -1925,11 +1809,11 @@ export class SkinViewEngine {
     this.playerObject.skin.leftArm.visible = true;
     this.playerObject.skin.rightArm.visible = true;
     this._applyPresentationVisibility();
-    // setOuterLayerVisible(true) снова включает flat outer поверх вокселей — нельзя
+    
     this.playerObject.skin.setOuterLayerVisible(true);
     this._outerVoxels.restoreProductVisibility();
     if (this.capeTexture) this.playerObject.cape.visible = true;
-    // elytra остаётся как есть (обычно скрыта)
+    
     if (!this._transparent) {
       this._floor.visible = true;
       this._ground.visible = true;
@@ -1964,7 +1848,7 @@ export class SkinViewEngine {
     const showLegs = o.legs && this._presentation === "full";
     skin.leftLeg.visible = showLegs;
     skin.rightLeg.visible = showLegs;
-    // Сначала общий флаг skin3d, затем воксели переопределяют заменённые части
+    
     skin.setOuterLayerVisible(o.outerLayer);
     this._outerVoxels.syncVisibility(o.outerLayer, o.outerVoxels);
     if (this.capeTexture) this.playerObject.cape.visible = o.cape;
@@ -1986,7 +1870,7 @@ export class SkinViewEngine {
       this._hitboxHelper.update();
       return;
     }
-    // PlayerObject из skin3d тянет другой @types/three — приводим к локальному Object3D
+    
     this._hitboxHelper = new BoxHelper(this.playerObject as unknown as Object3D, 0xb0b0b4);
     this._hitboxHelper.name = "skin-debug-hitbox";
     this.scene.add(this._hitboxHelper);
@@ -2145,13 +2029,10 @@ export class SkinViewEngine {
     });
   }
 
-  /**
-   * Основной вьювер — composer (bloom + SMAA).
-   * Transparent/превью — прямой рендер.
-   */
+  
   private _renderFrame(): void {
-    // postFx из _debugOpts учитывается всегда — иначе в браузере
-    // нельзя отключить сломанный composer без включения панели отладки.
+    
+    
     const usePost =
       !!this._postFx && !this._transparent && !!this._debugOpts.postFx;
     if (usePost) {
@@ -2161,7 +2042,7 @@ export class SkinViewEngine {
     this.renderer.render(this.scene, this.camera);
   }
 
-  /** Пыль у пола при толчке */
+  
   private _syncIdleFx(_deltaTime: number): void {
     if (!this._enableEffects) return;
     if (this._debugEnabled && !this._debugOpts.particles) return;
@@ -2176,11 +2057,11 @@ export class SkinViewEngine {
     if (!this._enableEffects) return;
     if (this._debugEnabled && !this._debugOpts.particles) return;
     this._dressElapsed = 0;
-    // Крутится только сам игрок (_mainSpot), не весь playerWrapper: иначе на
-    // возврате в лобби со скином разворот уносил и фигуры пати, и реквизит.
+    
+    
     this._dressBaseYaw = this._mainSpot.rotation.y;
     bodyWorldPosition(this.playerObject, this._feetWorld);
-    // Одна вспышка при смене скина (без второго mid-burst)
+    
     this._particles.spawnSparkles(this._feetWorld, 24);
   }
 
@@ -2196,7 +2077,7 @@ export class SkinViewEngine {
       return;
     }
 
-    // Плавный оборот + одна emissive-вспышка в начале
+    
     this._mainSpot.rotation.y = this._dressBaseYaw + easeOutCubic(Math.min(1, u / 0.85)) * Math.PI * 2;
     const flash = u < 0.35 ? Math.sin((u / 0.35) * Math.PI) : 0;
     this._setSkinEmissive(flash * 2.8);
@@ -2217,14 +2098,11 @@ export class SkinViewEngine {
     });
   }
 
-  /**
-   * Плотность рендера. Кадр без SMAA (прозрачный фон или превью без эффектов)
-   * рисуется с суперсэмплингом — иначе силуэт идёт лесенкой.
-   */
+  
   private _targetPixelRatio(transparent: boolean): number {
     const dpr = Math.max(1, window.devicePixelRatio || 1);
-    // Weak devices cap the render density; high-end returns Infinity here, so
-    // its numbers stay exactly as before.
+    
+    
     const cap = maxCanvasPixelRatio(currentDeviceTier());
     const antialiasedByPostFx = this._enableEffects && !transparent;
     if (antialiasedByPostFx) return Math.min(dpr, MAX_PIXEL_RATIO, cap);
@@ -2232,18 +2110,14 @@ export class SkinViewEngine {
     return Math.min(dpr * supersample, SUPERSAMPLE_MAX_PIXEL_RATIO, cap);
   }
 
-  /**
-   * Плотность под текущий размер кадра. Бюджет по длинной стороне держит
-   * буфер в разумных пределах: крупному кадру суперсэмплинг уже не нужен, а
-   * снимок через toDataURL иначе разрастается в несколько мегабайт.
-   */
+  
   private _resolvePixelRatio(width: number, height: number): number {
     const longest = Math.max(1, width, height);
     const budget = Math.max(1, SUPERSAMPLE_LONG_SIDE_BUDGET / longest);
-    // Плотность не ниже экранной и только целая сверх неё. Дробная (2.15 на
-    // Retina при кадре 440x512) заставляла браузер пережимать буфер 945 в 880
-    // точек: тексели скина выходили разной ширины, а при DPR 3 бюджет опускал
-    // плотность ниже экрана и персонаж мылился растяжением.
+    
+    
+    
+    
     const native = Math.min(this._basePixelRatio, Math.max(1, window.devicePixelRatio || 1));
     const wanted = Math.min(this._basePixelRatio, budget);
     if (wanted <= native) return Math.max(1, native);
@@ -2256,18 +2130,14 @@ export class SkinViewEngine {
     this.setSize(size.x, size.y);
   }
 
-  /**
-   * Render density for work that needs a frame of an exact size (the strip of shop shots shrinks
-   * a frame to its own height, so supersampling is wasted there). Returns the previous density:
-   * pass it back here to restore it.
-   */
+  
   overridePixelRatio(ratio: number): number {
     const prev = this._basePixelRatio;
     this._applyPixelRatio(Math.max(0.5, ratio));
     return prev;
   }
 
-  /** Размер viewport (CSS-пиксели); при autoResize вызывается автоматически */
+  
   setSize(width: number, height: number): void {
     const safeWidth = Math.max(1, Math.floor(width));
     const safeHeight = Math.max(1, Math.floor(height));
@@ -2283,7 +2153,7 @@ export class SkinViewEngine {
     this._postFx?.setSize(safeWidth, safeHeight);
   }
 
-  /** Дистанция камеры — формула skin3d adjustCameraDistance */
+  
   private computeCameraDistance(): number {
     let distance =
       4.5 +
@@ -2291,7 +2161,7 @@ export class SkinViewEngine {
     return Math.max(10, Math.min(distance, 256));
   }
 
-  /** Дистанция по умолчанию: явная из DEFAULT_CAMERA_SETTINGS или формула skin3d */
+  
   private getDefaultCameraDistance(): number {
     if (DEFAULT_CAMERA_SETTINGS.distance > 0) {
       return DEFAULT_CAMERA_SETTINGS.distance;
@@ -2299,12 +2169,12 @@ export class SkinViewEngine {
     return this.computeCameraDistance();
   }
 
-  /** Трёхчетвертный product shot: сверху-спереди-слева */
+  
   resetCameraPose(): void {
     this.applyCameraDistance(this.getDefaultCameraDistance(), true);
   }
 
-  /** Перемещение камеры на заданную дистанцию от look-at */
+  
   private applyCameraDistance(distance: number, useDefaultDirection = false): void {
     if (useDefaultDirection) {
       const direction = new Vector3(-0.58, 0.26, 0.78).normalize();
@@ -2334,10 +2204,7 @@ export class SkinViewEngine {
     canvas.addEventListener("pointerleave", restoreRotate);
   }
 
-  /**
-   * Idle: короткий клик по модели = толчок.
-   * Drag камеры не считается кликом.
-   */
+  
   private _setupPlayerNudge(canvas: HTMLCanvasElement): void {
     const CLICK_PX = 8;
 
@@ -2379,7 +2246,7 @@ export class SkinViewEngine {
     };
   }
 
-  /** Попадание луча в меши персонажа */
+  
   private _hitPlayerAt(clientX: number, clientY: number): boolean {
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width < 2 || rect.height < 2) return false;

@@ -1,4 +1,4 @@
-// Постпроцессинг: bloom + SMAA (без MSAA — с NearestFilter он даёт чёрные/белые каймы)
+
 import {
   UnsignedByteType,
   Vector2,
@@ -17,12 +17,7 @@ const BLOOM_BASE = 0.14;
 const BLOOM_RADIUS = 0.45;
 const BLOOM_THRESHOLD = 0.92;
 
-/**
- * Bloom + SMAA.
- * MSAA на RT с Minecraft NearestFilter даёт выборку соседних текселей атласа
- * (тёмные/светлые полосы по рёбрам). SMAA сглаживает силуэт в экранном пространстве.
- * UnsignedByteType вместо HalfFloat — стабильнее в браузерном ANGLE/WebGL2.
- */
+
 export class StudioPostFx {
   private readonly _composer: EffectComposer;
   private readonly _bloom: UnrealBloomPass;
@@ -33,7 +28,7 @@ export class StudioPostFx {
     const size = renderer.getSize(new Vector2());
     const pixelRatio = renderer.getPixelRatio();
 
-    // Без samples: MSAA ломает pixel-art скин (кайма по UV)
+    
     const renderTarget = new WebGLRenderTarget(
       Math.max(1, Math.floor(size.width * pixelRatio)),
       Math.max(1, Math.floor(size.height * pixelRatio)),
@@ -52,7 +47,7 @@ export class StudioPostFx {
     );
     this._composer.addPass(this._bloom);
 
-    // three@0.156: SMAAPass(width, height); типы @types/three новее — без аргументов
+    
     const smaaW = Math.max(1, Math.floor(size.width * pixelRatio));
     const smaaH = Math.max(1, Math.floor(size.height * pixelRatio));
     this._smaa = new (SMAAPass as unknown as new (w: number, h: number) => SMAAPass)(
@@ -73,7 +68,7 @@ export class StudioPostFx {
     this._composer.setPixelRatio(ratio);
   }
 
-  /** Временный буст bloom (0…1) — вспышка смены скина */
+  
   setBloomBoost(amount: number): void {
     const t = Math.max(0, Math.min(1, amount));
     this._bloom.strength = BLOOM_BASE + t * 0.35;

@@ -1,7 +1,7 @@
 import { tauri } from './tauri'
 import type { UnlistenFn } from './tauri'
 
-/** Подписка на событие ядра; без ядра (браузер) или при ошибке подписки — null. */
+
 function on<P>(name: string, handler: (payload: P) => void): Promise<UnlistenFn | null> {
   const T = tauri()
   if (!T) return Promise.resolve(null)
@@ -22,15 +22,15 @@ export function listenLaunchWarning(handler: (msg: string) => void): Promise<Unl
   return on<string>('launch-warning', handler)
 }
 
-/// The build has several mods with their own loading screen (or one the core could not name), and
-/// only one may be set in its fml.toml: the player has to choose. `mods` are jar file names.
+
+
 export interface EarlyWindowNotice {
   profile: string
   mods: string[]
 }
 
-/// Мод, с которым загрузчик откажется стартовать: не нашлась обязательная зависимость
-/// (`need` — id мода) или мод собран под другую игру (`need` — версии, как их написал автор).
+
+
 export interface ModProblem {
   kind: 'missing_dep' | 'wrong_game'
   file: string
@@ -68,7 +68,7 @@ export interface InstallProgress {
   done: boolean
   error: string
   pausable: boolean
-  /** Секунд до конца, только когда загрузка может сказать честно (ядро: pulse.rs). */
+  
   eta?: number
 }
 
@@ -99,12 +99,12 @@ export function listenPackDrop(handler: (packs: DroppedPack[]) => void): Promise
   return on<DroppedPack[]>('pack-drop', (p) => handler(p || []))
 }
 
-/** Игра показала окно (ядро: launch_perf GAME_WINDOW_EVENT): лаунчер может прятаться. */
+
 export function listenGameWindow(handler: (profile: string) => void): Promise<UnlistenFn | null> {
   return on<string>('game-window', handler)
 }
 
-/** Игра живёт, а окна нет 4 минуты (ядро: GAME_STUCK_EVENT): лаунчер вернулся и спрашивает. */
+
 export function listenGameStuck(handler: (profile: string) => void): Promise<UnlistenFn | null> {
   return on<string>('game-stuck', handler)
 }
@@ -113,7 +113,7 @@ export function listenGameExit(handler: (profile: string) => void): Promise<Unli
   return on<string>('game-exit', handler)
 }
 
-// The core gives the frontend ~1.5s to install a staged update before it exits.
+
 export function listenTrayExit(handler: () => void): Promise<UnlistenFn | null> {
   return on('tray-exit', () => handler())
 }
@@ -133,7 +133,7 @@ export function listenDragDrop(handler: (paths: string[]) => void): Promise<Unli
     .catch(() => null)
 }
 
-// Highlight state for the drop zone: enter/leave fire around the actual drop.
+
 export function listenDragState(handler: (active: boolean) => void): Promise<UnlistenFn | null> {
   const T = tauri()
   if (!T || !T.event) return Promise.resolve(null)
@@ -160,23 +160,23 @@ export function listenHostWorldDownload(handler: (p: WorldDownloadProgress) => v
   return on<WorldDownloadProgress>('host-world-download', handler)
 }
 
-/// End of the log the node replays on connect. What came before it is history
-/// the server had already written, what comes after is live.
+
+
 export function listenHostConsoleReplayEnd(handler: () => void): Promise<UnlistenFn | null> {
   return on('host-console-replay-end', () => handler())
 }
 
-// The core batches lines; a bare string is still accepted for older core builds.
+
 export function listenGameLog(handler: (lines: string[]) => void): Promise<UnlistenFn | null> {
   return on<string | string[]>('game-log', (p) => handler(Array.isArray(p) ? p : [p]))
 }
 
-// Адрес сервера, на котором игрок прямо сейчас; пустая строка — меню или одиночная игра.
+
 export function listenGameServer(handler: (addr: string) => void): Promise<UnlistenFn | null> {
   return on<string>('game-server', (p) => handler(p || ''))
 }
 
-/** Пачка строк лога с номером первой: по номеру читатель продолжает снимок без пропусков и повторов. */
+
 export interface GameLogBatch {
   seq: number
   lines: string[]
@@ -190,7 +190,7 @@ export function listenGameLogStart(handler: (profile: string) => void): Promise<
   return on<string>('game-log-start', handler)
 }
 
-/** Пять секунд игры глазами мода: кадры, память, окно впереди. */
+
 export interface GamePerf {
   profile: string
   focused: boolean
@@ -200,7 +200,7 @@ export interface GamePerf {
   heapMb: number
   maxMb: number
   gcPct: number
-  /** Когда мод прислал кадры (мс с 1970): есть у отчётов, что ядро копило, пока окна не было. */
+  
   at?: number
 }
 
@@ -222,18 +222,18 @@ export interface CrashInfo {
   tail: string
   culprits?: string[]
   actions?: CrashAction[]
-  /// Устойчивый класс вылета из ядра (own_mod, missing_deps, oom, …).
+  
   kind?: string
-  /// Первая осмысленная строка исключения (≤300), пути и ник уже вычищены ядром.
+  
   cause?: string
   logFile?: string
-  /// Jar нашего мода, с которым шла игра («epoch-mod-fabric-1.20.1-0.2.18.jar»).
+  
   modJar?: string
-  /// How the game process ended: decimal code, Windows NTSTATUS in hex or `sig<N>`.
+  
   exit?: string
-  /// Секунд от старта процесса до выхода.
+  
   ranS?: number
-  /// Кадр падения из hs_err (исключение и Problematic frame), без личных путей.
+  
   nativeFrame?: string
 }
 export interface PackAccessLost {

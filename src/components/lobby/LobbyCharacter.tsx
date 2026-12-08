@@ -3,7 +3,6 @@ import { getAccount, useAccounts } from '../../state/accounts'
 import { useHasEpoch } from '../../state/auth'
 import { setScreen } from '../../state/ui'
 import { useViewPrefs } from '../../state/viewPrefs'
-import { useLiteMode } from '../../lib/liteMode'
 import { loadMine3d, type Mine3dModule } from '../../lib/mine3d'
 import {
   EPOCH_LIGHT,
@@ -25,17 +24,99 @@ import { textureSource } from '../../lib/textureSource'
 import { mark3dLoaded } from '../../lib/lazy3d'
 import { webviewFailure } from '../../lib/webviewHealth'
 import { onRenderGate, renderLive } from '../../lib/renderGate'
+import { msProfile } from '../../ipc/commands'
+import { hasTauri } from '../../ipc/tauri'
+import { LOBBY_EMOTES } from '../../lib/lobbyEmotes'
+import { readAnimations, type AnimationClip } from '../../lib/cosmeticAnimation'
+import { emoteSequence } from '../../lib/emoteSequence'
+import { CosmeticEmote } from '../../lib/cosmeticEmote'
+import { buildCosmetic } from '../../lib/cosmeticModel'
+import { emoteShowMs, showPicker } from '../../lib/lobbyShow'
 import { Nametag, nametagSpot } from '../character/Nametag'
 import { useT } from '../../i18n'
-import type { SkinViewEngine } from '../../vendor/mine3d'
+import type { CosmeticAnchorName, SkinAnimation, SkinViewEngine } from '../../vendor/mine3d'
 
-/** Скин лобби: только сам скин и тип рук, без косметики и эмоций из магазина. */
+
 type Look = LookSkin
 
 const PREFETCH_FRESH_MS = 15_000
+const EMOTE_GAP_MS = 20_000
 let prefetched: { key: string; at: number; look: Promise<Look> } | null = null
 
 const lookAsk = (nick: string, signedIn: boolean) => nick + '|' + signedIn
+
+type EmoteMood = 'happy' | 'sad' | 'love' | 'angry' | 'think' | 'cool' | 'wow' | 'sleepy'
+
+function pinned<A extends { update(player: unknown, dt: number): void }>(anim: A): A {
+  const step = anim.update.bind(anim)
+  anim.update = (player: unknown, dt: number) => {
+    step(player, dt)
+    const root = player as { position?: { x: number; z: number } }
+    if (root.position) {
+      root.position.x = 0
+      root.position.z = 0
+    }
+  }
+  return anim
+}
+
+const BUILTIN_MOOD: Record<string, EmoteMood> = {
+  wave: 'happy',
+  look: 'think',
+  cool: 'cool',
+  dance: 'happy',
+  victory: 'wow',
+}
+
+const EMOTE_MOOD: Record<string, EmoteMood> = {
+  MOG: 'cool',
+  SHE_BUGGING: 'cool',
+  KNIGHT_KITTEN: 'cool',
+  RUNWAY_WALK: 'cool',
+  NELUBOV: 'sad',
+  TAKE_PHONE: 'cool',
+  MANIAC_DANCE: 'wow',
+}
+
+function emoteMood(name: string, id?: string): EmoteMood {
+  const known = id ? EMOTE_MOOD[id] : undefined
+  if (known) return known
+  const n = name.toLowerCase()
+  if (/sad|cry|tear|груст|плач|слез|печал|рыда/.test(n)) return 'sad'
+  if (/love|heart|kiss|hug|любов|серд|поцел|обним/.test(n)) return 'love'
+  if (/angry|rage|mad|зл|ярост|бешен/.test(n)) return 'angry'
+  if (/think|look|hmm|дума|смотр|огляд/.test(n)) return 'think'
+  if (/cool|swag|крут|стил/.test(n)) return 'cool'
+  if (/sleep|yawn|tired|сон|сп(ит|ать)|зев|устал/.test(n)) return 'sleepy'
+  if (/wow|shock|scare|surpr|удив|испуг|шок/.test(n)) return 'wow'
+  return 'happy'
+}
+
+interface EmoteModel {
+  geometry: unknown
+  rawAnimations: unknown
+  animations: Record<string, AnimationClip>
+}
+
+const emoteModels = new Map<string, Promise<EmoteModel | null>>()
+
+function loadEmote(file: string): Promise<EmoteModel | null> {
+  const hit = emoteModels.get(file)
+  if (hit) return hit
+  const task = fetch('/emotes/' + file)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j) => {
+      if (!j || !j.geometry) return null
+      const animations = readAnimations(j.animations)
+      return { geometry: j.geometry, rawAnimations: j.animations, animations } satisfies EmoteModel
+    })
+    .catch(() => {
+      emoteModels.delete(file)
+      return null
+    })
+  emoteModels.set(file, task)
+  return task
+}
 
 function loadLook(nick: string, signedIn: boolean): Promise<Look> {
   return loadLookSkin(nick, signedIn).then((look) => {
@@ -44,7 +125,7 @@ function loadLook(nick: string, signedIn: boolean): Promise<Look> {
   })
 }
 
-/** Начать грузить скин, пока сцена ещё не собрана (первый кадр лобби, LobbyFigure). */
+
 export function prefetchLobbyLook(nick: string, signedIn: boolean): void {
   const key = lookAsk(nick, signedIn)
   if (prefetched?.key !== key || Date.now() - prefetched.at > PREFETCH_FRESH_MS) {
@@ -58,19 +139,16 @@ function takeLook(nick: string, signedIn: boolean): Promise<Look> {
   return p && p.key === lookAsk(nick, signedIn) && Date.now() - p.at <= PREFETCH_FRESH_MS ? p.look : loadLook(nick, signedIn)
 }
 
-/**
- * Персонаж главного экрана. Скин, лёгкая idle-анимация, поворот мышью и ник.
- * Косметика, плащи, эмоции и витрина магазина сюда больше не входят.
- */
+
 export function LobbyCharacter({
   on,
   onShown,
   onHidden,
 }: {
   on: boolean
-  /** Фигура одета и показана — снимок-заглушка (LobbyFigure) можно убирать. */
+  
   onShown?: () => void
-  /** Показанной 3D-фигуры больше нет — нужна заглушка. */
+  
   onHidden?: () => void
 }) {
   const t = useT()
@@ -80,7 +158,6 @@ export function LobbyCharacter({
   const activeId = useAccounts((s) => s.active)
   const signedIn = useHasEpoch()
   const charAnim = useViewPrefs((s) => s.charAnim)
-  const lite = useLiteMode()
   const [m3d, setM3d] = useState<Mine3dModule | null>(null)
   const [look, setLook] = useState<Look | null>(null)
   const [ready, setReady] = useState(0)
@@ -88,6 +165,7 @@ export function LobbyCharacter({
   const [visible, setVisible] = useState(false)
   const [awake, setAwake] = useState(false)
   const [tag, setTag] = useState<{ x: number; y: number } | null>(null)
+  const tagRef = useRef<{ x: number; y: number } | null>(null)
   const drag = useRef<{ x: number; yaw: number } | null>(null)
   const pressAt = useRef<{ x: number; y: number } | null>(null)
   const bodyNdc = useRef<{ minX: number; maxX: number; minY: number; maxY: number } | null>(null)
@@ -103,8 +181,8 @@ export function LobbyCharacter({
 
   useEffect(() => {
     let alive = true
-    // Кэш — только для первого кадра; затем обязательно спрашиваем свежий скин,
-    // иначе старый Alex из прошлого запуска оставался навсегда.
+    
+    
     void keptLookSkin(nick).then((kept) => {
       if (alive && kept) setLook((prev) => prev ?? kept)
     })
@@ -141,7 +219,9 @@ export function LobbyCharacter({
       engine.setSize(w, h)
       const r = engine.fitPlayerToFrame(lobbyFrame(h, g.top, g.scene || h))
       if (r) {
-        setTag(nametagSpot(tagBox(r), w, h))
+        const spot = nametagSpot(tagBox(r), w, h)
+        tagRef.current = spot
+        setTag(spot)
         bodyNdc.current = r.ndc
       }
       if (pausedRef.current) paintStill(engine)
@@ -208,7 +288,6 @@ export function LobbyCharacter({
       .catch(() => engine.setSkin(nickSkinUrl(nick)).catch(() => {}))
       .then(() => {
         if (!alive) return
-        engine.clearCape()
         fit()
         requestAnimationFrame(() =>
           requestAnimationFrame(() => {
@@ -223,50 +302,128 @@ export function LobbyCharacter({
     }
   }, [look, ready, m3d, nick])
 
-  // Покой — idle; изредка встроенная анимация и возврат в покой. Без эмоций из магазина.
+  useEffect(() => {
+    const engine = viewerRef.current
+    if (!engine || !ready || !visible) return
+    const acc = getAccount()
+    if (!acc || acc.kind !== 'microsoft' || !hasTauri()) {
+      engine.clearCape()
+      return
+    }
+    let alive = true
+    void msProfile(acc.id)
+      .then((profile) => {
+        if (!alive) return
+        const cape = profile.capes?.find((item) => item.active && item.url)?.url || null
+        if (!cape) {
+          engine.clearCape()
+          return
+        }
+        void engine
+          .setCape(cape)
+          .then(() => {
+            if (!alive) engine.clearCape()
+          })
+          .catch(() => {
+            if (alive) engine.clearCape()
+          })
+      })
+      .catch(() => {
+        if (alive) engine.clearCape()
+      })
+    return () => {
+      alive = false
+    }
+  }, [ready, visible, activeId, nick, look])
+
   useEffect(() => {
     const engine = viewerRef.current
     if (!engine || !m3d) return
     const rest = () => viewerRef.current?.setAnimation(m3d.createSkinAnimation('idle'))
     rest()
     engine.setPresentationMode('full')
-    if (!awake || !on || lite || !charAnim) return
+    if (!awake || !on || !charAnim) return
     if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    let alive = true
     let timer: ReturnType<typeof setTimeout> | undefined
-    let bag: number[] = []
-    let last = -1
-    const nextClip = () => {
-      if (!bag.length) {
-        bag = IDLE_SHOW.map((_, i) => i)
-        for (let i = bag.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1))
-          const x = bag[i]
-          bag[i] = bag[j]
-          bag[j] = x
-        }
-        if (bag[bag.length - 1] === last) {
-          const x = bag[bag.length - 1]
-          bag[bag.length - 1] = bag[0]
-          bag[0] = x
-        }
+    let props: ReturnType<typeof buildCosmetic> = []
+    const next = showPicker(LOBBY_EMOTES, null)
+    const dropProps = () => {
+      const e = viewerRef.current as unknown as { _cosmetics?: { object: unknown }[] } | null
+      for (const piece of props) {
+        piece.object.parent?.remove(piece.object)
+        piece.object.traverse((node: unknown) => {
+          const geometry = (node as { geometry?: { dispose(): void } }).geometry
+          geometry?.dispose()
+        })
       }
-      last = bag.pop() as number
-      return IDLE_SHOW[last]
+      if (e && Array.isArray(e._cosmetics)) {
+        const gone = new Set<unknown>(props.map((piece) => piece.object))
+        e._cosmetics = e._cosmetics.filter((worn) => !gone.has(worn.object))
+      }
+      props = []
     }
-    const toShow = () => {
+    const announce = (mood: EmoteMood) => {
+      window.dispatchEvent(
+        new CustomEvent('lobby-emote', {
+          detail: { mood, head: tagRef.current },
+        }),
+      )
+    }
+    const builtin = () => {
       const e = viewerRef.current
       if (!e) return
-      const clip = nextClip()
+      const clip = IDLE_SHOW[Math.floor(Math.random() * IDLE_SHOW.length)]
+      if (!clip) return
+      announce(BUILTIN_MOOD[clip.id] || 'happy')
       e.setAnimation(m3d.createSkinAnimation(clip.id))
       timer = setTimeout(toRest, clip.ms)
     }
+    const toShow = async () => {
+      if (!alive) return
+      const e = viewerRef.current
+      if (!e) return
+      const item = next()
+      if (!item) return builtin()
+      const model = await loadEmote(item.file)
+      if (!alive) return
+      const chosen = model?.animations[item.animation] || null
+      const sequence = model ? emoteSequence(model.animations, chosen) : null
+      if (!model || !sequence) return builtin()
+      announce(emoteMood(item.name, item.id))
+      try {
+        const playing = pinned(new CosmeticEmote(sequence, model.geometry))
+        e.setAnimation(playing as unknown as SkinAnimation)
+        if (item.texture) {
+          const built = buildCosmetic(model.geometry, item.texture, 'EMOTE', model.rawAnimations, item.animation, {
+            sequence,
+            clock: () => playing.progress,
+          })
+          const attach = e as unknown as { attachCosmetic(anchor: CosmeticAnchorName, object: unknown): void }
+          for (const piece of built) {
+            attach.attachCosmetic(piece.anchor as unknown as CosmeticAnchorName, piece.object)
+            props.push(piece)
+          }
+        }
+      } catch {
+        dropProps()
+        return builtin()
+      }
+      timer = setTimeout(toRest, emoteShowMs(sequence.intro?.length ?? 0, sequence.main.length))
+    }
     const toRest = () => {
+      dropProps()
       rest()
-      timer = setTimeout(toShow, between(2500, 5000))
+      if (!alive) return
+      timer = setTimeout(toShow, EMOTE_GAP_MS)
     }
     timer = setTimeout(toShow, between(1200, 2500))
-    return () => clearTimeout(timer)
-  }, [m3d, ready, awake, on, lite, charAnim])
+    return () => {
+      alive = false
+      clearTimeout(timer)
+      dropProps()
+    }
+  }, [m3d, ready, awake, on, charAnim])
 
   useEffect(() => {
     if (!ready) return

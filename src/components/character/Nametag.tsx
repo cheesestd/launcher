@@ -1,10 +1,6 @@
 import '../../styles/pixel/nametag.css'
 
-/**
- * Ник над головой, как в Minecraft: пиксельный шрифт, полупрозрачная тёмная
- * плашка, тень у букв. Ставится над самой высокой точкой фигуры вместе с
- * косметикой — шляпа, нимб и крылья ника не перекрывают.
- */
+
 export function Nametag({ nick, at }: { nick: string; at: { x: number; y: number } | null }) {
   if (!nick || !at) return null
   return (
@@ -14,7 +10,7 @@ export function Nametag({ nick, at }: { nick: string; at: { x: number; y: number
   )
 }
 
-/** Где рисовать ник: над верхом кадра фигуры (NDC) в пикселях сцены. */
+
 export function nametagSpot(
   ndc: { minX: number; maxX: number; maxY: number },
   width: number,

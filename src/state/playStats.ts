@@ -18,14 +18,14 @@ const EMPTY: PlayStats = {
   last_at: 0,
 }
 
-/// Раньше это был локальный ключ m-share-stats, из-за чего лаунчер и сайт
-/// показывали разное. Теперь настройка одна — серверное поле showPlaytime
-/// (см. lib/privacy.ts); локальный ключ остался только зеркалом.
+
+
+
 export const statsShared = (): boolean => privacySettings().showPlaytime
 
-// Смена showPlaytime приезжает и из лаунчера, и с сайта: реагируем на сам факт
-// изменения, а не на клик по тумблеру. Выключили — просим сервер убрать уже
-// синхронизированную статистику, включили — заливаем её заново.
+
+
+
 let lastShared = statsShared()
 usePrivacy.subscribe((s) => {
   const now = s.settings.showPlaytime
@@ -37,10 +37,10 @@ usePrivacy.subscribe((s) => {
 
 interface State {
   stats: PlayStats
-  /** Секунды, которые подтвердил сервер; null — ещё не спрашивали. */
+  
   verifiedSeconds: number | null
   loaded: boolean
-  /** 'due' re-reads the local counter but sends the snapshot only when the in-game period has passed. */
+  
   refresh: (sync?: 'always' | 'due') => Promise<void>
 }
 
@@ -65,17 +65,7 @@ export const usePlayStats = create<State>((set) => ({
 
 export const refreshPlayStats = () => usePlayStats.getState().refresh()
 
-/**
- * Пока игра идёт, счёт часов перечитывается сам.
- *
- * Ядро сбрасывает наигранное на диск раз в минуту, а интерфейс до сих пор
- * спрашивал его только при ВЫХОДЕ из игры. Снаружи это выглядело как «время не
- * записывается»: сборка запущена, час идёт, а под карточкой пусто - и первым,
- * что человек видел, был ноль у той сборки, в которую он прямо сейчас играет.
- *
- * Тот же период, что у сброса на диск: чаще спрашивать нечего, реже - и
- * показанное число отстаёт сильнее, чем длится сессия у большинства.
- */
+
 const WHILE_PLAYING = 60_000
 let ticking: ReturnType<typeof setInterval> | null = null
 
@@ -87,11 +77,7 @@ export function watchPlaytimeWhileRunning(running: () => boolean): void {
   }, WHILE_PLAYING)
 }
 
-/**
- * Локальный счётчик и подтверждённое время считаются по-разному: второе растёт
- * только пока сервер видит удары. Показываем оба, иначе разница читается как
- * потерянные часы.
- */
+
 export const setVerifiedSeconds = (seconds: number | null) => {
   if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds < 0) return
   usePlayStats.setState({ verifiedSeconds: Math.round(seconds) })
@@ -102,7 +88,7 @@ export const buildStat = (build: string) =>
 
 export { canonAddr }
 
-/** Имя сервера для адреса — из того, что уже знает ядро. */
+
 export function serverNameFor(addr: string): string {
   const key = canonAddr(addr)
   if (!key) return ''
@@ -127,7 +113,7 @@ async function syncPlayStats(stats: PlayStats) {
       body: JSON.stringify({
         totalSeconds: stats.total_seconds,
         sessions: stats.sessions,
-        // Служба режет строки на 64 символа (PlayStatsDto) и отбрасывает всё тело с 400.
+        
         lastBuild: cut(stats.last_build),
         lastServer: cut(stats.last_server),
         lastServerName: cut(stats.last_server_name),

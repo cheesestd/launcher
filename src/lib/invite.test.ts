@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { INVITE_PREFIX, encodeInvite, isServerAddr, joinPageUrl, parseInvite } from './invite'
 
-// Значение уходит в кнопку Discord-активности, которую видят посторонние:
-// любой адрес, который смог бы утащить клик на другой хост, обязан отсеяться.
+
+
 const CASES: Array<[string, string | null, boolean, string]> = [
   ['play.epoch.net', 'Мой сервер', true, 'обычный домен'],
   ['play.epoch.net:25577', null, true, 'домен с портом'],
@@ -43,8 +43,8 @@ describe('joinPageUrl', () => {
   })
 })
 
-// Приглашение из чата шлётся на любой сервер, не только на epoch-хостинг:
-// адрес — единственная проверка, и она обязана быть той же, что у ссылки.
+
+
 describe('isServerAddr', () => {
   const ADDRS: Array<[string, boolean, string]> = [
     ['hypixel.net', true, 'чужой сервер'],
@@ -73,8 +73,8 @@ describe('encodeInvite', () => {
     expect(parseInvite('заходи на mc.example.net')).toBe(null)
   })
 
-  // Версия сборки приглашающего — единственный источник версии для гостя:
-  // без неё лаунчер зайдёт тем, что у гостя выбрано сейчас.
+  
+  
   test('версия сборки едет в приглашении и обратно', () => {
     expect(parseInvite(encodeInvite('mc.example.net', 'Сервер', '1.20.1'))).toEqual({
       addr: 'mc.example.net',

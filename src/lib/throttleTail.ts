@@ -1,8 +1,4 @@
-/**
- * Не чаще раза в `ms`, и последний вызов всегда доходит (через `ms` после предыдущего).
- * Для дорогой подгонки под размер окна: пока тянут рамку, ResizeObserver зовёт её
- * каждый кадр, а пересборка холстов и WebGL на каждом шаге и даёт лаг (баг портала 30.11).
- */
+
 export function throttleTail(fn: () => void, ms: number): { call: () => void; cancel: () => void } {
   let last = -Infinity
   let timer: ReturnType<typeof setTimeout> | 0 = 0

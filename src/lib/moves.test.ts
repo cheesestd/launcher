@@ -48,8 +48,8 @@ test('launchers are named once each', () => {
   )
 })
 
-/// A build of another launcher is never removed, so the question must promise
-/// the source stays and must never speak of taking it away.
+
+
 test('confirmation says the source stays as it is', () => {
   const copy = confirmText([cand()])
   expect(copy, 'a copy must promise the source stays').toContain('останется как есть')
@@ -64,7 +64,7 @@ test('row verdict tells a copy from a failure', () => {
   for (const [r, want, why] of cases) expect(rowVerdict(r), why).toBe(want)
 })
 
-/// Success is shown only on success: a batch where nothing moved must not toast «Перенесли».
+
 test('batch summary never reports success that did not happen', () => {
   const ok: RowResult = { kind: 'ok', outcome: outcome() }
   const bad: RowResult = { kind: 'error', text: 'x' }

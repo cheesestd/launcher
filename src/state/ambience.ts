@@ -19,9 +19,9 @@ function write(key: string, on: boolean) {
 }
 
 interface AmbienceState {
-  /** The lobby light follows the player's clock. Off by default: it changes the approved look. */
+  
   daytime: boolean
-  /** Snow, pumpkins and fireworks on their dates. */
+  
   seasonal: boolean
   setDaytime: (on: boolean) => void
   setSeasonal: (on: boolean) => void

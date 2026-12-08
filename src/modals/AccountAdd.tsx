@@ -68,7 +68,7 @@ export function KindPanel({ kind, onBack, onDone, onSafety }: { kind: Kind; onBa
   const epoch = kind === 'epoch'
   const busy = epoch ? login.webBusy : ms.busy
   const code = epoch ? login.userCode : ms.userCode
-  // The core's own words reach this line as they are, in Russian.
+  
   const hint = epoch ? login.hintText : tx(ms.hint)
 
   return (

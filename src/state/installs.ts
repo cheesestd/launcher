@@ -11,14 +11,14 @@ import { registerUnloadHold } from '../lib/unloadHold'
 import { t, tx } from '../i18n'
 import { CORE_INSTALL_CANCELLED, CORE_PICK_CANCELLED } from '../lib/coreErrors'
 
-// Install jobs live in the core and outlive the component that started them, so
-// state is global and keyed exactly like the core job registry. A second attempt
-// attaches to the running job instead of racing it over the same temp files.
+
+
+
 
 export type InstallState = 'run' | 'done' | 'error'
 
-/// Сценарий установки для события error: ключи совпадают с тем, что уже
-/// считают дашборды (content_install), остальные — по виду задачи.
+
+
 export function installWhere(key: string): string {
   const kind = installTarget(key).kind
   if (/^(mr|cf)-(?!modpack)[a-z]+$/.test(kind)) return 'content_install'
@@ -28,8 +28,8 @@ export function installWhere(key: string): string {
   return 'install'
 }
 
-/// Один сбой установки — одно событие: промис задачи и событие прогресса ядра
-/// несут один текст, повтор за минуту телеметрия отбрасывает сама.
+
+
 function trackInstallFailure(key: string, err: unknown) {
   const t = installTarget(key)
   const text = String(err && (err as Error).message ? (err as Error).message : err)
@@ -51,16 +51,16 @@ export interface InstallTask {
   versionId?: string
   paused?: boolean
   pausable?: boolean
-  /** Секунд до конца; null — ядро не берётся сказать. */
+  
   eta?: number | null
 }
 
 interface InstallsState {
   tasks: Record<string, InstallTask>
   done: Record<string, true>
-  // Which version id a key's last completed install actually put in place —
-  // a key covers every version of a project, so the plain `done` flag alone
-  // cannot tell one version's row from another's.
+  
+  
+  
   doneVersion: Record<string, string>
   patch: (key: string, t: Partial<InstallTask> & { title?: string }) => void
   drop: (key: string) => void
@@ -93,8 +93,8 @@ export const useInstalls = create<InstallsState>((set, get) => ({
   },
 }))
 
-// Installs the page drives (several core calls in a row) would stop halfway with
-// the page: the window waits in the tray until they are done.
+
+
 registerUnloadHold(
   () => (Object.values(useInstalls.getState().tasks).some((task) => task.state === 'run') ? 'install' : null),
   (cb) => useInstalls.subscribe(cb),
@@ -110,9 +110,9 @@ const markDone = (key: string, versionId?: string) =>
     doneVersion: versionId ? { ...s.doneVersion, [key]: versionId } : s.doneVersion,
   }))
 
-/// Ровно тот текст, который ядро возвращает по отмене (engine/core/jobs.rs).
-/// Отмена — не сбой: красная плашка и тост «ошибка» пугали игрока, который сам
-/// её и нажал.
+
+
+
 export const isCancelled = (e: unknown): boolean => String(e).includes(CORE_INSTALL_CANCELLED)
 
 const CANCELLED_MSG = CORE_PICK_CANCELLED
@@ -136,8 +136,8 @@ interface RunOptions<T> {
   onError?: (e: unknown) => void
   onCancel?: () => void
   keepOpen?: (r: T) => boolean
-  // Which version this call targets, when the key covers a whole project —
-  // lets the UI show progress only on that version's row instead of every one.
+  
+  
   versionId?: string
 }
 
@@ -193,15 +193,15 @@ export function stopInstall(key: string): void {
   useInstalls.getState().patch(key, { msg: t('Отменяем…') })
   void cancelInstall(key)
     .then((stopped) => {
-      // Ядро уже не знает такой задачи: экран показывал прогресс, которого нет,
-      // и «Отменить» выглядело сломанным. Убираем карточку сами.
+      
+      
       if (!stopped) useInstalls.getState().drop(key)
     })
     .catch((e) => showToast(t('Не удалось отменить: {error}', { error: tx(e) }), 'error'))
 }
 
-/// Пауза держит уже скачанное: ядро рвёт соединение и после «Продолжить»
-/// докачивает с того же байта (engine/core/jobs.rs, Halt).
+
+
 export function togglePause(key: string): void {
   const task = useInstalls.getState().tasks[key]
   if (!task || task.state !== 'run' || !task.pausable) return
@@ -222,8 +222,8 @@ export function initInstalls(): void {
   void listenInstallProgress((p) => {
     const known = useInstalls.getState().tasks[p.key]
     if (p.done) {
-      // Reported here and in runInstall alike: whichever lands second carries
-      // the same text and is dropped by the reporter's per-session dedupe.
+      
+      
       if (p.error && !isCancelled(p.error)) {
         void reportInstallFailure(p.key, p.title, p.error)
         trackInstallFailure(p.key, p.error)

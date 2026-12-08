@@ -29,8 +29,8 @@ function subscribeReduce(cb: () => void): () => void {
 }
 const reduceNow = () => typeof window !== 'undefined' && !!window.matchMedia?.(REDUCE).matches
 
-// Read the live background pref directly instead of through state/viewPrefs: importing that
-// module here pulls it into its own startup chunk and grows the startup budget for a lazy layer.
+
+
 const VIEW_PREFS_EVENT = 'm-view-prefs'
 function subscribeBg(cb: () => void): () => void {
   window.addEventListener(VIEW_PREFS_EVENT, cb)
@@ -41,7 +41,7 @@ const bgAnimNow = () => readPref('m-anim-bg', '1') !== '0'
 function useSnowAuto(): boolean {
   const bgAnim = useSyncExternalStore(subscribeBg, bgAnimNow, bgAnimNow)
   const reduced = useSyncExternalStore(subscribeReduce, reduceNow, reduceNow)
-  // Лёгкий режим снег не выключает: он идёт реже (FestiveLayer берёт меньший масштаб).
+  
   return bgAnim && !reduced
 }
 

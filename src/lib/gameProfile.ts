@@ -16,9 +16,9 @@ export interface GameProfile {
   nameConflict?: boolean
 }
 
-/// «Лицензия» без аккаунта Microsoft означает, что скин не берётся ниоткуда, и
-/// в игре остаётся Стив. Настройку могла записать прошлая версия или совет
-/// поддержки, поэтому выбор проверяется при каждом чтении, а не только при клике.
+
+
+
 export function skinSource(): SkinSource {
   const a = getAccount()
   const licensed = !!a && a.kind === 'microsoft'
@@ -59,14 +59,10 @@ export interface AppliedTexture {
 
 const TEXTURE_ATTEMPTS = 3
 
-/**
- * Версия образа: растёт при любой смене скина, плаща или вещей. Лобби по ней
- * грузит свежую картинку мимо кэша — адрес скина на аккаунте бывает тем же,
- * и в лобби оставался старый скин (владелец 23.09.2026).
- */
+
 export const LOOK_EVENT = 'm-look-changed'
 export let lookVersion = 0
-/** Растёт только при смене скина или плаща: смена одних вещей картинку скина мимо кэша не качает. */
+
 export let textureVersion = 0
 export function bumpLook(texture = false): void {
   lookVersion = Date.now()
@@ -74,7 +70,7 @@ export function bumpLook(texture = false): void {
   window.dispatchEvent(new Event(LOOK_EVENT))
 }
 const who = () => lookOwner()
-/** Скин или плащ применён: лобби надевает ответ сразу (lib/lookHint), не перечитывая гардероб. */
+
 const texturePut = (p: Promise<AppliedTexture>): Promise<AppliedTexture> =>
   p.then((r) => {
     noteTexture(r, who())
@@ -82,8 +78,8 @@ const texturePut = (p: Promise<AppliedTexture>): Promise<AppliedTexture> =>
     return r
   })
 
-/// A rejected upload is the user's skin lost, so anything that is not a verdict
-/// on the request itself (auth, validation) is worth another try.
+
+
 const worthRetry = (e: unknown) => !/unauthorized|http 4\d\d/i.test(String(e))
 
 export async function uploadTexture(

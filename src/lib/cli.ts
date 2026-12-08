@@ -14,8 +14,8 @@ async function buildExists(name: string): Promise<boolean> {
   return has()
 }
 
-/// The command line is typed by the player on their own machine, so a launch runs without the
-/// confirmation a web link needs.
+
+
 export async function runCliAction(a: CliAction): Promise<void> {
   if (a.action === 'clean') {
     try {

@@ -21,7 +21,7 @@ import { FlatFigure } from './FlatFigure'
 import { useT } from '../../i18n'
 import { showToast } from '../../state/ui'
 
-/** Сцена скина из гардероба 1:1: сцена, свет, поворот мышью и живые анимации. */
+
 export function SkinStage3D({ texture, slim, on }: { texture: string; slim: boolean; on: boolean }) {
   const t = useT()
   const stageRef = useRef<HTMLDivElement>(null)
@@ -47,7 +47,7 @@ export function SkinStage3D({ texture, slim, on }: { texture: string; slim: bool
       host?.style.setProperty('--stage-h', stage.offsetHeight + 'px')
       engine.fitPlayerToFrame({ fillY: FULL_FILL_Y, offsetY: FULL_OFFSET_Y })
     } catch {
-      /* сцена ещё без размера — пересчитает ResizeObserver */
+      
     }
   }
 
@@ -62,7 +62,7 @@ export function SkinStage3D({ texture, slim, on }: { texture: string; slim: bool
     }
   }, [on, m3d])
 
-  // Потерянный контекст WebGL: собираем сцену заново на новом холсте.
+  
   const [glEpoch, setGlEpoch] = useState(0)
   const glTries = useRef(0)
   useEffect(() => {
@@ -141,7 +141,7 @@ export function SkinStage3D({ texture, slim, on }: { texture: string; slim: bool
     fitViewer()
   }, [slim, m3d, engineReady])
 
-  // Покой — idle, изредка персонаж играет один из клипов и возвращается.
+  
   useEffect(() => {
     const engine = viewerRef.current
     if (!engine || !m3d) return

@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
-/// Своя подсказка вместо системной (22.09.2026). Нативный `title` рисует ОС —
-/// он выглядит чужим, и язык интерфейса его запрещает; при этом кнопки-значки
-/// без подсказки превращаются в загадку. Один слушатель на весь документ:
-/// - `data-tip` — явная подсказка;
-/// - `title` — переносится в `data-tip` при первом наведении, чтобы ОС не всплыла;
-/// - `aria-label` — только у элементов без видимого текста (кнопка-значок);
-/// - `data-notip` — без плашки: под кнопкой уже всплывает своё окошко.
-/// Плашка живёт в `document.body`: срез угла у карточек (clip-path) иначе её обрезал бы.
+
+
+
+
+
+
+
+
 
 interface Tip {
   text: string
@@ -51,7 +51,7 @@ export function PixelTip() {
       if (el === current.current) return
       clear()
       if (!el) return
-      // У сайдбара свои подсказки на CSS (свёрнутое меню) — вторая не нужна.
+      
       if (el.closest('.sidebar') && el.dataset.tip) return
       const text = tipText(el)
       if (!text) return
@@ -86,7 +86,7 @@ export function PixelTip() {
     }
   }, [])
 
-  // Край окна: плашка сдвигается внутрь, а не уезжает за границу.
+  
   const ref = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
     if (!tip || !ref.current) return

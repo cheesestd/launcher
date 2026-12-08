@@ -7,9 +7,9 @@ import { useT } from '../i18n'
 
 const mb = (bytes: number) => Math.round(bytes / 1024 / 1024)
 
-/// Shared file store. Eight builds with the same optimisation mods used to weigh
-/// eight times as much; the numbers here are what that costs and what sharing
-/// gives back.
+
+
+
 export function SharedStore() {
   const t = useT()
   const [report, setReport] = useState<DedupReport | null>(null)

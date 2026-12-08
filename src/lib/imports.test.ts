@@ -10,8 +10,8 @@ const at = (name: string, path: string, source = 'TLauncher / Minecraft'): Found
   source,
 })
 
-/// A shared .minecraft returns one path for every version in versions/. Keying
-/// rows by path made one checkbox tick the whole group and gave React duplicate keys.
+
+
 test('versions sharing one .minecraft folder get distinct keys', () => {
   const root = 'C:\\Users\\u\\AppData\\Roaming\\.minecraft'
   const keys = new Set([at('1.21.1', root), at('1.21.4', root), at('1.21.5', root)].map(foundKey))

@@ -1,7 +1,7 @@
-// Describes a click for statistics: screen, block, label (up to 40 characters, digits replaced with #, strings with @ dropped). Blocks marked data-private are written without a label.
-/** Описание клика по элементу — чистая функция, тестируется без браузера. См. uiTrack.ts. */
 
-/** Минимум от DOM-элемента, который нужен описанию клика (так его можно тестировать без браузера). */
+
+
+
 export interface TrackNode {
   tagName: string
   textContent: string | null
@@ -19,7 +19,7 @@ export interface ClickInfo {
   pos?: number
   src?: string
   mode?: string
-  /** Плашка на карточке («popular», «best»): сравнить продажи с ней и без неё. */
+  
   badge?: string
 }
 
@@ -51,7 +51,7 @@ const attrUp = (node: TrackNode, name: string): string | null => {
   return host ? host.getAttribute(name) : null
 }
 
-/** Описание клика по элементу; null — клик не пишем. */
+
 export function describeClick(target: TrackNode, screen: string): ClickInfo | null {
   const el = target.closest(CLICKABLE)
   if (!el) return null
@@ -68,8 +68,8 @@ export function describeClick(target: TrackNode, screen: string): ClickInfo | nu
   const info: ClickInfo = { screen, el: label }
   const section = attrUp(el, 'data-section')
   if (section) info.section = section.slice(0, 32)
-  // Приватная зона (чат, друзья, профиль): id собеседника, вид и режим
-  // элемента не пишем — по ним можно восстановить, с кем и что делал игрок.
+  
+  
   if (privateZone) return info
   const id = cleanId(attrUp(el, 'data-id'))
   if (id) info.id = id

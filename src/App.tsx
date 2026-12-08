@@ -5,10 +5,10 @@ import { Sidebar } from './components/Sidebar'
 import { useLayout } from './state/layout'
 import type { ScreenId } from './state/ui'
 import { LaunchToast, Toast } from './components/Toast'
-// Screens are mounted only while open, and their chunks are prewarmed after boot
-// so switching tabs stays instant.
+
+
 import { ClassicHome, Play, Settings, Skins, preloadScreens } from './screens/registry'
-// Раскладка «Классика» — выбор в настройках, у остальных её код не нужен.
+
 const ClassicSidebar = lazy(() => import('./components/ClassicSidebar').then((m) => ({ default: m.ClassicSidebar })))
 const OnboardingModal = lazy(() => import('./modals/Onboarding').then((m) => ({ default: m.OnboardingModal })))
 import { gameStepPending, hasGameAccount, useFirstRun } from './state/firstRun'
@@ -62,9 +62,9 @@ import { liteOn } from './lib/liteMode'
 import { flushPrefs, hydratePrefs } from './lib/prefs'
 const checkOfflineEntry = () => import('./lib/offlineEntry').then((m) => m.checkOfflineEntry())
 
-/// The window may be unloaded and rebuilt while the game runs (lib/window.ts): the
-/// start time has to outlive the page for the exit's duration and «calm» check.
-/** Ядро не ответило о сессии: столько раз переспросить на старте (сессии нет — один раз); паузы перед первым и следующими. */
+
+
+
 const START_RECHECKS = 5
 const START_FIRST_RECHECK_MS = 1500
 const START_RECHECK_MS = 10_000
@@ -86,8 +86,8 @@ const storeGameStart = (at: number) => {
 }
 let gameStartedAt = readGameStart()
 import { flushNativeCrashes, installErrorHandlers } from './lib/crash'
-// The updater (~30 KB with its Tauri plugins) is its own chunk: the check never holds the first frame (updater.ts).
-// `updater` is filled once the chunk arrives (at boot, before any window close), so the exit handlers stay synchronous.
+
+
 let updater: typeof import('./lib/updater') | null = null
 const loadUpdater = () => import('./lib/updater').then((m) => (updater = m))
 const updateReady = () => !!updater && updater.updateReady()
@@ -102,9 +102,9 @@ import { hasTauri, tauri } from './ipc/tauri'
 import type { UnlistenFn } from './ipc/tauri'
 import { syncLocaleFromPrefs, t, useT } from './i18n'
 
-/** Пока грузится кусок экрана — серые строки, а не пустое окно под шапкой. */
-/// Sits inside the screens' Suspense boundary, so it mounts only once the new screen's code has
-/// loaded and its content is committed; the next frame after that is "the screen is open".
+
+
+
 function ScreenOpenProbe({ screen }: { screen: ScreenId }) {
   useEffect(() => {
     const frame = requestAnimationFrame(() =>
@@ -129,12 +129,12 @@ function ScreenSkeleton() {
 }
 
 export function App() {
-  // Subscribes the shell to language changes; long-lived effects below read the global t, not a captured one.
+  
   useT()
   useSlidingSegs()
   const classic = useLayout((st) => st.layout === 'classic')
-  // Subscribe field by field: subscribing to the whole store re-rendered the active
-  // screen on every toast, animation frame and install progress event.
+  
+  
   const logged = useUi((s) => s.logged)
   const screen = useUi((s) => s.screen)
   const navPending = useUi((s) => s.navPending)
@@ -142,10 +142,10 @@ export function App() {
   const onboardingMounted = useEverTrue(useOnboarding((s) => s.open))
 
   useEffect(() => {
-    // Until this lands, the native watchdog treats the window as blank and
-    // restarts it with a clean profile, then without the GPU.
+    
+    
     void frontendReady().then((mode) => {
-      // Rare: the module stays out of the start bundle.
+      
       if (mode?.emergency) void import('./lib/emergencyMode').then((m) => m.enterEmergencyMode())
     })
     installErrorHandlers()
@@ -168,9 +168,9 @@ export function App() {
     initA11y()
     syncNativeTexts()
 
-    // The update never holds the start: screens warm up at once, the check runs next to them,
-    // and only a release the manifest calls critical takes the window over (updater.ts).
-    // По одному, в простое и после первого движения мыши; на слабом ПК — только два самых вероятных.
+    
+    
+    
     preloadScreens(
       () => useUi.getState().screen,
       () => currentDeviceTier() === 'low' || liteOn(),
@@ -180,8 +180,8 @@ export function App() {
       void m.bootUpdate()
     })
     const updPoll = setInterval(() => updater?.pollUpdate(), 1_800_000)
-    // The launcher can sit in the tray longer than an MC token lives, so refresh
-    // near-expiry accounts periodically.
+    
+    
     const msPoll = setInterval(() => {
       void refreshMsAccounts()
     }, 1_800_000)
@@ -194,8 +194,8 @@ export function App() {
       setLauncherIdleMemory(false)
     }
     document.addEventListener('visibilitychange', onVisible)
-    // В трее и под игрой окно для WebView2 остаётся видимым, visibilitychange не
-    // приходит: кэши вебвью отдаются игре и тогда, но не на каждый alt-tab.
+    
+    
     let idleMemory = 0
     const offIdleMemory = onRenderGate(() => {
       window.clearTimeout(idleMemory)
@@ -210,15 +210,15 @@ export function App() {
     const onLeave = () => void flushPrefs()
     window.addEventListener('pagehide', onLeave)
     const safety = setTimeout(hideBoot, 4000)
-    // The "logged in at least once" flag lives in the durable prefs file, so the
-    // disk copy has to land before boot decides whether this account may skip login.
-    // No way in without a Epoch account (owner 27.10.2026: no guest mode, sign-in only).
-    // The browser preview (dev only) has neither the core nor a sign-in.
+    
+    
+    
+    
     const preview = import.meta.env.DEV && !hasTauri()
-    // Решение о входе ничего не стирает: showLogin только открывает экран входа (lib/session).
-    // «Не смогли проверить» — не «сессии нет» (04.11.2026: «разлогинивает»): ядро не ответило
-    // или хранилище на миг занято (антивирус) — спрашиваем ещё, а не уводим на вход.
-    // Оболочка уже открыта, пока ядро молчало: при подтверждении сессии только догружаем данные.
+    
+    
+    
+    
     let entered = false
     const decide = (check: SessionCheck, rechecks: number) => {
       const acc = getAccount()
@@ -229,7 +229,7 @@ export function App() {
         isGameAccountKind(acc.kind) &&
         (acc.kind === 'offline' || hasLicenseSession(acc))
       if (epochAccount) markEpochEver()
-      // Ядро не ответило: сессия, скорее всего, жива — открываем лаунчер сразу и переспрашиваем в фоне.
+      
       if (!preview && acc && check === 'failed') {
         if (!entered) {
           entered = true
@@ -261,8 +261,8 @@ export function App() {
     void Promise.all([initSecrets(), hydratePrefs()]).then(([check]) => {
       clearTimeout(safety)
       syncLocaleFromPrefs()
-      // Список аккаунтов стёрт вместе с хранилищем вебвью — берём копию с диска; сессии её
-      // игровых аккаунтов спрашиваем заново (первый вопрос был по пустому списку).
+      
+      
       if (restoreAccounts()) void refreshSessionState()
       decide(check, 0)
       void refreshProfiles()
@@ -294,8 +294,8 @@ export function App() {
     void w
       .onCloseRequested(async (e) => {
         if (leaving) return
-        // The cross goes to the tray even with an update waiting: the update lands on «Выход»
-        // from the tray or on the next start, never by closing the window someone meant to keep.
+        
+        
         if (trayCloseEnabled()) {
           e.preventDefault()
           hideLauncherToTray()
@@ -316,7 +316,7 @@ export function App() {
     }
   }, [])
 
-  // The core allows ~1.5s here before it exits on its own.
+  
   useEffect(() => {
     let unlisten: UnlistenFn | null = null
     void listenTrayExit(() => {
@@ -334,12 +334,12 @@ export function App() {
 
   useEffect(() => {
     const onExpired = () => {
-      // Чистим состояние и при logged=false: фоновые опросы (присутствие,
-      // телеметрия, синк) идут и до входа в оболочку, и без очистки аккаунт
-      // остаётся наполовину залогиненным до перезапуска.
+      
+      
+      
       const wasLogged = useUi.getState().logged
-      // Настоящий отказ: ядро уже стёрло токены на 401 продления. Строку аккаунта не трогаем —
-      // новый вход займёт её же, а лаунчер не «забывает» аккаунт.
+      
+      
       showLogin('expired')
       if (wasLogged) showToast(t('Сессия истекла — войди заново'), 'error')
     }
@@ -359,12 +359,12 @@ export function App() {
 
   useEffect(() => {
     let unlisten: UnlistenFn | null = null
-    // The window lives in its own chunk: it is shown to a handful of builds, never at startup.
+    
     let unlistenDeps: UnlistenFn | null = null
     void listenEarlyWindow((n) => void import('./lib/earlyWindow').then((m) => m.explainEarlyWindow(n))).then((u) => {
       unlisten = u
     })
-    // Что этап deps сделал с каждой зависимостью: по этому видно, помогает ли он (content_install, stage=deps).
+    
     void listenDepSteps((steps) => {
       for (const s of steps) track('content_install', { stage: 'deps', id: s.id, result: s.result, source: s.source }, { durationMs: s.ms, ok: s.result === 'installed' || s.result === 'refitted' })
     }).then((u) => {
@@ -385,21 +385,21 @@ export function App() {
     }
     window.addEventListener('epoch-game-started', onGameStarted)
 
-    // Пока идёт игра, счёт часов перечитывается сам: ядро пишет его раз в
-    // минуту, а до сих пор интерфейс спрашивал только при выходе, и под
-    // запущенной сборкой время не появлялось вовсе.
+    
+    
+    
     watchPlaytimeWhileRunning(() => useGame.getState().list.length > 0)
     void listenGameWindow(gameWindowShown)
     void listenGameExit((profile) => {
       gameWindowNever(profile)
-      // Отыграл спокойно 3+ минуты — план вылета, случившегося до этого запуска, больше не нужен,
-      // а починка перед ним засчитывается.
+      
+      
       const calm = !!gameStartedAt && Date.now() - gameStartedAt > 180_000
       const fixed = fixMark(profile, calm)
       track('game_exit', fixed ? { fix: fixed } : {}, { durationMs: gameStartedAt ? Date.now() - gameStartedAt : undefined })
       if (calm) forgetCrash(profile, gameStartedAt)
       useGame.getState().removeRunning(profile)
-      // A second copy may still be alive — only the last exit puts the launcher back into lobby.
+      
       if (useGame.getState().list.length) {
         void refreshPlayStats()
         showToast(t('Игра «{name}» закрыта', { name: profile }))
@@ -473,8 +473,7 @@ export function App() {
             )
           })()}
           <main className={'content' + (navPending ? ' nav-pending' : '')}>
-            {/* Navigation runs in a transition, so the fallback only ever shows on
-                the very first render. */}
+            {}
             <Suspense fallback={<ScreenSkeleton />}>
               <ScreenOpenProbe screen={screen} />
               {screen === 'play' && (
@@ -496,7 +495,7 @@ export function App() {
           </main>
         </div>
 
-        {/* 3D-персонаж лобби переживает уход с главной: возврат без пересборки сцены. */}
+        {}
         <LobbyKeeper />
         <AccountAddModal />
         <WallpaperLibrary />

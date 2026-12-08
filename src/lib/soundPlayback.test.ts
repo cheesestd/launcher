@@ -53,9 +53,9 @@ Object.defineProperty(globalThis, 'window', {
 
 const { playSound } = await import('./sound')
 
-// Звуки — только из Minecraft (приказ владельца 22.09.2026): пока файлы игры
-// не скачались, уведомление молчит. Раньше здесь синтезировался тон, и это
-// был единственный чужой звук в лаунчере.
+
+
+
 test('звуки игры не скачаны — лаунчер будит аудио, но ничего не синтезирует', async () => {
   playSound('notify')
   await Promise.resolve()

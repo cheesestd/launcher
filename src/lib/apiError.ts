@@ -2,10 +2,10 @@ import { offPlatformReason } from './offPlatform'
 import { isBackoffError, retryAfterFrom } from './net/backoff'
 import { t, tx } from '../i18n'
 
-/// Разбор один на весь лаунчер: раньше каждый экран решал сам, и «не нашли
-/// такого ника» доезжало до игрока как «войди в аккаунт» — человек шёл
-/// проверять вход вместо того, чтобы поправить ник. Голый код («http 429»,
-/// «Too Many Requests») не говорит ни что случилось, ни что делать дальше.
+
+
+
+
 const STATUS_TEXT: Record<number, string> = {
   get 400() { return t('Запрос не принят — проверь введённые данные') },
   get 401() { return t('Сессия Epoch закончилась — войди в аккаунт заново') },
@@ -26,7 +26,7 @@ const STATUS_TEXT: Record<number, string> = {
   get 504() { return t('Epoch не успела ответить — повтори через минуту') },
 }
 
-/// Сервер назвал срок (429/503 + Retry-After) — игроку цифра вместо голого «http 429».
+
 const busyText = (sec: number): string => t('Сервер занят, повторим через {sec} с', { sec })
 const BACKOFF_WAIT = /^backoff: retry in (\d+)s$/i
 
@@ -49,13 +49,13 @@ const OFFLINE =
 
 const TIMEOUT = /operation timed out|timed out|deadline has elapsed/i
 
-/** Подсказка ядра из «нет связи (причина — подсказка)», см. `net_err` в core/http.rs. */
+
 export function coreNetHint(raw: string): string | null {
   const m = /нет связи \((?:.*?) — ([^()]+)\)/i.exec(raw)
   return m ? m[1]!.trim() : null
 }
 
-/** The core puts the status in front of the service's own words: `http 404: Карточка уже снята`. */
+
 const CODED = /^http \d{3}:\s*/i
 const RETRY_AFTER_TAIL = /;\s*Retry-After:\s*\d{1,6}\s*$/i
 
@@ -66,7 +66,7 @@ function statusOf(raw: string): number {
   return match ? Number(match[1]) : 0
 }
 
-/** Секунды ожидания (1..120) из «http 429|503…; Retry-After: N» или паузы затвора «backoff: retry in Ns». */
+
 function busyWait(e: unknown): number {
   const raw = String((e as { message?: string } | null)?.message ?? e ?? '').replace(/^Error:\s*/, '').trim()
   const gate = BACKOFF_WAIT.exec(raw)
@@ -83,14 +83,14 @@ export function isTransientApiError(e: unknown): boolean {
   return status === 429 || status >= 500 || /^too many requests$/i.test(raw) || /^throttlerexception/i.test(raw)
 }
 
-/// Сбой кода, а не ответ службы: «Cannot read properties of undefined» игроку
-/// ничего не говорит, ему нужен запасной текст экрана.
+
+
 const CODE_FAULT =
   /cannot read propert|cannot set propert|is not a function|is not defined|is not iterable|is not an object|undefined is not|null is not|unexpected token|unexpected end of json|is not valid json|maximum call stack/i
 
 function isCodeFault(e: unknown, raw: string): boolean {
   if (e instanceof TypeError || e instanceof ReferenceError || e instanceof RangeError || e instanceof SyntaxError) {
-    // fetch падает TypeError'ом при обрыве связи — это не сбой кода.
+    
     return !OFFLINE.test(raw)
   }
   return CODE_FAULT.test(raw)
@@ -109,8 +109,8 @@ export function apiErrorText(e: unknown, fallback: string): string {
   if (isBackoffError(raw) || /refresh-unavailable/i.test(raw)) return unavailableText()
 
   if (OFFLINE.test(raw)) {
-    // Ядро уже назвало причину («неверные дата и время», «антивирус подменяет HTTPS», «проверь DNS»):
-    // общий «проверь интернет» её стирал, и игрок с рабочим интернетом не понимал, что чинить.
+    
+    
     const hint = coreNetHint(raw)
     return hint ? t('Нет связи с Epoch: {hint}', { hint: tx(hint) }) : t('Нет связи с Epoch — проверь интернет и повтори')
   }

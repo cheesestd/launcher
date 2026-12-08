@@ -4,23 +4,20 @@ export const INVITE_PREFIX = '⟪mc-invite⟫'
 const JOIN_PAGE = 'https://epoch.net/join'
 const ADDR_RE = /^[a-zA-Z0-9]([a-zA-Z0-9._-]{1,118})?(:\d{1,5})?$/
 
-/** An invite may point at any Minecraft server, so the address is the only gate. */
+
 export function isServerAddr(addr: string): boolean {
   return ADDR_RE.test((addr || '').trim())
 }
 
 const VERSION_RE = /^\d{1,4}(\.\d{1,3}){1,2}$/
 
-/**
- * Версия сборки, из которой зовут: без неё принимающий лаунчер знает только
- * адрес и запускает что выбрано. Формат общий с `trade-web/src/lib/chat/invite.ts`.
- */
+
 const cleanVersion = (v?: string | null): string => {
   const t = (v || '').trim()
   return VERSION_RE.test(t) ? t : ''
 }
 
-/** Public page that hands the address back to the launcher over `epoch://join`. */
+
 export function joinPageUrl(addr: string, name?: string | null, version?: string | null): string {
   const host = (addr || '').trim()
   if (!isServerAddr(host)) return ''

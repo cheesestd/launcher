@@ -3,8 +3,8 @@ import { parseMusicLink, restoreLinks } from './musicLinks'
 
 const LIST = 'PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI'
 
-// Вставленный текст → что уйдёт в плеер. Адрес плеера собирается заново из
-// распознанного идентификатора: в него не должно попасть ничего из вставленного.
+
+
 test('ссылка → ключ и адрес плеера', () => {
   const cases: [string, string, string, string][] = [
     ['https://www.youtube.com/playlist?list=' + LIST, 'yt:l:' + LIST, 'https://www.youtube-nocookie.com/embed/videoseries?list=' + LIST, 'обычная ссылка на плейлист'],

@@ -12,10 +12,10 @@ const STAGE_IDX: Record<string, number> = { files: 0, java: 1, assets: 2, conten
 
 let running = false
 
-/// Crash actions that change the set of mods. «Починить сборку» performs the
-/// whole plan when the core made one, else the first of them: re-checking
-/// hashes never removes a missing dependency or a conflicting jar, and that
-/// is what the player pressed the button for.
+
+
+
+
 const MOD_FIXES: readonly string[] = ['fix-plan', 'add-mod', 'install-deps', 'disable-mod']
 
 export function modFixOf<T extends { kind: string; arg?: string }>(actions: readonly T[] | null | undefined): T | null {
@@ -36,11 +36,11 @@ export const NOTHING_TO_REPAIR =
 export const repairRunning = () => running
 let lastSummary = ''
 
-// ─── Последний вылет сборки ────────────────────────────────────────────────
-// Окно вылета закрыли, лаунчер перезапустили — а причина осталась. Кнопка
-// «Починить» на странице сборки раньше только сверяла хеши и говорила «всё на
-// месте», хотя ядро уже знало план (зависимость, версия мода, конфликт).
-// Помним план последнего вылета, пока сборка не проиграла спокойно.
+
+
+
+
+
 
 const LAST_CRASH_KEY = 'm-last-crash'
 const LAST_CRASH_TTL = 3 * 86_400_000
@@ -90,7 +90,7 @@ export function lastCrash(profile: string, now = Date.now()): SavedCrash | null 
   return c && now - c.at < LAST_CRASH_TTL ? c : null
 }
 
-/** Сборка отыграла спокойно после вылета — его план больше не нужен. */
+
 export function forgetCrash(profile: string, before = Infinity, now = Date.now()) {
   const all = readCrashes()
   if (!all[profile] || all[profile].at >= before) return
@@ -98,10 +98,10 @@ export function forgetCrash(profile: string, before = Infinity, now = Date.now()
   writeCrashes(all, now)
 }
 
-// ─── Помогла ли починка ────────────────────────────────────────────────────
-// В телеметрии видно нажатия «Починить», но не итог: 3 применения на человека
-// в сутки (10.10.2026) — значит, часть правок не лечит. Метка «чинили» уходит
-// полем `fix` в следующий game_exit/game_crash этой сборки.
+
+
+
+
 
 const FIX_MARK_KEY = 'm-fix-mark'
 const FIX_MARK_TTL = 86_400_000
@@ -115,11 +115,7 @@ export function markFixApplied(profile: string, kind: string, now = Date.now()) 
   } catch {}
 }
 
-/**
- * Метка последней починки сборки. `take` стирает её: вылет после починки или
- * спокойные 3+ минуты игры — итог. Короткий выход без вылета итогом не считается
- * (событие выхода может прийти раньше события вылета).
- */
+
 export function fixMark(profile: string, take: boolean, now = Date.now()): string | undefined {
   try {
     const all = JSON.parse(localStorage.getItem(FIX_MARK_KEY) || '{}') || {}
@@ -135,7 +131,7 @@ export function fixMark(profile: string, take: boolean, now = Date.now()): strin
   }
 }
 
-/** Недостающие обязательные зависимости из аудита — без повторов. */
+
 export function missingDeps(issues: { kind: string; fix: { source: string; project_id: string; version_id: string } | null }[]): PlanItem[] {
   const seen = new Set<string>()
   const out: PlanItem[] = []
@@ -152,20 +148,16 @@ export function missingDeps(issues: { kind: string; fix: { source: string; proje
 const errMsg = (e: unknown) => String(e && (e as Error).message ? (e as Error).message : e).replace(/^Error:\s*/, '')
 
 export interface PackRepair {
-  /** Что поменяли — короткими строками. */
+  
   done: string[]
   failed: string[]
-  /** Вылет был, а автоматом его причину не убрать: дальше — Милли или поддержка. */
+  
   unresolved: SavedCrash | null
   files: RepairReport | null
   filesText: string
 }
 
-/**
- * «Починить» на странице сборки: план последнего вылета → недостающие
- * зависимости → файлы по хешам. Всё локально и без аккаунта: те же команды
- * ядра, что у окна вылета и у Милли, с их проверками.
- */
+
 export async function repairPack(profile: string): Promise<PackRepair | null> {
   if (!hasTauri()) {
     showToast(t('Доступно в приложении'), 'error')
@@ -221,9 +213,9 @@ function fileList(names: string[]): string {
   return names.length > 3 ? t('{names} и ещё {n}', { names: head, n: names.length - 3 }) : head
 }
 
-// Починка сверяет файлы по хешам, но устаревший мод — целый файл: сборка
-// падает, а отчёт говорит «всё на месте». Число обновлений досчитываем тем же
-// проверяльщиком, что и экран сборок, и дописываем в тот же итог.
+
+
+
 function summary(r: RepairReport, outdated: number): string {
   const tail = outdated ? '. ' + t('Устарело модов — {n}, обнови их на экране сборки', { n: outdated }) : ''
   const refused = r.refused.length
@@ -238,9 +230,9 @@ function summary(r: RepairReport, outdated: number): string {
   return t('Всё на месте: файлы игры сверены по хешам') + tail
 }
 
-/// Progress travels on the same `launch-progress` channel as a launch, so the
-/// repair reuses the prelaunch panel instead of leaving the button silent for
-/// the minutes a full rehash takes.
+
+
+
 export async function runRepair(profile: string, opts: { quiet?: boolean } = {}): Promise<RepairReport | null> {
   if (!hasTauri()) {
     showToast(t('Доступно в приложении'), 'error')
@@ -276,7 +268,7 @@ export async function runRepair(profile: string, opts: { quiet?: boolean } = {})
   })
   try {
     const report = await repairProfile(profile)
-    // Сеть каталога могла не ответить — это не отменяет успешной починки.
+    
     const outdated = await checkUpdates(profile, 'mod')
       .then((ups) => (ups ? ups.length : 0))
       .catch(() => 0)

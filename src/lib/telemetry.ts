@@ -1,6 +1,6 @@
-// Usage statistics: collects events in a queue (localStorage, key m-telemetry-queue) and sends them in a batch every 5 minutes
-// to api.epoch.net/v2/launcher/telemetry. Also a "in lobby / in game" pulse to /launcher/heartbeat. What exactly is sent and how to turn it off:
-// TELEMETRY.md in the root. The switch is m-telemetry-off in localStorage. The install id (a random UUID) is stored here too.
+
+
+
 import { hasTauri } from '../ipc/tauri'
 import { appVersion, deviceSpecs, diskKind, epochApi, realtimeBeat, rememberBeat, rememberInstallId, setGameTelemetry } from '../ipc/commands'
 import { LAUNCHER_API, apiHeaders } from './api'
@@ -60,10 +60,10 @@ interface QueuedEvent {
   data?: Record<string, string | number | boolean>
   durationMs?: number
   ok?: boolean
-  /// Когда событие случилось (мс): очередь уходит пачкой раз в 5 минут или
-  /// на следующем запуске, и время приёма сервером — не время события.
+  
+  
   at?: number
-  /// Версия, которая событие записала: очередь переживает обновление.
+  
   appVersion?: string
 }
 
@@ -93,7 +93,7 @@ const FORGET_KEY = 'm-telemetry-forget'
 const FLUSH_MS = 300_000
 const MAX_QUEUE = 200
 const TELEMETRY_PATH = '/launcher/telemetry'
-/** After a failed batch the next one waits at least a timer period, doubling up to this. */
+
 export const TELEMETRY_PAUSE_CAP_MS = 30 * 60_000
 const BEAT_MIN_MS = 40_000
 
@@ -101,7 +101,7 @@ let device: Device | null = null
 let inventory: { buildsCount: number; modsCount: number } | null = null
 let queue: QueuedEvent[] = []
 let loaded = false
-/// События, записанные до того, как ядро назвало версию: получат её в initDevice.
+
 let unstamped: QueuedEvent[] = []
 let flushing: Promise<void> | null = null
 let flushAgain = false
@@ -115,8 +115,8 @@ let started = 0
 let lastBeatAt = 0
 let lastBeatStatus: 'idle' | 'playing' | null = null
 
-/// Окно оверлея — та же страница под другим хэшем и с тем же localStorage:
-/// его запись очереди затирала очередь главного окна, а само оно её не отправляет.
+
+
 function isOverlayWindow(): boolean {
   try {
     return typeof location !== 'undefined' && location.hash.replace('#', '').split('?')[0] === 'overlay'
@@ -132,9 +132,9 @@ function saveQueue() {
   } catch {}
 }
 
-/// Сохранённая очередь читается один раз и до первой записи: раньше track()
-/// до initTelemetry перезаписывал её своими событиями, а init склеивал
-/// сохранённое с памятью — и те же события уходили дважды.
+
+
+
 function ensureLoaded() {
   if (loaded) return
   loaded = true
@@ -156,11 +156,11 @@ function uuid(): string {
 }
 
 export function telemetryEnabled(): boolean {
-  // Epoch build: usage statistics are not collected.
+  
   return false
 }
 
-/** Мод в игре читает выключатель из файла, который пишет лаунчер: держим их вместе. */
+
 function syncGame(on: boolean) {
   if (!hasTauri()) return
   try {
@@ -198,9 +198,9 @@ async function postForget(body: { installId: string }): Promise<void> {
   if (!res.ok) throw new Error(`forget answered ${res.status}`)
 }
 
-/// Waits for a batch already in flight, or it would land after the server forgot the install.
-/// A failed request stays pending and is retried on the next start, so being offline at the
-/// moment of the switch does not leave the data on the server.
+
+
+
 export async function forgetSentTelemetry(): Promise<void> {
   if (!forgetPending() || telemetryEnabled()) return
   await (flushing ?? Promise.resolve())
@@ -288,12 +288,12 @@ export function setInventory(buildsCount: number, modsCount: number) {
   device.modsCount = modsCount
 }
 
-/// The collector still expects the appearance fields; the launcher has a single
-/// dark look now, so they are constant.
+
+
 const APPEARANCE = { themePack: '', themeMode: 'dark' } as const
 
-/// Sent through the core (reqwest) rather than fetch: the webview origin tauri://localhost is
-/// blocked by CORS.
+
+
 function hasLicense(): boolean {
   try {
     const list: unknown = JSON.parse(localStorage.getItem('m-accounts') || '[]')
@@ -335,7 +335,7 @@ async function flushOnce(): Promise<void> {
     sendRetry.ok()
     pausedUntil = 0
     apiGate.ok(TELEMETRY_PATH)
-    // Убираем именно отправленные: пока шёл запрос, очередь могла подрезаться.
+    
     const sent = new Set(batch)
     queue = queue.filter((e) => !sent.has(e))
   } catch (e) {
@@ -346,10 +346,10 @@ async function flushOnce(): Promise<void> {
   saveQueue()
 }
 
-/// Одна отправка за раз: таймер, скрытие окна, выход и переполнение очереди
-/// звали её одновременно — одна пачка уходила дважды, а потом дважды
-/// отрезалась от очереди и терялись чужие события. Вызов во время отправки
-/// просит ещё один круг после неё.
+
+
+
+
 export function flushTelemetry(): Promise<void> {
   if (flushing) {
     flushAgain = true
@@ -380,7 +380,7 @@ export type LiveBeatPayload = {
   server?: string
 }
 
-/** The launcher heartbeat body, or null when telemetry is off or a beat was sent too recently. */
+
 export async function liveBeatPayload(
   status: 'idle' | 'playing',
   meta?: { build?: string | null; mc?: string | null; server?: string | null },
@@ -412,7 +412,7 @@ async function liveBeatBody(
   }
 }
 
-/** A signed-in page reports online through the socket, which dies with the window: the core repeats this beat instead. */
+
 export async function rememberLiveBeat(
   status: 'idle' | 'playing',
   meta?: { build?: string | null; mc?: string | null; server?: string | null },
@@ -421,13 +421,13 @@ export async function rememberLiveBeat(
   await rememberBeat('/launcher/heartbeat', await liveBeatBody(status, meta))
 }
 
-/** What the socket token names this launcher by; the install id stays home when telemetry is off. */
+
 export async function realtimeClientInfo(): Promise<{ installId: string | null; version: string; os: string }> {
   const dev = await initDevice()
   return { installId: telemetryEnabled() ? dev.installId : null, version: dev.appVersion, os: dev.os }
 }
 
-/** The core's socket carries the state on a change and keeps the launcher online without beats; false: send it over HTTP. */
+
 async function socketBeat(body: LiveBeatPayload): Promise<boolean> {
   let outcome: Awaited<ReturnType<typeof realtimeBeat>>
   try {
@@ -450,7 +450,7 @@ export async function liveBeat(
   if (!payload) return
   if (hasTauri()) {
     void Promise.resolve(rememberBeat('/launcher/heartbeat', payload)).catch(noted('telemetry-beat'))
-    // Ядерный вызов идёт мимо api(), поэтому затвор паузы после ошибки (net/backoff.ts) здесь свой.
+    
     if (apiGate.wait('/launcher/heartbeat') > 0) return
     try {
       await epochApi('/launcher/heartbeat', 'POST', payload)
@@ -484,14 +484,14 @@ function push(
 ): QueuedEvent | null {
   if (!telemetryEnabled() || isOverlayWindow()) return null
   ensureLoaded()
-  // Домашняя папка и токены в любом текстовом поле (коды ошибок, пути) не уходят наружу.
+  
   if (data)
     data = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, typeof v === 'string' ? scrubText(v) : v]))
   const ev: QueuedEvent = { type, data, durationMs: extra?.durationMs, ok: extra?.ok, at: Date.now() }
   if (device) ev.appVersion = device.appVersion
   else unstamped.push(ev)
   queue.push(ev)
-  // A full queue drops its oldest events while sending is paused: a burst per event would hit an ailing API.
+  
   trimQueue()
   saveQueue()
   if (queue.length >= MAX_QUEUE) void flushTelemetry()
@@ -500,9 +500,9 @@ function push(
 
 const DISK_KEY = 'm-disk-kind'
 
-/// SSD or hard disk under the games folder, once per launcher version: slow launches on a spinning disk
-/// look the same as slow launches on a bad network until the disk is told apart. The core reads the drive
-/// itself (no admin rights); only the word goes out.
+
+
+
 export async function reportDiskKind(): Promise<void> {
   if (!hasTauri() || !telemetryEnabled() || isOverlayWindow()) return
   try {
@@ -512,15 +512,15 @@ export async function reportDiskKind(): Promise<void> {
     localStorage.setItem(DISK_KEY, dev.appVersion + ':' + kind)
     track('perf', { what: 'disk', kind })
   } catch (e) {
-    // The core may not answer (a browser, an old core): the report is skipped, the reason is kept for the console.
+    
     console.warn('[telemetry] disk kind was not reported', e)
   }
 }
 
 const EXIT_SURVIVED_MS = 1500
 
-/// Выход из лаунчера — одно событие на запуск страницы. Зовётся из pagehide,
-/// beforeunload, выхода из трея и перед установкой обновления.
+
+
 export function trackAppExit(opts?: { maybeCancelled?: boolean; flush?: boolean }) {
   if (exitTracked || !started) return
   const seconds = Math.round((Date.now() - started) / 1000)
@@ -530,14 +530,14 @@ export function trackAppExit(opts?: { maybeCancelled?: boolean; flush?: boolean 
   exitEvent = ev
   if (opts?.flush !== false) void flushTelemetry()
   if (!opts?.maybeCancelled) return
-  // beforeunload срабатывает и на переход, который navguard потом отменяет
-  // (ссылка без target в описании мода): окно живёт дальше. Если страница
-  // пережила полторы секунды — выхода не было, событие забираем назад.
+  
+  
+  
   setTimeout(cancelAppExit, EXIT_SURVIVED_MS)
 }
 
-/// Выхода не случилось (установка обновления сорвалась, переход отменён):
-/// ещё не отправленный app_exit забираем.
+
+
 export function cancelAppExit() {
   const ev = exitEvent
   if (!ev || !queue.includes(ev)) return
@@ -554,12 +554,12 @@ export function trackTimed(type: TelemetryEventType, startedAt: number, data?: R
 const FAILURE_REPEAT_MS = 60_000
 const failureSeen = new Map<string, number>()
 
-// Ожидаемое состояние, а не сбой: игрок отменил или сессия кончилась.
+
 const EXPECTED_FAILURE = /\bunauthorized\b|\bhttp 401\b|не авторизован/i
 
-/// Сбой сценария одним событием `error {where, code, kind}`: текст без путей и
-/// токенов, класс — из classifyError. Одинаковый where+code чаще раза в минуту
-/// не пишется. Отмена и истёкшая сессия — не сбой.
+
+
+
 export function trackFailure(
   where: string,
   err: unknown,
@@ -593,7 +593,7 @@ function errText(err: unknown): string {
   }
 }
 
-/// Только для тестов: чистое состояние модуля.
+
 export function __resetTelemetryForTests() {
   queue = []
   loaded = false
@@ -611,11 +611,11 @@ export function __resetTelemetryForTests() {
   failureSeen.clear()
 }
 
-/// `reopened`: the page is a rebuilt window of a launcher that kept running (tray, game), not
-/// a start of the launcher. It is counted apart, so the start dashboards and the cold-start
-/// timing are not mixed with the opening of an already warm core.
+
+
+
 export async function initTelemetry(bootMs: number, reopened = false): Promise<void> {
-  // Отказ, сделанный до появления файла настроек, переезжает в него один раз.
+  
   try {
     if (!isOverlayWindow() && localStorage.getItem(OPT_OUT_KEY) === '1') writePref(OPT_OUT_KEY, '1')
   } catch (e) {
@@ -624,7 +624,7 @@ export async function initTelemetry(bootMs: number, reopened = false): Promise<v
   if (!isOverlayWindow()) syncGame(telemetryEnabled())
   if (!isOverlayWindow()) void forgetSentTelemetry()
   if (!telemetryEnabled() || inited || isOverlayWindow()) return
-  // Один раз на страницу: повторный вызов вешал бы ещё один слушатель выхода.
+  
   inited = true
   started = Date.now()
   ensureLoaded()
@@ -636,10 +636,10 @@ export async function initTelemetry(bootMs: number, reopened = false): Promise<v
   if (timer === null) {
     timer = window.setInterval(() => void flushTelemetry(), FLUSH_MS)
   }
-  // Раньше app_exit писался на каждый beforeunload, а тот срабатывает и на
-  // отменённые navguard переходы — отсюда по нескольку app_exit в пачке.
-  // beforeunload только записывает (на диск, уйдёт при следующем запуске, если
-  // окно правда закрылось), отправка — на pagehide.
+  
+  
+  
+  
   window.addEventListener('beforeunload', () => trackAppExit({ maybeCancelled: true, flush: false }))
   window.addEventListener('pagehide', () => {
     trackAppExit()

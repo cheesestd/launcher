@@ -20,8 +20,8 @@ import {
   retryAfterFrom,
 } from './backoff'
 
-// failures, options -> pause. The policy every background request of the launcher shares (28.11.2026: an API down
-// for 1.5 hours got 1.4-1.7x its usual traffic from launchers retrying sooner than their own rhythm).
+
+
 const policy: Array<[number, BackoffOptions, number, string]> = [
   [1, { random: () => 0 }, BACKOFF_BASE_MS, 'the floor of the first window is the base itself, never a quick repeat'],
   [1, { random: () => 1 }, 2 * BACKOFF_BASE_MS, 'the first window ends at twice the base'],
@@ -75,7 +75,7 @@ test('успех сбрасывает счёт ошибок', () => {
   expect(b.fail('http 503; Retry-After: 90')).toBe(108_000)
 })
 
-// error text of the core -> is it the service failing (pause and show the outage) or an answer to the request.
+
 const trouble: Array<[unknown, boolean, string]> = [
   ['http 503', true, 'the 28.11 outage: 503 for an hour and a half'],
   ['http 503: Service Unavailable', true, 'a 5xx with a body is still the service failing'],
@@ -105,7 +105,7 @@ test.each(trouble)('isServerTrouble(%p) -> %p: %s', (err, want, why) => {
   expect(isServerTrouble(err), why).toBe(want)
 })
 
-// error text -> is it "no internet" (the network never reached us) rather than "Epoch is down".
+
 const noInternet: Array<[unknown, boolean, string]> = [
   ['нет связи (dns error: failed to lookup address information — адрес сервера не определился: проверь DNS, VPN и антивирус)', true, 'the name did not resolve'],
   ['нет связи (A socket operation was attempted to an unreachable network. (os error 10051))', true, 'Windows says the network is unreachable'],
@@ -126,7 +126,7 @@ test('пауза затвора узнаётся, чтобы не показыв
   expect(isBackoffError('http 503')).toBe(false)
 })
 
-// method, address -> is it a background route the gate may hold back. Player actions must never wait behind a pause.
+
 const routes: Array<[string, string, boolean, string]> = [
   ['POST', '/launcher/heartbeat', true, 'the online beat'],
   ['POST', '/friends/presence/heartbeat', true, 'the presence beat'],

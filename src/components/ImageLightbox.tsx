@@ -39,8 +39,8 @@ export async function savePictureTo(ref: PictureRef) {
   }
 }
 
-/// The same three actions wherever a picture is shown: the viewer's toolbar and
-/// its right-click menu must not drift apart.
+
+
 export function pictureMenuItems(ref: PictureRef): ContextItem[] {
   const items: ContextItem[] = [
     { id: 'copy', label: t('Копировать картинку'), icon: 'i-copy', onPick: () => void copyPictureTo(ref) },
@@ -102,8 +102,8 @@ export function ImageLightbox() {
 
   if (!src) return null
 
-  // Zooming out to the fit size must also drop the pan, otherwise the picture
-  // stays parked off-screen with no way to bring it back.
+  
+  
   const zoomTo = (next: number) => {
     const v = clamp(next)
     setScale(v)

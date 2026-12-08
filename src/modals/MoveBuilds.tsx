@@ -13,7 +13,7 @@ import { batchSummary, candidateMeta, confirmText, contentText, errorText, launc
 import type { RowResult } from '../lib/moves'
 import { tx, useT } from '../i18n'
 
-/** The auto-close checkbox is remembered between openings of the window. */
+
 const AUTO_CLOSE_KEY = 'm-move-close-source'
 const readAutoClose = () => {
   try {
@@ -29,10 +29,10 @@ const saveAutoClose = (on: boolean) => {
     console.warn('[move] the auto-close choice was not saved', e)
   }
 }
-/** How often the panel asks the core whether the source launcher is still open. */
+
 const BLOCKERS_POLL_MS = 2000
 
-/** The core copies and checks worlds and mods against the source; the build in the other launcher is never changed. */
+
 export function MovePanel() {
   const t = useT()
   const [list, setList] = useState<MoveCandidate[] | null>(null)
@@ -70,7 +70,7 @@ export function MovePanel() {
   const pathsKey = paths.join('\n')
   const gate = moveGate(blockers, autoClose)
 
-  // Whether the source launcher or a game from a picked build is open: the button wakes up once they close.
+  
   const askSeq = useRef(0)
   const askBlockers = (forPaths: string[]) => {
     const seq = ++askSeq.current
@@ -95,7 +95,7 @@ export function MovePanel() {
     }
   }, [pathsKey, busy])
 
-  // The select-all row: indeterminate when only some builds are picked.
+  
   const allRef = useRef<HTMLInputElement>(null)
   const somePicked = selected.length > 0 && !allPicked
   useEffect(() => {

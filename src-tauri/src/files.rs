@@ -1,5 +1,3 @@
-// Settings → «Файлы»: папка игры, кэш, бэкапы, место на диске, общее хранилище и Java.
-// Тонкий слой команд уже есть в lib.rs; здесь — то, что эти команды на самом деле делают.
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -103,7 +101,6 @@ fn running_builds() -> HashSet<String> {
         .unwrap_or_default()
 }
 
-// ---------------------------------------------------------------- cache
 
 fn cache_dirs() -> Vec<PathBuf> {
     let mut out = vec![data_dir().join("tmp"), data_dir().join("cache")];
@@ -132,7 +129,6 @@ pub fn clear_cache() -> u64 {
     freed
 }
 
-// ---------------------------------------------------------------- game folder
 
 fn copy_dir(from: &Path, to: &Path) -> Result<(), String> {
     fs::create_dir_all(to).map_err(|e| format!("Не удалось создать {}: {e}", to.display()))?;
@@ -198,8 +194,6 @@ fn move_game_root(old: &Path, new: &Path) -> Result<(), String> {
             }
         }
     }
-    // Папка уже существует и не пуста: сначала проверяем все имена, чтобы
-    // не перенести половину и не упереться в совпадение на середине.
     let entries: Vec<_> = fs::read_dir(old)
         .map_err(|e| e.to_string())?
         .flatten()
@@ -255,7 +249,6 @@ pub fn pick_game_dir() -> Option<String> {
         .map(|p| p.to_string_lossy().into_owned())
 }
 
-// ---------------------------------------------------------------- backups
 
 fn backups_root_file() -> PathBuf {
     data_dir().join("backups-root.txt")
@@ -302,7 +295,6 @@ pub fn reset_backups_root() -> Result<(), String> {
     }
 }
 
-// ---------------------------------------------------------------- profile folder
 
 #[tauri::command]
 pub fn open_profile_folder(name: String) -> Result<(), String> {
@@ -322,7 +314,6 @@ pub fn open_profile_folder(name: String) -> Result<(), String> {
     open_path(&dir)
 }
 
-// ---------------------------------------------------------------- disk usage
 
 #[derive(Default)]
 struct Seen {
@@ -556,7 +547,6 @@ pub async fn clean_old_logs(profile: Option<String>) -> Result<u64, String> {
         .map_err(|e| e.to_string())?
 }
 
-// ---------------------------------------------------------------- shared store
 
 #[derive(Default, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -738,7 +728,6 @@ pub async fn dedupe_gc() -> Result<u64, String> {
         .map_err(|e| e.to_string())
 }
 
-// ---------------------------------------------------------------- Java
 
 fn managed_java_dir() -> PathBuf {
     data_dir().join("java")
@@ -804,9 +793,6 @@ fn find_managed_java(major: Option<u32>) -> Option<PathBuf> {
     best.map(|(_, p)| p)
 }
 
-/// Только явный выбор игрока. Автопоиск (системная Java, скачанный рантайм)
-/// остаётся за `find_java` при запуске и не превращает «Сбросить» в кнопку,
-/// которая ничего не сбрасывает.
 fn default_java_path() -> Option<PathBuf> {
     crate::read_config()
         .get("defaultJava")

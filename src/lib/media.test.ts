@@ -27,7 +27,7 @@ beforeEach(() => {
   answer = () => ({})
 })
 
-// Вход → вердикт: окно просит файл, которого нет, — ядро один раз качает, адрес появляется, повторных просьб нет.
+
 test('файл качается один раз, сколько бы компонентов его ни просили', async () => {
   answer = (names) => Object.fromEntries(names.map((n) => [n, '/cache/' + n]))
   expect(media.mediaUrl('music/a.mp3')).toBeNull()
@@ -72,7 +72,7 @@ function useTick(): number {
   return media.useMediaStore.getState().tick
 }
 
-// Вход → вердикт: пока объекты не залиты на CDN, сборка идёт без MEDIA_REMOTE, и файлы лежат внутри неё.
+
 test('сборка без MEDIA_REMOTE: файлы внутри сборки, ядро не зовут и ничего не ждут', async () => {
   flag.__MEDIA_REMOTE__ = false
   answer = (names) => Object.fromEntries(names.map((n) => [n, '/cache/' + n]))
@@ -96,7 +96,7 @@ test('без определения флага (тесты, старые сбо�
   expect(media.mediaUrl('music/a.mp3')).toBe('/media/music/a.mp3')
 })
 
-// Н4 второго ревью: после сбоя компонент просит снова сам, а не ждёт пересоздания.
+
 test('askUntilHave повторяет просьбу, пока файла нет, и перестаёт, когда он появился или компонент ушёл', async () => {
   let asked = 0
   let have = false

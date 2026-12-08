@@ -1,5 +1,5 @@
-// Epoch account login by code: the launcher opens a epoch.net page in the browser and waits for confirmation (epochLoginPoll through the core).
-// The password is never typed into the launcher, the token stays in the core.
+
+
 import { create } from 'zustand'
 import { hasTauri } from '../ipc/tauri'
 import { epochLoginPoll, openUrl } from '../ipc/commands'
@@ -38,16 +38,16 @@ interface LoginState {
   hintText: string
   userCode: string
   verifyUrl: string
-  /** Grows with every finished sign-in: the same account again does not change the list. */
+  
   done: number
   set: (patch: Partial<LoginState>) => void
 }
 
 const idleLabel = (): string => t('Войти через аккаунт Epoch')
 
-// The browser does not always come up (no default browser, a portable build, a
-// second machine). Saying where the code goes turns a dead end into a two-step
-// login: epoch.net/auth/launcher has a field for exactly this code.
+
+
+
 const manualHint = (): string => t('Подтверди код на странице Epoch. Не открылась — зайди на epoch.net/auth/launcher и введи код там.')
 
 export const useLogin = create<LoginState>((set) => ({
@@ -61,7 +61,7 @@ export const useLogin = create<LoginState>((set) => ({
   set: (patch) => set(patch as LoginState),
 }))
 
-// The store is created before the dictionary arrives; an idle button follows the language once it does.
+
 useI18n.subscribe(() => {
   if (!useLogin.getState().webBusy) useLogin.getState().set({ webLabel: idleLabel() })
 })
@@ -75,11 +75,11 @@ let pollTimer: ReturnType<typeof setTimeout> | null = null
 let loginWatch: LoginWatch | null = null
 let loginFlow = 0
 
-/// A code lives 15 minutes on the server, and the server caps how many it hands
-/// out to one address. Every press of the button used to spend a fresh one, so a
-/// browser that did not come up, a wrong account or a second try burned the
-/// budget and the answer turned into 429. While the last code is still alive it
-/// is reused instead.
+
+
+
+
+
 let issued: { init: LauncherInit; deadline: number } | null = null
 
 const REUSE_MARGIN_MS = 30_000
@@ -117,8 +117,8 @@ function nickFromUser(user: LauncherUser): string {
   return local || 'Epoch'
 }
 
-/// The launcher holds one Epoch session, so a second sign-in takes the place of the
-/// first. Everything cached for the previous user has to go with it.
+
+
 function adoptUser(user: LauncherUser) {
   const id = (user && user.id) || ''
   const prev = localStorage.getItem(EPOCH_USER_KEY) || ''
@@ -127,8 +127,8 @@ function adoptUser(user: LauncherUser) {
   else localStorage.removeItem(EPOCH_USER_KEY)
 }
 
-/// A refusal by the rate limit is not a breakage: the same code still works, so
-/// the message says to wait instead of sending the player to reinstall.
+
+
 function loginStartError(e: unknown): string {
   const text = String(e)
   if (text.includes('429') || text.toLowerCase().includes('too many')) {
@@ -185,11 +185,11 @@ export async function startWebLogin(reopen = false) {
       return
     }
     issued = { init, deadline: Date.now() + Math.max(60, init.expiresInSec) * 1000 }
-    // Cancelled while the code was on its way: it is kept for the next try, the browser stays closed.
+    
     if (flow !== loginFlow) return
   }
 
-  // Show the code before touching the clipboard: the webview clipboard can hang.
+  
   useLogin.getState().set({
     userCode: init.userCode,
     verifyUrl: init.verifyUrl,
@@ -209,7 +209,7 @@ export async function startWebLogin(reopen = false) {
     if (pollTimer) clearTimeout(pollTimer)
     pollTimer = setTimeout(() => void poll(), loginPollDelayMs(!!loginWatch?.subscribed(), intervalMs))
   }
-  // The approval push only says "ask now"; the tokens still come from the poll itself.
+  
   const gate = pokeGate(
     () => polling,
     () => {
@@ -244,7 +244,7 @@ export async function startWebLogin(reopen = false) {
     if (r.status === 'ok') {
       const nick = nickFromUser(r.user)
       adoptUser(r.user)
-      // Сбой проверки сразу после входа оставлял «входа нет» до перезапуска — повторяем.
+      
       await refreshSessionState(3)
       const returning = epochEver()
       markEpochEver()

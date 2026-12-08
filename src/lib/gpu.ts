@@ -19,8 +19,8 @@ function stripNoise(name: string): string {
     .trim()
 }
 
-/// WebGL reports the adapter through ANGLE on Windows, so the useful model sits
-/// in the middle of "ANGLE (vendor, model, backend)".
+
+
 function unwrapAngle(raw: string): string {
   const m = raw.match(/^angle\s*\((.*)\)\s*$/i)
   if (!m) return raw

@@ -51,9 +51,9 @@ const compounds = (sel: string) =>
     .filter(Boolean)
     .map((c) => new Set((c.match(/\.[\w-]+/g) || []).map((x) => x.slice(1))))
 
-/// True when every element matched by `narrow` is also matched by `wide`:
-/// the compounds of `wide` appear in order inside `narrow` with the last ones
-/// aligned, and each carries a subset of the classes.
+
+
+
 const covers = (wide: string, narrow: string) => {
   if (wide === narrow) return false
   const w = compounds(wide)
@@ -74,10 +74,10 @@ const conflicts = (a: string, b: string) => a === b || a.startsWith(b + '-') || 
 
 const DENSITY_PREFIX = /^:root\[data-density="(compact|roomy)"\]\s*/
 
-/// A density rule outranks the base kit by two classes, so any base rule that
-/// refines the same element with an extra class silently loses its override.
-/// Every such pair has to be answered inside the density block or the modifier
-/// stops existing at that density.
+
+
+
+
 test('density overrides never outrank the base modifiers they cover', () => {
   const base = BASE_FILES.flatMap((f) => parse(read(f)))
   const density = parse(read(DENSITY_FILE))
@@ -106,9 +106,9 @@ const tsxFiles = (dir: string): string[] =>
     e.isDirectory() ? tsxFiles(join(dir, e.name)) : e.name.endsWith('.tsx') ? [join(dir, e.name)] : [],
   )
 
-/// Class sets that end up on one element: `className={'card build-card' + …}`
-/// means `.card` and `.build-card` compete on that node even though no selector
-/// ever writes them together.
+
+
+
 const classSets = (): Set<string>[] => {
   const root = fileURLToPath(new URL('..', import.meta.url))
   const out: Set<string>[] = []
@@ -125,9 +125,9 @@ const classSets = (): Set<string>[] => {
   return out
 }
 
-/// The kit relies on source order between two classes worn by the same element
-/// — `.build-card{padding:0}` after `.card{padding:20px}`. A density rule on the
-/// first class jumps ahead of both and the later one silently loses.
+
+
+
 test('density overrides never outrank a later class on the same element', () => {
   const base = BASE_FILES.flatMap((f) => parse(read(f))).map((r, i) => ({ ...r, order: i }))
   const density = parse(read(DENSITY_FILE))
@@ -170,8 +170,8 @@ test('density overrides never outrank a later class on the same element', () => 
   expect([...new Set(misses)].sort()).toEqual([])
 })
 
-/// Both densities have to move the same surfaces: a half-filled block leaves
-/// half the interface drawn at the other density's scale.
+
+
 test('compact and roomy cover the same components', () => {
   const density = parse(read(DENSITY_FILE))
   const targets = (mode: string) =>

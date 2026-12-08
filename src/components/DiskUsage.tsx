@@ -7,7 +7,7 @@ import { apiErrorText } from '../lib/apiError'
 import { showToast } from '../state/ui'
 import { t, useT } from '../i18n'
 
-/** Байты по-человечески: КБ, МБ, ГБ. */
+
 export function bytesText(b: number): string {
   if (b >= 1024 ** 3) return t('{n} ГБ', { n: (b / 1024 ** 3).toFixed(b < 10 * 1024 ** 3 ? 1 : 0) })
   if (b >= 1024 ** 2) return t('{n} МБ', { n: Math.round(b / 1024 ** 2) })
@@ -25,8 +25,8 @@ const parts = (): [keyof BuildUsage, string][] => [
   ['other', t('Прочее')],
 ]
 
-/// «Что съело 30 ГБ»: место каждой сборки по папкам. Подсчёт идёт в ядре в фоне, окно не ждёт его.
-/// Удалять отсюда можно только старые логи и отчёты о вылетах; миры и скриншоты — только открыть папку.
+
+
 export function DiskUsage() {
   const t = useT()
   const [usage, setUsage] = useState<Usage | null>(null)

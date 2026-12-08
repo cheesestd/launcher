@@ -1,9 +1,9 @@
-/** Лампы темы: цвета и ритм общие для гирлянды шапки. */
+
 type G = CanvasRenderingContext2D
 
 export const LAMP_COLORS = ['#ff5a4a', '#ffb43c', '#fff0c8', '#ff8a3a'] as const
 
-/** Закрашенный пиксельный круг. */
+
 export function disc(g: G, cx: number, cy: number, r: number) {
   const ri = Math.round(r)
   for (let dy = -ri; dy <= ri; dy++) {
@@ -12,7 +12,7 @@ export function disc(g: G, cx: number, cy: number, r: number) {
   }
 }
 
-/** Ореол ступенями: несколько вложенных кругов одного цвета с убывающей силой, складываются светом. */
+
 export function halo(g: G, x: number, y: number, r: number, color: string, power: number) {
   if (power <= 0.01) return
   const prev = g.globalAlpha
@@ -31,14 +31,14 @@ export function halo(g: G, x: number, y: number, r: number, color: string, power
   g.globalAlpha = prev
 }
 
-/** Яркость лампы гирлянды/ёлки: медленное «дыхание» и бегущая волна. Общая для всей темы. */
+
 export function lampPower(index: number, t: number): number {
   const breathe = 0.78 + 0.22 * Math.sin(t / 1400)
   const wave = 0.5 + 0.5 * Math.sin(t / 380 - index * 0.9)
   return breathe * (0.45 + 0.55 * wave * wave)
 }
 
-/** Тусклый вид лампы — тот же цвет, смешанный с ночью. */
+
 export function dimColor(hex: string, k: number): string {
   const n = parseInt(hex.slice(1), 16)
   const mix = (c: number, d: number) => Math.round(d + (c - d) * k)

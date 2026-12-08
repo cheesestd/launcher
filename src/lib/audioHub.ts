@@ -24,12 +24,7 @@ const browserClock: HubClock = {
   clear: (id) => clearTimeout(id as ReturnType<typeof setTimeout>),
 }
 
-/**
- * A running context keeps the output device open for the whole process, and on
- * macOS WebKit also pins the device to its small render buffer, which leaves
- * every other app's sound choppy. The context therefore runs only while
- * something is audible or explicitly leased, and is suspended once idle.
- */
+
 export function createAudioHub<C extends HubContext>(
   make: () => C | null,
   clock: HubClock = browserClock,

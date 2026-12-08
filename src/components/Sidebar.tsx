@@ -8,7 +8,7 @@ import { useGameNick } from '../state/gameNick'
 import { radioOn, useMusic } from '../state/music'
 import { BugPx } from './BugPx'
 
-// Окно отзыва открывают редко: его код — отдельный чанк.
+
 const FeedbackModal = lazy(() => import('./Feedback').then((m) => ({ default: m.FeedbackModal })))
 import { playSound, setSoundMode, soundMode, soundVolume } from '../lib/sound'
 import { writePref } from '../lib/prefs'
@@ -19,18 +19,9 @@ import type { ScreenId } from '../state/ui'
 import { preloadScreen } from '../screens/registry'
 import { useT } from '../i18n'
 
-/* Навигация как в Brawl Stars: у каждого раздела ровно один вход (владелец
-   23.09.2026: «всё дублируется»). В лобби вкладок нет — разделы живут на сцене,
-   здесь только кошелёк, настройки и аккаунт в углу. На остальных экранах —
-   шапка с «← Лобби» и ходом запуска. Имя компонента осталось Sidebar, чтобы не
-   трогать раскладку App.tsx. */
-/** Две квадратные кнопки лобби: звуки интерфейса и музыка (по умолчанию играет). */
-/**
- * Быстрый звук под шестерёнкой (владелец 12.10.2026: «музыку и звуки — в
- * настройки, но чтобы школьник нашёл»). Кнопок звука и музыки в полосе больше
- * нет: всё живёт в «Настройки → Звук», а навёл на шестерёнку — выключил или
- * убавил, не заходя.
- */
+
+
+
 function QuickSound() {
   const t = useT()
   const music = useMusic((s) => radioOn(s))
@@ -99,8 +90,8 @@ function QuickSound() {
   )
 }
 
-/** Вкладки хаба в верхней полосе: библиотека (во что играть) и ресурсы (каталог). */
-/** libLabel — «Мои сборки» в раскладке «Классика», где так же назван пункт панели. */
+
+
 export function Sidebar({ onNav }: { onNav: (s: ScreenId) => void }) {
   const t = useT()
   const screen = useUi((s) => s.screen)
@@ -108,7 +99,7 @@ export function Sidebar({ onNav }: { onNav: (s: ScreenId) => void }) {
   useAccounts()
   const acc = getAccount()
   const gameName = useGameNick((s) => s.name)
-  // The Epoch game profile has its own name, and that is what the server sees.
+  
   const inGameNick = acc && isEpochKind(acc.kind) && gameName ? gameName : acc ? acc.nick : ''
   const chipRef = useRef<HTMLDivElement>(null)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -128,7 +119,7 @@ export function Sidebar({ onNav }: { onNav: (s: ScreenId) => void }) {
 
   if (lobby) {
     return (
-      /* Лобби: справа вверху — аккаунт, отзыв и настройки. */
+      
       <>
       <header className="topbar is-lobby">
         <div className="lb-btns">
@@ -158,7 +149,7 @@ export function Sidebar({ onNav }: { onNav: (s: ScreenId) => void }) {
             </span>
             <Icon id="i-chev-d" />
           </div>
-          {/* Отзыв и баги — зелёный «жучок» между чатом и настройками (16:41). */}
+          {}
           <button
             className="lb-btn lb-fb"
             data-sound="open"
@@ -195,9 +186,7 @@ export function Sidebar({ onNav }: { onNav: (s: ScreenId) => void }) {
   }
 
   return (
-    /* Внутренние экраны: возврат в лобби и ход запуска; заголовок у экрана свой. */
     <header className="topbar">
-      {/* Счётчик вынесен на угол кнопки: внутри его срезает скругление. */}
       <span className="tb-back-wrap">
         <button
           className="tb-back"
@@ -210,12 +199,9 @@ export function Sidebar({ onNav }: { onNav: (s: ScreenId) => void }) {
           {topBack ? t('Назад') : t('Лобби')}
         </button>
       </span>
-      {/* «Библиотека | Ресурсы» — в самой верхней полосе, по центру
-          (владелец 24.09.2026, 17:24). */}
+      {}
       <div className="tb-right">
-        {/* Слот верхней полосы: хостинг ставит сюда действия,
-            на один уровень с «← Лобби» (владелец 25.09.2026: убрать крупный
-            заголовок, кошелёк — наверх). Экран заполняет его через TopbarPortal. */}
+        {}
         <span className="tb-slot" id="tbSlot" />
       </div>
     </header>

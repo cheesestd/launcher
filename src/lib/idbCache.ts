@@ -1,9 +1,4 @@
-/**
- * Долгий кэш больших ответов (каталог косметики 1,5 МБ, модели вещей) в IndexedDB.
- * Память живёт до закрытия лаунчера, а каждый запуск начинал с нуля и ждал
- * 3-12 секунд ответа каталога (жалоба 10.10.2026: «медленно надевается»).
- * Любая ошибка (приватный режим, квота, сорванная база) - просто промах кэша.
- */
+
 const DB = 'epoch-cache'
 const STORE = 'kv'
 
@@ -53,7 +48,7 @@ export async function idbSet<T>(key: string, value: T): Promise<void> {
   try {
     db.transaction(STORE, 'readwrite').objectStore(STORE).put({ at: Date.now(), value } satisfies CachedRow<T>, key)
   } catch {
-    // квота или закрытая база: кэш необязателен
+    
   }
 }
 
@@ -63,6 +58,6 @@ export async function idbDel(key: string): Promise<void> {
   try {
     db.transaction(STORE, 'readwrite').objectStore(STORE).delete(key)
   } catch {
-    // закрытая база: удалить не вышло — запись просто останется
+    
   }
 }

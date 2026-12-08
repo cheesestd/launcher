@@ -1,5 +1,5 @@
-// List of all core commands the UI calls (invoke). Only the calls and the answer types are here.
-// Account tokens stay in the core. The UI gets only the result (epochApi adds the token on the core side).
+
+
 import { showToast } from '../state/ui'
 import { tauri } from './tauri'
 import { t, tx } from '../i18n'
@@ -39,7 +39,7 @@ export interface ModFile {
   loaders?: string[]
   size: number
   scanned: boolean
-  /** Когда файл появился в сборке, секунды Unix (новое ядро). */
+  
   added?: number
   locked?: boolean
   tags?: string[]
@@ -50,7 +50,7 @@ export interface ModFile {
 export interface ScanResult {
   scanned: number
   identified: number
-  // Recognised by hash on Modrinth and by fingerprint on CurseForge
+  
   modrinth: number
   curseforge: number
   items: ModFile[]
@@ -82,7 +82,7 @@ export interface FoundInstance {
   loader: string
   path: string
   source: string
-  /** Prism, MultiMC или Modrinth App: сборку можно перенести целиком. */
+  
   movable?: boolean
 }
 
@@ -126,23 +126,23 @@ export interface ProfileSettings {
   gpu?: GpuPref
   ramMb?: number
   autoTune?: boolean
-  /** Class archive of the game's JVM: on unless false; `cdsBroken` is the mark of a launch the JVM refused it on. */
+  
   cds?: boolean
   cdsBroken?: boolean
   catalogPackSlug?: string
   catalogPackVersion?: string
-  /** sha512 of the published archive the build was installed from; empty for builds installed before it was kept. */
+  
   catalogPackSha512?: string
-  /** Non-empty when a review candidate is installed instead of the published version. */
+  
   catalogPackReviewFile?: string
   modpackSlug?: string
-  /** Memory the build's author asked for, before it was capped by this machine. */
+  
   authorRamMb?: number
   authorJavaMajor?: number
-  /** The author asked that no mods are added to this build. */
+  
   authorLocked?: boolean | null
   javaVendor?: JavaVendorId
-  /** Jars the imported archive carried as plain files; cleared once the player looked. */
+  
   embeddedJars?: string[] | null
 }
 
@@ -199,13 +199,13 @@ type CoreFailureReporter = (cmd: string, err: unknown, args?: Record<string, unk
 
 let coreFailureReporter: CoreFailureReporter | null = null
 
-// Registered from lib/crash.ts rather than imported: crash.ts sends its report
-// through this very wrapper, and a direct import would close a module cycle.
+
+
 export const onCoreFailure = (fn: CoreFailureReporter | null) => {
   coreFailureReporter = fn
 }
 
-/** Общий вызов ядра: и для модулей команд вне этого файла (ipc/modTools.ts). */
+
 export const invoke = <T>(cmd: string, args?: Record<string, unknown>): Promise<T> => {
   const T = tauri()
   if (!T) return Promise.reject(new Error('no tauri'))
@@ -265,16 +265,16 @@ export const backupWorld = (profile: string, folder: string) =>
 
 export const listBackups = (profile: string) => invoke<string[]>('list_backups', { profile })
 
-/// Empty `file` with a non-empty `mismatch` means nothing fits the build: the
-/// mismatch text lists the versions the project does ship.
+
+
 export interface ContentInstall {
   file: string
   mismatch: string
   warning: string
 }
 
-/// One project the resolver decided about. `problem` is filled only for
-/// dependencies nothing compatible was found for.
+
+
 export interface DepNode {
   source: 'modrinth' | 'curseforge' | 'epoch'
   project_id: string
@@ -406,11 +406,7 @@ export const cfFiles = (modId: number, gameVersion = '') =>
 export const cfInstallWorld = (modId: number, profile: string, force = false) =>
   invoke<WorldInstall>('cf_install_world', { modId, profile, force })
 
-/**
- * Файл каталога Epoch (мод, пак, шейдер, дата-пак, карта) в сборку. Ссылку —
- * подписанную для платного — ядро берёт само: webview называет только сборку,
- * материал и id файла.
- */
+
 export const installCatalogFile = (
   profile: string,
   kind: string,
@@ -483,7 +479,7 @@ export interface DiscordStatus {
   app_id: string
   last_error: string
   last_activity: string
-  /** Discord account the activity is shown on; empty when nothing is shown. */
+  
   userId: string
 }
 
@@ -508,7 +504,7 @@ export const duplicateProfile = (name: string) => invoke<Profile[]>('duplicate_p
 export const exportMrpack = (profile: string, name: string, version: string, description: string) =>
   invoke<string>('export_mrpack', { profile, name, version, description })
 
-/** Своя сборка → архив `.mrpack` в корень сервера хостинга; возвращает имя архива. */
+
 export const hostingSendBuild = (profile: string, serverId: string) =>
   invoke<string>('hosting_send_build', { profile, serverId })
 
@@ -558,8 +554,8 @@ export const importInstance = (path: string, name: string, version: string, load
 export const importPackFile = (path?: string) => invoke<Profile>('import_pack_file', { path: path || null })
 
 export const importDroppedPack = (id: number) => invoke<Profile>('import_dropped_pack', { id })
-/// Установка из каталога Epoch. Вебвью называет материал и файл, адрес файла
-/// ядро узнаёт у API само (engine/content/epoch.rs).
+
+
 export interface CatalogInstallReq {
   slug: string
   title: string
@@ -586,14 +582,14 @@ export interface CatalogInstall {
 
 export const catalogInstall = (req: CatalogInstallReq) => invoke<CatalogInstall>('catalog_install', { req })
 
-/// Материал каталога с зависимостями по плану API (engine/content/epoch_plan.rs).
+
 export interface CatalogPlanReq {
   slug: string
   title: string
   icon?: string
   profile: string
   kind: string
-  /// Необязательные зависимости, отмеченные человеком (slug каталога).
+  
   optional?: string[]
 }
 
@@ -622,12 +618,12 @@ export const installModpack = (slug: string) => invoke<Profile>('install_modpack
 export const installModpackVersion = (slug: string, versionId: string) =>
   invoke<Profile>('install_modpack_version', { slug, versionId })
 
-/** Готовая сборка каталога Epoch: ставится только отсюда, файла в вебе нет. */
+
 export const installCatalogPack = (slug: string) => invoke<Profile>('install_catalog_pack', { slug })
 
-/** The core resolves pack, version and file from the build's settings: the webview names only the build. */
+
 export const updateCatalogPack = (profile: string) => invoke<Profile>('update_catalog_pack', { profile })
-/** Card icon and content protection onto an installed catalogue build; true when something changed. */
+
 export const syncCatalogPack = (profile: string) => invoke<boolean>('sync_catalog_pack', { profile })
 export const protectedBuilds = () => invoke<string[]>('protected_builds')
 
@@ -655,10 +651,7 @@ export interface PackCandidate {
   launchChecked: { ok: boolean; at: string } | null
 }
 
-/**
- * Версия сборки, которая ждёт проверки. Для всех, кроме проверяющих, ответ
- * пустой — кнопка появляется только у них, и не потому, что мы её прячем.
- */
+
 export const packReviewCandidate = (slug: string) =>
   invoke<{ slug: string; title?: string; candidate: PackCandidate | null }>('pack_review_candidate', { slug })
 
@@ -671,19 +664,19 @@ export interface PackReviewItem {
   launchChecked: { ok: boolean; at: string } | null
 }
 
-/** Что ждёт проверки лично у меня. У игрока список пустой. */
+
 export const packReviewQueue = () => invoke<PackReviewItem[]>('pack_review_queue')
 
-/** Поставить версию с проверки: запустить её и есть вся работа проверяющего. */
+
 export const installPackCandidate = (slug: string) =>
   invoke<Profile>('install_pack_candidate', { slug })
 
-/** Активация ключа доступа к платной сборке. */
+
 export const packBuyUrl = (slug: string) => invoke<string>('pack_buy_url', { slug })
 export const redeemPackKey = (slug: string, code: string) =>
   invoke<{ ok: boolean; already: boolean }>('redeem_pack_key', { slug, code })
 
-/** Признак отказа по доступу: по нему открывается окно ввода ключа. */
+
 export const PACK_ACCESS_PREFIX = 'pack-access: '
 
 export interface MigrateItem {
@@ -728,7 +721,7 @@ export const installVersion = (
   allowMismatch = false,
 ) => invoke<ContentInstall>('install_version', { project, versionId, profile, kind, allowMismatch })
 
-// Names the account to play as; the core resolves the credentials itself.
+
 export interface LaunchAuth {
   kind: 'offline' | 'microsoft' | 'epoch'
   accountId?: string
@@ -736,24 +729,24 @@ export interface LaunchAuth {
   xuid?: string
 }
 
-/// What the core answers to Play: "started" is a new game process. The others are not launches:
-/// "focused" (that build is running and its window came forward), "running" (running, nothing to
-/// raise), "starting" (its first start is still under way).
+
+
+
 export type LaunchOutcome = 'started' | 'focused' | 'running' | 'starting'
 
-/// `prepMs`: time between the click and this call, for the timing the core reports.
+
 export const launchGame = (version: string, nick: string, fabric: boolean, ramMb: number, auth: LaunchAuth, prepMs?: number) =>
   invoke<string>('launch_game', { version, nick, fabric, ramMb, auth, prepMs })
 
-/// Play on a build that is already running: its window comes forward and the outcome ("focused" or
-/// "running") comes back, or null when the core does not have that game (Play goes the usual way).
+
+
 export const raiseRunning = (profile: string) => invoke<string | null>('raise_running', { profile })
 
 export const launchProfile = (profile: string, nick: string, ramMb: number, auth: LaunchAuth, prepMs?: number) =>
   invoke<string>('launch_profile', { profile, nick, ramMb, auth, prepMs })
 
-/// What preparing a build ahead of Play found (engine/game/pipeline/warm.rs): `ready` — Play
-/// starts the game at once; `cold` — something must be downloaded first; `skipped` — not now.
+
+
 export interface WarmOutcome {
   state: 'ready' | 'cold' | 'skipped'
   why: string
@@ -761,7 +754,7 @@ export interface WarmOutcome {
   missingDeps: number
 }
 
-/// Prepares the build for Play without starting it and without downloading the game.
+
 export const warmLaunch = (profile: string, auth?: LaunchAuth) => invoke<WarmOutcome>('warm_launch', { profile, auth })
 
 export const listContent = (profile: string, kind: string) =>
@@ -790,10 +783,10 @@ export const listWorldInstalls = (profile: string) => invoke<string[]>('list_wor
 
 export const listWorlds = (profile: string) => invoke<WorldEntry[]>('list_worlds', { profile })
 
-/** Desktop shortcut to the build or one of its worlds/servers; returns the file path. */
+
 export const createBuildShortcut = (profile: string, world: string | null = null, server: string | null = null) =>
   invoke<string>('create_build_shortcut', { profile, world, server })
-/** A epoch://launch link carries a key only shortcuts made here hold. */
+
 export const shortcutTrusted = (key: string, profile: string, quickplay: string | null) =>
   invoke<boolean>('shortcut_trusted', { key, profile, quickplay })
 
@@ -808,29 +801,29 @@ export interface FpsBoostState {
   video: boolean
   vanilla: boolean
   stale: boolean
-  /** False for a catalogue pack that starts by its own description: the author tuned it. */
+  
   applicable?: boolean
-  /** The player picked VulkanMod over Sodium for the renderer. */
+  
   vulkan?: boolean
-  /** VulkanMod exists for this loader, game version and system. */
+  
   vulkanAvailable?: boolean
-  /** Shaders are on: Iris needs Sodium, so VulkanMod cannot be picked. */
+  
   vulkanBlocked?: boolean
 }
 
 export const fpsBoostState = (profile: string) => invoke<FpsBoostState>('fps_boost_state', { profile })
 
-/** video — options.txt под железо (lib/perfTier.ts); без него ядро ставит общий набор. */
+
 export const setFpsBoost = (profile: string, on: boolean, keepOptions = false, video?: [string, string][], vulkan?: boolean) =>
   invoke<FpsBoostState>('set_fps_boost', { profile, on, keepOptions, video: video ?? null, vulkan: vulkan ?? null })
 
 export interface ShadersState {
   enabled: boolean
-  /** The loader takes shader mods at all (Fabric, Quilt, Forge, NeoForge). */
+  
   supported: boolean
-  /** False for a catalogue pack whose author tuned its graphics. */
+  
   applicable: boolean
-  /** OptiFine is in the build: Iris and Sodium crash next to it. */
+  
   optifine: boolean
   pack: string
 }
@@ -844,26 +837,26 @@ export interface PackContents {
   mods: { name: string; size: number }[]
   resourcepacks: { name: string; size: number }[]
   shaderpacks: { name: string; size: number }[]
-  /** Files the archive carries itself: configs, worlds, own jars. */
+  
   bundled: number
   totalBytes: number
 }
 
-/** What a Modrinth modpack holds, read before it is installed. */
+
 export const modpackContents = (slug: string, versionId: string | null = null) =>
   invoke<PackContents>('modpack_contents', { slug, versionId })
-/** What a Epoch catalogue pack holds, from its archive's table of contents (needs a Epoch sign-in). */
+
 export const catalogPackContents = (slug: string) => invoke<PackContents>('catalog_pack_contents', { slug })
 
-/** The .mrpack a hosting server's owner uploaded: the core downloads it from the API and keeps it only if sha512 and size match. */
+
 export const installServerPackFile = (serverId: string, sha512: string, size: number, name: string) =>
   invoke<Profile>('install_server_pack_file', { serverId, sha512, size, name })
 
-/** One of a hosting server's own mods the player approved: downloaded from the API into the build's mods/, kept only if sha512 and size match. */
+
 export const installServerModFile = (profile: string, serverId: string, sha512: string, size: number, fileName: string, ticket: string) =>
   invoke<string>('install_server_mod_file', { profile, serverId, sha512, size, fileName, ticket })
 
-/** What a build shares with the other builds that share the same thing. */
+
 export interface CommonShare {
   options: boolean
   servers: boolean
@@ -876,40 +869,40 @@ export const setCommonShare = (profile: string, share: CommonShare) => invoke<Co
 export const setShaders = (profile: string, on: boolean) => invoke<ShadersState>('set_shaders', { profile, on })
 
 export interface FpsRecord {
-  /** Средний FPS сессии: отчёты мода раз в 5 с, только в мире и с окном игры впереди. */
+  
   avg: number
-  /** Средний самой медленной двадцатой части отчётов — так ощущаются подлагивания. */
+  
   low: number
   minutes: number
   preset: string | null
-  /** Unix-секунды конца сессии. */
+  
   at: number
 }
 
 export interface GfxPresetState {
   preset: string | null
-  /** 'own' — выбран у сборки, 'global' — взят из общего выбора. */
+  
   source: string | null
-  /** Выбор игрока для сборки, применится перед запуском: id, 'auto' (под ПК), 'none' (не трогать) или null (как в общих настройках). */
+  
   want: string | null
   canRevert: boolean
   applicable: boolean
-  /** Игра эту сборку ещё не запускала: новая сборка, её берёт общий выбор. */
+  
   fresh: boolean
-  /** Загрузчик держит моды-ускорители. */
+  
   mods: boolean
-  /** Шейдеры ставятся на этот загрузчик, и ядро видит дискретную карту (или не может сказать). */
+  
   shadersOk: boolean
   lastFps: FpsRecord | null
   beforeFps: FpsRecord | null
   skipped: string[]
-  /** Драйвер, на котором Sodium не запускается (Sodium wiki): Sodium не ставим, предлагаем сайт производителя. */
+  
   driver: DriverIssue | null
-  /** Пресет поставлен для ноутбука на батарее: ступень ниже и 60 FPS. */
+  
   battery: boolean
-  /** Поставлен из «Авто»: у мода Epoch включена авто-дальность. */
+  
   auto: boolean
-  /** Игрок менял графику пресета в игре — ступень «Своя», лаунчер её не перезаписывает. */
+  
   custom: boolean
 }
 
@@ -923,17 +916,17 @@ export const gpuDriverIssue = () => invoke<DriverIssue | null>('gpu_driver_issue
 
 export const gfxPresetState = (profile: string) => invoke<GfxPresetState>('gfx_preset_state', { profile })
 
-/** video — options.txt уровня под экран (lib/gfxPresets.ts); ядро пропускает только графические ключи. */
-/** auto — выбран «Авто»: ядро включит авто-дальность в профиле мода (epoch-perf.json). */
+
+
 export const applyGfxPreset = (profile: string, preset: string, video?: [string, string][], source: 'own' | 'global' = 'own', battery = false, auto = false) =>
   invoke<GfxPresetState>('apply_gfx_preset', { profile, preset, video: video ?? null, source, battery, auto })
 
 export const revertGfxPreset = (profile: string) => invoke<GfxPresetState>('revert_gfx_preset', { profile })
 
-/** Сыгранные сборки без выбора графики — для кнопки «Оптимизировать мои сборки (N)». */
+
 export const gfxUnchosenBuilds = () => invoke<string[]>('gfx_unchosen_builds')
 
-/** Выбор на странице сборки: сохраняется сразу, ставится перед следующим запуском. null — как в общих настройках. */
+
 export const chooseGfxPreset = (profile: string, preset: string | null) =>
   invoke<GfxPresetState>('choose_gfx_preset', { profile, preset })
 
@@ -942,8 +935,8 @@ export type ApiMarket = 'RU' | 'EN'
 export const epochApi = <T = unknown>(path: string, method: string, body?: unknown, market?: ApiMarket, lang?: string, tz?: string) =>
   invoke<T>('epoch_api', { path, method, body: body === undefined ? null : body, market: market ?? null, lang: lang ?? null, tz: tz ?? null })
 
-/// Raw bytes to a hosting upload route; the token is added by the core. `id` ties the progress events
-/// (`remote-upload-progress`) to this call.
+
+
 export const epochUploadRaw = (path: string, method: string, id: string, bytes: Uint8Array) => {
   const T = tauri()
   if (!T) return Promise.reject(new Error('no tauri'))
@@ -958,7 +951,7 @@ export interface EpochLoginPoll {
   channel?: string
 }
 
-// The issued tokens stay in the core vault; only the signed-in user comes back.
+
 export const epochLoginPoll = (deviceCode: string) => invoke<EpochLoginPoll>('epoch_login_poll', { deviceCode })
 
 export const epochLogout = () => invoke<void>('epoch_logout')
@@ -982,7 +975,7 @@ export const msDeviceStart = () => invoke<DeviceStart>('ms_device_start')
 
 export const mcTextures = (query: string) => invoke<McTextures>('mc_textures', { query })
 
-// Binds the tokens the core kept from the finished login to the account row.
+
 export const msSessionCommit = (deviceCode: string, accountId: string) =>
   invoke<void>('ms_session_commit', { deviceCode, accountId })
 
@@ -1075,11 +1068,11 @@ export interface LaunchHooks {
   env: Record<string, string>
 }
 export const launchHooks = (profile: string) => invoke<LaunchHooks>('launch_hooks', { profile })
-/// Resolves false when the player declined the native confirmation.
+
 export const setLaunchHooks = (profile: string, hooks: LaunchHooks) => invoke<boolean>('set_launch_hooks', { profile, hooks })
 
 export const backupsRootDir = () => invoke<string | null>('backups_root_dir')
-/// Null when the player closed the folder picker.
+
 export const pickBackupsRoot = () => invoke<string | null>('pick_backups_root')
 export const resetBackupsRoot = () => invoke<void>('reset_backups_root')
 
@@ -1104,10 +1097,10 @@ export interface MusicAdded {
   too_big: string[]
 }
 
-/// Большие медиафайлы из кэша ядра: имя из media/manifest.json → путь на диске.
+
 export const mediaReady = () => invoke<Record<string, string>>('media_ready')
 
-/// Скачать указанные файлы (имя с `/` на конце — всё под ним) и вернуть пути всего, что лежит в кэше из названного.
+
 export const mediaFetch = (names: string[]) => invoke<Record<string, string>>('media_fetch', { names })
 
 export const musicTracks = () => invoke<MusicTrackFile[]>('music_tracks')
@@ -1129,7 +1122,7 @@ export const uiSounds = () => invoke<UiSoundFile[]>('ui_sounds')
 
 export const downloadUiSounds = () => invoke<UiSoundFile[]>('download_ui_sounds')
 
-/** The game's ten block-breaking frames as PNG data URLs; empty when no installed version has them. */
+
 export const breakingStages = () => invoke<string[]>('breaking_stages')
 
 export const quickPlay = (
@@ -1164,7 +1157,7 @@ export interface MilliOptionsReport {
   shader: boolean
 }
 
-/** Настройки сборки Милли: options.txt (белый список) и включённый шейдер. Ядро без команды — ошибка «not found». */
+
 export const applyMilliOptions = (
   profile: string,
   options: Record<string, string>,
@@ -1197,19 +1190,19 @@ export const setProfileJavaMajor = (profile: string, major: number | null) =>
   invoke<string>('set_profile_java_major', { profile, major })
 
 export const scanImports = () => invoke<FoundInstance[]>('scan_imports')
-/** Offline nick from TLauncher's files; null when TLauncher left none. */
+
 export const tlauncherNick = () => invoke<string | null>('tlauncher_nick')
 export const planMoves = () => invoke<MoveCandidate[]>('plan_moves')
 export const moveInstance = (path: string) => invoke<MoveOutcome>('move_instance', { path })
-/** What keeps the picked builds from moving: their launcher (`game: false`, may be closed for the player) or a game from one of them. */
+
 export interface MoveBlocker {
   label: string
   game: boolean
 }
 export const moveBlockers = (paths: string[]) => invoke<MoveBlocker[]>('move_blockers', { paths })
-/** Asks the source launchers to quit and waits up to 10 s; returns those still running. */
+
 export const closeMoveSources = (paths: string[]) => invoke<string[]>('close_move_sources', { paths })
-/** «Выбрать папку» в импорте: выбор папки и сборки в ней. null — диалог закрыли. */
+
 export const pickImportDir = () => invoke<FoundInstance[] | null>('pick_import_dir')
 
 export const setProfileGroup = (name: string, group: string) =>
@@ -1220,8 +1213,8 @@ export const setProfileIcon = (name: string, icon: string) =>
 
 export const pickProfileCover = (profile: string) =>
   invoke<Profile[] | null>('pick_profile_cover', { profile })
-// Cover for a build that does not exist yet: the New build dialog gets the
-// image before there is a profile. null — the picker was dismissed.
+
+
 export const pickCoverImage = () => invoke<string | null>('pick_cover_image')
 
 
@@ -1241,7 +1234,7 @@ export interface DependentMod {
   title: string
 }
 
-/** Мод, который собираются выключить, и включённые моды, которым он нужен. */
+
 export interface ModDependents {
   name: string
   title: string
@@ -1249,19 +1242,19 @@ export interface ModDependents {
 }
 
 
-/** Ход поиска мода-виновника вылета (ядро: engine/content/bisect.rs). */
+
 export interface BisectView {
   profile: string
   phase: 'test' | 'found' | 'stuck' | 'notMods'
   step: number
   suspects: number
   runsLeft: number
-  /** Сколько модов сейчас выключено на время проверки. */
+  
   off: number
   culprit: DependentMod | null
-  /** Виновник подтверждён запуском без него одного. */
+  
   verified: boolean
-  /** Оставшиеся подозреваемые, когда дальше не сузить. */
+  
   left: DependentMod[]
 }
 
@@ -1293,13 +1286,13 @@ export interface CrashEntry {
   file: string
   message: string
   details: string
-  /** freeze — сторож интерфейса (не паника), page — страница окна не поднялась, panic — паника ядра. Старое ядро поля не шлёт. */
+  
   kind?: 'freeze' | 'page' | 'panic'
 }
 
 export const appVersion = () => invoke<string>('app_version')
 export const rememberInstallId = (id: string) => invoke<void>('remember_install_id', { id })
-/** Запуск вместе с системой: включён ли и включить/выключить (ответ — итог). */
+
 export const autostartState = () => invoke<boolean>('autostart_state')
 export const autostartSet = (on: boolean) => invoke<boolean>('autostart_set', { on })
 
@@ -1320,11 +1313,11 @@ export interface DeviceSpecs {
 
 export const deviceSpecs = () => invoke<DeviceSpecs>('device_specs')
 
-/// "ssd", "hdd" or "unknown": the drive under the games folder, read by the core.
+
 export const diskKind = () => invoke<string>('disk_kind')
 
-/// Why the webview's render process died last time, reported once by the page
-/// that came back after it.
+
+
 export interface WebviewFailure {
   kind: string
   reason: string
@@ -1337,12 +1330,12 @@ export const takeWebviewFailure = () => invoke<WebviewFailure | null>('take_webv
 
 export const setWebviewLowMemory = (on: boolean) => invoke<void>('set_webview_low_memory', { on })
 
-// Flatpak builds are updated by flatpak itself, so the in-app channel is hidden.
+
 export const isFlatpak = () => invoke<boolean>('is_flatpak')
 
 
-// Fallback update path over the same signed manifest, used when the updater
-// plugin can neither check nor install.
+
+
 export interface FallbackUpdate {
   version: string
   notes: string
@@ -1350,9 +1343,9 @@ export interface FallbackUpdate {
   file: string
   signature: string
   source: string
-  /** CDN-зеркало тех же байтов, когда url ведёт в релиз на GitHub. */
+  
   mirror?: string
-  /** Манифест назвал релиз срочным: его не откладывают до выхода. */
+  
   critical?: boolean
 }
 
@@ -1367,7 +1360,7 @@ export const updateFallbackCheck = () => invoke<FallbackUpdate | null>('update_f
 export const updateNotes = () => invoke<FallbackUpdate | null>('update_notes')
 
 export const updateFallbackStage = (skipDelta = false) => invoke<FallbackInstall | null>('update_fallback_stage', { skipDelta })
-/** Обновление, которое ядро уже скачало и проверило: лежит на диске, окно его не теряет. */
+
 export const updateStaged = () => invoke<FallbackInstall | null>('update_staged')
 
 export interface DeltaStaged {
@@ -1377,7 +1370,7 @@ export interface DeltaStaged {
   fullBytes: number
 }
 
-/// Обновление патчем от установленного exe (Windows). null — патча нет или он не вышел: качать обычным путём.
+
 export const updateDeltaStage = () => invoke<DeltaStaged | null>('update_delta_stage')
 
 export const updateFallbackRun = (path: string, restart = true) =>
@@ -1392,9 +1385,9 @@ export const uiPrefs = () => invoke<Record<string, string>>('ui_prefs')
 
 export const setUiPref = (key: string, value: string) => invoke<void>('set_ui_pref', { key, value })
 
-// Liveness signal: without it the core treats the window as blank and restarts it
-// with a clean WebView2 profile, then without the GPU. Must be called once the UI
-// actually mounted, not from main. `emergency`: the window runs without the GPU.
+
+
+
 export interface PageMode {
   emergency: boolean
 }
@@ -1407,7 +1400,7 @@ export const clearCrashes = () => invoke<void>('clear_crashes')
 export const hostConsoleStart = (id: string) => invoke<void>('host_console_start', { id })
 export const hostConsoleStop = () => invoke<void>('host_console_stop')
 
-// Server files need an authenticated request the webview cannot make.
+
 export const hostDownload = (id: string, path?: string) =>
   invoke<string | null>('host_download', { id, path: path ?? null })
 export const hostUpload = (id: string, dir: string) => invoke<string | null>('host_upload', { id, dir })
@@ -1446,7 +1439,7 @@ export interface SkinDiagServer {
   skinReadable?: boolean
   capeReadable?: boolean
 }
-// The account route: what a vanilla build depends on entirely.
+
 export interface SkinDiagSession {
   ok: boolean
   agent: boolean
@@ -1457,8 +1450,8 @@ export interface SkinDiagSession {
   domainOk?: boolean
   textureOk?: boolean
 }
-// What the launcher can put right by itself, and in which build: the report
-// names it so the modal offers one button instead of a route into settings.
+
+
 export interface SkinDiagFix {
   action: 'enable_mod'
   build: string
@@ -1476,7 +1469,7 @@ export interface SkinDiag {
 export const skinDiagnose = (nick: string, online: boolean, kind: string) =>
   invoke<SkinDiag>('skin_diagnose', { nick, online, kind })
 
-// Textures live on disk: localStorage hit the webview quota and lost them silently.
+
 export interface TextureEntry {
   file: string
   name: string
@@ -1492,10 +1485,10 @@ export const listTextures = (kind: TextureKind) => invoke<TextureEntry[]>('list_
 export const saveTexture = (kind: TextureKind, name: string, data: string, slim: boolean) =>
   invoke<TextureEntry[]>('save_texture', { kind, name, data, slim })
 
-// Downloaded by the core: the webview CSP blocks third-party hosts.
+
 export const fetchTexture = (url: string) => invoke<string>('fetch_texture', { url })
 
-// Returns the chosen path, or null when the save dialog was dismissed.
+
 export const exportPng = (name: string, data: string) => invoke<string | null>('export_png', { name, data })
 
 export const deleteTexture = (kind: TextureKind, file: string) =>
@@ -1504,7 +1497,7 @@ export const deleteTexture = (kind: TextureKind, file: string) =>
 export const setTextureSlim = (kind: TextureKind, file: string, slim: boolean, manual: boolean) =>
   invoke<TextureEntry[]>('set_texture_slim', { kind, file, slim, manual })
 
-// Served from the core cache, which survives restarts and rate-limits upstream.
+
 export const headAvatar = (nick: string, size?: number) => invoke<string>('head_avatar', { nick, size })
 
 export const cacheSize = () => invoke<number>('cache_size')
@@ -1515,7 +1508,7 @@ export const hideToTray = () => invoke<void>('hide_to_tray')
 export const mainWindowVisible = () => invoke<boolean>('main_window_visible')
 export const showFromTray = () => invoke<void>('show_from_tray')
 export const setRestoreOnExitNative = (on: boolean) => invoke<void>('set_restore_on_exit', { on })
-/** Destroys the main window and its WebView2 (tray, game); `hold` parks it while page-only work runs. */
+
 export const unloadMainWindow = (reason: 'tray' | 'game', hold: 'install' | 'call' | 'launch' | null, screen: string | null) =>
   invoke<void>('unload_main_window', { reason, hold, screen })
 export interface WindowResume {
@@ -1523,12 +1516,12 @@ export interface WindowResume {
   screen: string | null
   links: string[]
 }
-/** A rebuilt window asks once what to come back to. */
+
 export const takeWindowResume = () => invoke<WindowResume>('take_window_resume')
-/** The core repeats the last presence beat while the game runs without a window. */
+
 export const rememberBeat = (path: '/friends/presence/heartbeat' | '/launcher/heartbeat', body: unknown) =>
   invoke<void>('remember_beat', { path, body })
-/** The launcher beat over the core's own socket; "http" means it has to go the old way. */
+
 export const realtimeBeat = (body: unknown) => invoke<'sent' | 'same' | 'http'>('realtime_beat', { body })
 export const setTrayLastBuild = (build: string) => invoke<void>('set_tray_last_build', { build })
 
@@ -1541,7 +1534,7 @@ export interface OverlayCard {
   ts: number
   kind?: 'msg' | 'online' | 'play' | 'streak'
   nicks?: string[]
-  // Where a click on the card should land; without it the card is just a notice.
+  
   open?: 'chat' | 'room' | 'friends' | 'call' | 'daily'
 }
 export const overlayState = () => invoke<OverlayState>('overlay_state')
@@ -1563,7 +1556,7 @@ export const realtimeRelay = (payload: unknown) => invoke<void>('realtime_relay'
 export const realtimeRelayState = () => invoke<RealtimeRelayState>('realtime_relay_state')
 
 
-// ---- Shared file store across builds ----
+
 
 export interface DedupReport {
   files: number
@@ -1575,7 +1568,7 @@ export interface DedupReport {
   note?: string
 }
 
-/** Место одной сборки по папкам, байты. Общие файлы хранилища — в `shared`, в `total` не входят. */
+
 export interface BuildUsage {
   name: string
   total: number
@@ -1588,18 +1581,18 @@ export interface BuildUsage {
   shaderpacks: number
   other: number
   shared: number
-  /** Столько освободит «Удалить старые логи» в этой сборке. */
+  
   oldLogs: number
 }
 
 export interface DiskUsage {
-  /** Самые тяжёлые первыми. */
+  
   builds: BuildUsage[]
-  /** Файлы общего хранилища, каждый один раз. */
+  
   shared: number
-  /** Сэкономлено общим хранилищем. */
+  
   saved: number
-  /** Версии, библиотеки, ресурсы игры и остальное вне сборок. */
+  
   game: number
 }
 
@@ -1608,7 +1601,7 @@ export const dedupeScan = () => invoke<DedupReport>('dedupe_scan')
 export const dedupeRun = () => invoke<DedupReport>('dedupe_run')
 export const dedupeGc = () => invoke<number>('dedupe_gc')
 
-// ---- Auto-tuned memory and JVM flags ----
+
 
 export interface Tuning {
   ramMb: number
@@ -1622,17 +1615,17 @@ export interface Tuning {
 
 export const tuneProfile = (profile: string) => invoke<Tuning>('tune_profile', { profile })
 export const setAutoTune = (profile: string, on: boolean) => invoke<void>('set_auto_tune', { profile, on })
-/** Auto memory for every build at once; off, a build without its own memory gets half the machine. */
+
 export const autoTuneGlobal = () => invoke<boolean>('auto_tune_global')
 export const setAutoTuneGlobal = (on: boolean) => invoke<void>('set_auto_tune_global', { on })
-/** Memory of the build in MB, 0 for auto: the one value the launch takes. */
+
 export const setProfileRam = (profile: string, mb: number) => invoke<void>('set_profile_ram', { profile, mb })
 
-// ---- World manager ----
 
-// ---- Pictures in the viewer ----
 
-// One of the two: a link the app itself rendered, or a file the launcher wrote.
+
+
+
 export interface PictureRef {
   url?: string
   path?: string
@@ -1641,7 +1634,7 @@ export interface PictureRef {
 export const copyPicture = (src: PictureRef) => invoke<void>('copy_picture', { src })
 export const savePictureAs = (src: PictureRef) => invoke<string | null>('save_picture_as', { src })
 
-// ---- Screenshot gallery ----
+
 
 export interface Screenshot {
   profile: string
@@ -1655,7 +1648,7 @@ export interface Screenshot {
   album: string
 }
 
-// An empty build name means screenshots of every build.
+
 export const screenshotGallery = (profile: string) => invoke<Screenshot[]>('screenshot_gallery', { profile })
 export const deleteScreenshot = (profile: string, name: string) =>
   invoke<void>('delete_screenshot', { profile, name })
@@ -1671,10 +1664,10 @@ export interface CropRect {
   width: number
   height: number
 }
-/// Resolves to the new file's name; the original is kept.
+
 export const cropScreenshot = (profile: string, name: string, rect: CropRect) => invoke<string>('crop_screenshot', { profile, name, rect })
 
-// ---- Mod safety check ----
+
 
 export interface ModVerdict {
   file: string
@@ -1704,7 +1697,7 @@ export const scanPickedFiles = () => invoke<SafetyReport | null>('scan_picked_fi
 export const quarantineMods = (profile: string, files: string[]) =>
   invoke<number>('quarantine_mods', { profile, files })
 
-// ---- Crash diagnosis ----
+
 
 export const applyCrashFix = (profile: string, kind: string, arg: string) =>
   invoke<string>('apply_crash_fix', { profile, kind, arg })
@@ -1715,10 +1708,10 @@ export interface LiveLogSnapshot {
   lines: string[]
 }
 
-/** Всё, что игра написала с запуска: лог, открытый позже, видит и начало. */
+
 export const gameLogSnapshot = () => invoke<LiveLogSnapshot>('game_log_snapshot')
 
-/** Совет помощника лагов на острове запущенной игры; false — мод не подключён, в игре его не увидят. */
+
 export const gameNotice = (profile: string, title: string, detail: string) => invoke<boolean>('game_notice', { profile, title, detail })
 
 export interface RamCheck {
@@ -1730,20 +1723,20 @@ export interface RamCheck {
   mods: number
   manual: boolean
   packOwned: boolean
-  /** -Xmx of the build's own JVM arguments, 0 without one. */
+  
   ownArgsMb: number
-  /** Memory bounds of a catalogue pack, 0 for no bound. */
+  
   packMinMb: number
   packMaxMb: number
 }
 
 export const ramCheck = (profile: string, requested: number) => invoke<RamCheck>('ram_check', { profile, requested })
 
-/** Графика под ПК перед первым запуском сборки; options.txt, который уже есть, не трогается. */
+
 export const seedVideoOptions = (profile: string, video?: [string, string][]) =>
   invoke<boolean>('seed_video_options', { profile, video: video ?? null })
 
-// ---- Sharing a build ----
+
 
 export interface SharedPack {
   code: string
@@ -1790,28 +1783,28 @@ export const packPreview = (code: string) => invoke<PackPreview>('pack_preview',
 export const installSharedPack = (code: string, approvedJars: string[] = []) =>
   invoke<Profile>('install_shared_pack', { code, approvedJars })
 
-/** What the author's new version does to a friend's build; shown before anything changes. */
+
 export interface SharedChanges {
   added: string[]
   removed: string[]
   game: [string, string] | null
   loader: [string, string] | null
-  /** Mod settings the author changed and the update writes. */
+  
   configs: string[]
-  /** The player's own or edited files the update leaves alone. */
+  
   kept: string[]
-  /** The author's new own jars: shown before they land. */
+  
   newJars: { name: string; sha512: string }[]
 }
 
 export interface SharedSync {
-  /** none: not a friend's build; current; stale: a new version waits; updated; gone: code revoked. */
+  
   status: 'none' | 'current' | 'stale' | 'updated' | 'gone'
   code: string
   changes: SharedChanges
 }
 
-/** A friend's build follows its author: `apply` (only from the player's button) installs the difference, otherwise it only checks. `approved` — sha512 of new jars the player saw. */
+
 export const sharedPackSync = (profile: string, apply: boolean, approved: string[] = []) =>
   invoke<SharedSync>('shared_pack_sync', { profile, apply, approved })
 
@@ -1871,7 +1864,7 @@ export const deleteWorldDatapack = (profile: string, world: string, name: string
 export const addDatapackToWorld = (profile: string, world: string, name: string) => invoke<void>('add_datapack_to_world', { profile, world, name })
 
 export type JavaVendorId = 'temurin' | 'zulu' | 'semeru'
-/** Resolves with the installed Java version line once the runtime is in place. */
+
 export const setProfileJavaVendor = (profile: string, vendor: JavaVendorId) => invoke<string>('set_profile_java_vendor', { profile, vendor })
 
 export interface LinuxTools {
@@ -1885,7 +1878,7 @@ export const linuxToolsState = (profile: string) => invoke<LinuxTools>('linux_to
 export const setLinuxTools = (profile: string, gamemode: boolean, gamescope: boolean) =>
   invoke<LinuxTools>('set_linux_tools', { profile, gamemode, gamescope })
 
-/** Horizon beta engine (engine/game/horizon.rs): only vanilla 26.3 on a platform with a pinned build. */
+
 export interface HorizonState {
   available: boolean
   enabled: boolean
@@ -1893,7 +1886,7 @@ export interface HorizonState {
   release: string
 }
 
-/** Launch errors with this prefix came from Horizon: the window offers the usual Java start. */
+
 export const HORIZON_FAIL_PREFIX = 'horizon: '
 
 export const horizonState = (profile: string) => invoke<HorizonState>('horizon_state', { profile })
@@ -1946,7 +1939,7 @@ export interface FtbPack {
 }
 export const ftbSearch = (term: string) => invoke<FtbPack[]>('ftb_search', { term })
 export const ftbInstall = (id: number) => invoke<Profile>('ftb_install', { id })
-/** Новая версия FTB для сборки, поставленной из FTB; null — свежая или сборка не из FTB. */
+
 export interface FtbUpdate {
   current: string
   version: string
@@ -1958,13 +1951,13 @@ export const ftbUpdate = (profile: string) => invoke<Profile>('ftb_update', { pr
 export type PackVisibility = 'link' | 'friends' | 'private'
 export const setPackVisibility = (code: string, visibility: PackVisibility) => invoke<PackVisibility>('set_pack_visibility', { code, visibility })
 
-/// Launch error «X нужен моду Y»: the removed mod comes back; true when nothing required is missing now.
+
 export const restoreRemovedDeps = (profile: string) => invoke<boolean>('restore_removed_deps', { profile })
-/// Launch error «X нужен моду Y»: switches off the enabled mods with these titles, file names or ids.
+
 export const disableModsNamed = (profile: string, names: string[]) => invoke<number>('disable_mods_named', { profile, names })
-/// Free bytes on the disk of the game folder; null when the system does not say.
+
 export const freeDiskSpace = () => invoke<number | null>('free_disk_space')
-/** Mods for Horizon (engine/game/horizon_mods.rs): files go to the build's own Horizon home; the core looks the mod up by id in src/data/horizon-mods.json. */
+
 export interface HorizonModsState {
   installed: { id: string; version: string; enabled: boolean }[]
 }

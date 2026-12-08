@@ -64,8 +64,7 @@ export function Login({ on }: { on: boolean }) {
 
   return (
     <div id="scr-login" className={'lg2' + (on ? ' on' : '')} onMouseMove={onMove}>
-      {/* Сцена лобби фоном (правка владельца 23.09.2026: экраны входа были
-          в старом UI со старыми персонажами). */}
+      {}
       <PixelField on={on} />
       <div className="login-wrap lg2-wrap">
         <GameAccountStep />

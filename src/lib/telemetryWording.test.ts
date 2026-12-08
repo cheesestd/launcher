@@ -9,8 +9,8 @@ function rendered(file: string): string[] {
   return [...source.matchAll(/\bt\('([^']+)'\)/g)].map((m) => m[1] ?? '')
 }
 
-// A signed-in player's statistics are tied to the account (TELEMETRY.md), so a switch that
-// calls them anonymous promises something the launcher does not do.
+
+
 test.each(SWITCHES)('the statistics switch in %s never calls the data anonymous', (file) => {
   const texts = rendered(file)
   expect(texts).toContain('Статистика использования')

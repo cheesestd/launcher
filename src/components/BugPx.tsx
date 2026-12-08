@@ -1,4 +1,4 @@
-/** Пиксельный жучок 12×12. */
+
 export function BugPx({ size = 22, light }: { size?: number; light?: boolean }) {
   const px = [
     '..k......k..',
@@ -14,7 +14,7 @@ export function BugPx({ size = 22, light }: { size?: number; light?: boolean }) 
     'k..kggggk..k',
     '....kkkk....',
   ]
-  // На зелёной кнопке жучок светлый, иначе сливается.
+  
   const color: Record<string, string> = light
     ? { k: '#0b2410', g: '#ffffff', G: '#cfe9cf', w: '#0b2410' }
     : { k: '#10240f', g: '#6fdc5a', G: '#3b9a2c', w: '#ffffff' }

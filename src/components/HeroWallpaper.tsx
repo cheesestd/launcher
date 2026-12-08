@@ -12,8 +12,8 @@ const PAUSE_DELAY = 1500
 
 export function useHeroWallpaper(screenOn = true) {
   const { wpCur, wpAnimOn, custom } = useWallpaper()
-  // The clip comes from the media cache: the core fetches it the first time this wallpaper is chosen, and the
-  // poster is shown until the file lands (the effect below runs again when `clipUrl` appears).
+  
+  
   const clipUrl = useMedia(videoMediaOf(wpCur))
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -116,8 +116,8 @@ export function useHeroWallpaper(screenOn = true) {
     const v = videoRef.current
     if (!v) return
     const ready = () => setVideoReady(true)
-    // Losing the clip is not fatal: the poster underneath stays on screen, so drop the
-    // source instead of switching wallpapers (another missing clip would loop forever).
+    
+    
     const onErr = () => {
       markVideoBroken(curRef.current)
       setVideoReady(false)
@@ -132,7 +132,7 @@ export function useHeroWallpaper(screenOn = true) {
     }
   }, [])
 
-  // WKWebView may fire neither canplay nor loadeddata; fall back to polling readyState.
+  
   useEffect(() => {
     if (!isVideoWp(wpCur) || videoReady || !videoSrcOf(wpCur)) return
     return liveInterval(() => {
@@ -157,7 +157,7 @@ export function useHeroWallpaper(screenOn = true) {
         delete v.dataset.src
         return
       }
-      // Streamed directly: loading the file into a Blob leaked memory on every preview hover.
+      
       if (v.dataset.src !== src) {
         v.src = src
         v.dataset.src = src
@@ -251,7 +251,7 @@ export function useHeroWallpaper(screenOn = true) {
 
   useEffect(() => stopLoop, [])
 
-  // Parallax exists only on canvas scenes; getBoundingClientRect per mousemove forces layout.
+  
   const onMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!rafRef.current) return
     const r = e.currentTarget.getBoundingClientRect()

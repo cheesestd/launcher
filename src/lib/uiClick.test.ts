@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { cleanLabel, describeClick } from './uiClick'
 import type { TrackNode } from './uiClick'
 
-/** Крошечный фейковый DOM: тег, атрибуты, текст и родитель. closest понимает [attr] и имена тегов/role. */
+
 function node(tag: string, attrs: Record<string, string> = {}, text = '', parent: TrackNode | null = null): TrackNode {
   const n: TrackNode = {
     tagName: tag.toUpperCase(),

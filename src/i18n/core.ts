@@ -14,9 +14,9 @@ export function placeholdersOf(text: string): string[] {
   return Array.from(text.matchAll(PLACEHOLDER), (m) => m[0]).sort()
 }
 
-/// The Russian source string is the key, so Russian needs no table; its only table holds
-/// fixes from the site (see remote.ts). A missing translation falls back to English before
-/// Russian: a half-translated screen in English is readable for far more players than one in Russian.
+
+
+
 export function lookup(locale: Locale, key: string, own: Table | null | undefined, english: Table | null | undefined): string {
   if (locale === 'ru') return own?.[key] || key
   const hit = own?.[key]
@@ -87,10 +87,10 @@ export function localizeCore(
   return localizeParts(locale, text, own, english, depth) ?? text
 }
 
-/// The core joins several reasons into one line ("a; b") and puts a stage, a file or
-/// an address in front of a reason ("Распаковка: …", "https://…: reason"). Such a line
-/// is no key, but each of its parts is. A split is taken only when every part comes out
-/// translated, so a sentence that merely contains a comma never turns into a mix.
+
+
+
+
 const SEPARATORS = ['; ', ', ', ': ']
 
 function localizeParts(locale: Locale, text: string, own: Table | null | undefined, english: Table | null | undefined, depth: number): string | null {

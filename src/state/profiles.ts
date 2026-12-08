@@ -17,7 +17,7 @@ async function reportInventory(profiles: Profile[]) {
 
 interface ProfilesState {
   profiles: Profile[]
-  /** Builds whose author keeps the contents to themselves: the launcher does not show their files. */
+  
   guarded: string[]
   selected: string | null
   groups: ProfileGroups
@@ -38,15 +38,15 @@ export const useProfiles = create<ProfilesState>((set, get) => ({
   setSelected: (name) => set({ selected: name }),
   setCtxLocked: (v) => set({ ctxLocked: v }),
   refresh: async () => {
-    // Списки приходят не по порядку: ответ, начатый до установки сборки, мог прийти после свежего
-    // и стереть её из списка до перезапуска (27.11.2026, Immortal, Pixelmon). Кладём только последний.
+    
+    
     const mine = ++refreshSeq
     let profiles: Profile[] = []
     if (hasTauri()) {
       try {
         profiles = await listProfiles()
       } catch (e) {
-        // Чтение не удалось (файл занят записью установки): прежний список честнее пустого.
+        
         console.warn('[profiles] список сборок не прочитался', e)
         return
       }
@@ -64,11 +64,11 @@ export const useProfiles = create<ProfilesState>((set, get) => ({
       try {
         groups = await getProfileGroups()
       } catch {}
-      // Unreadable means shown as before: the files are on the player's disk either way.
+      
       guarded = await protectedBuilds().catch(() => [])
     }
     if (mine !== refreshSeq) return
-    // Выбранную могли удалить: тогда первая из оставшихся, а не имя, которого больше нет.
+    
     const prev = get().selected
     const selected = prev && profiles.some((p) => p.name === prev) ? prev : profiles[0].name
     set({ profiles, guarded, groups, selected })

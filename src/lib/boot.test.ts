@@ -2,9 +2,9 @@ import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { dropBootSplash } from './boot'
 
-// Вход → вердикт. Закреплено после 1.0.84: окно оверлея грузит тот же
-// index.html, заставка оттуда никем не снималась и висела на весь экран
-// поверх всего, без рамки и без кнопки закрытия.
+
+
+
 test('заставка снимается, когда она есть в документе', () => {
   let removed = false
   const doc = { getElementById: () => ({ remove: () => (removed = true) }) as unknown as HTMLElement }

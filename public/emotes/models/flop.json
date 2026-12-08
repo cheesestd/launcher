@@ -1,0 +1,540 @@
+{
+ "geometry": {
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+   {
+    "bones": [
+     {
+      "name": "root"
+     },
+     {
+      "name": "body_orbit",
+      "pivot": [
+       0,
+       18,
+       0
+      ],
+      "parent": "root"
+     },
+     {
+      "name": "particle_source",
+      "parent": "body_orbit",
+      "locators": {
+       "particle_source": [
+        0,
+        0,
+        0
+       ]
+      }
+     },
+     {
+      "name": "body_ext",
+      "pivot": [
+       0,
+       12,
+       0
+      ],
+      "parent": "body_orbit"
+     },
+     {
+      "name": "body_wrap",
+      "pivot": [
+       0,
+       12,
+       0
+      ],
+      "parent": "body_ext"
+     },
+     {
+      "name": "head_ext",
+      "pivot": [
+       0,
+       24,
+       0
+      ],
+      "parent": "body_wrap"
+     },
+     {
+      "name": "head",
+      "pivot": [
+       0,
+       24,
+       0
+      ],
+      "parent": "head_ext"
+     },
+     {
+      "name": "arms",
+      "pivot": [
+       0,
+       22,
+       0
+      ],
+      "parent": "body_wrap"
+     },
+     {
+      "name": "arm_left_ext",
+      "pivot": [
+       4,
+       22,
+       0
+      ],
+      "parent": "arms"
+     },
+     {
+      "name": "arm_left",
+      "pivot": [
+       5,
+       22,
+       0
+      ],
+      "parent": "arm_left_ext"
+     },
+     {
+      "name": "left_shoulder_entity",
+      "pivot": [
+       6,
+       24,
+       0
+      ],
+      "parent": "arm_left"
+     },
+     {
+      "name": "arm_right_ext",
+      "pivot": [
+       -4,
+       22,
+       0
+      ],
+      "parent": "arms"
+     },
+     {
+      "name": "arm_right",
+      "pivot": [
+       -5,
+       22,
+       0
+      ],
+      "parent": "arm_right_ext"
+     },
+     {
+      "name": "right_shoulder_entity",
+      "pivot": [
+       -6,
+       24,
+       0
+      ],
+      "parent": "arm_right"
+     },
+     {
+      "name": "body",
+      "pivot": [
+       0,
+       12,
+       0
+      ],
+      "parent": "body_wrap"
+     },
+     {
+      "name": "cape",
+      "pivot": [
+       0,
+       24,
+       2.5
+      ],
+      "parent": "body",
+      "rotation": [
+       6,
+       180,
+       0
+      ]
+     },
+     {
+      "name": "right_wing",
+      "pivot": [
+       -2,
+       24,
+       2
+      ],
+      "parent": "body"
+     },
+     {
+      "name": "left_wing",
+      "pivot": [
+       2,
+       24,
+       2
+      ],
+      "parent": "body"
+     },
+     {
+      "name": "legs",
+      "pivot": [
+       0,
+       12,
+       0
+      ],
+      "parent": "body_ext"
+     },
+     {
+      "name": "leg_right",
+      "pivot": [
+       -1.9,
+       12,
+       0
+      ],
+      "parent": "legs"
+     },
+     {
+      "name": "leg_left",
+      "pivot": [
+       1.9,
+       12,
+       0
+      ],
+      "parent": "legs"
+     }
+    ],
+    "description": {
+     "identifier": "geometry.steve",
+     "texture_width": 64,
+     "texture_height": 64,
+     "visible_bounds_width": 3,
+     "visible_bounds_height": 3.5,
+     "visible_bounds_offset": [
+      0,
+      1.25,
+      0
+     ]
+    }
+   }
+  ]
+ },
+ "animations": {
+  "animations.steve.flop": {
+   "loop": "hold_on_last_frame",
+   "bones": {
+    "head": {
+     "position": {
+      "0.0": 0,
+      "1.5": [
+       0,
+       0,
+       1.8
+      ],
+      "0.7917": 0,
+      "0.8333": [
+       0,
+       0,
+       1.8
+      ]
+     }
+    },
+    "root": {
+     "position": {
+      "0.0": 0,
+      "0.5": [
+       0,
+       0.23264,
+       0
+      ],
+      "1.5": [
+       0,
+       2,
+       0
+      ],
+      "0.25": [
+       0,
+       0.01095,
+       0
+      ],
+      "0.125": [
+       0,
+       0.00036,
+       0
+      ],
+      "0.375": [
+       0,
+       0.06711,
+       0
+      ],
+      "0.625": [
+       0,
+       0.59973,
+       0
+      ],
+      "0.7083": [
+       0,
+       1.01485,
+       0
+      ],
+      "0.7917": [
+       0,
+       1.61534,
+       0
+      ],
+      "0.8333": [
+       0,
+       2,
+       0
+      ]
+     },
+     "rotation": {
+      "0.0": 0,
+      "0.5": [
+       4.77757,
+       0,
+       0
+      ],
+      "1.5": [
+       90,
+       0,
+       0
+      ],
+      "0.25": [
+       0.21083,
+       0,
+       0
+      ],
+      "0.125": [
+       0.0059,
+       0,
+       0
+      ],
+      "0.375": [
+       1.35056,
+       0,
+       0
+      ],
+      "0.625": [
+       12.46126,
+       0,
+       0
+      ],
+      "0.7083": [
+       26.98792,
+       0,
+       0
+      ],
+      "0.7917": [
+       55.56078,
+       0,
+       0
+      ],
+      "0.8333": [
+       90,
+       0,
+       0
+      ]
+     }
+    },
+    "arm_left": {
+     "position": {
+      "1.5": 0,
+      "0.625": 0,
+      "0.875": 0
+     },
+     "rotation": {
+      "1.5": 0,
+      "0.75": [
+       9.94376,
+       0,
+       0
+      ],
+      "0.625": 0,
+      "0.875": 0,
+      "0.6667": [
+       3.53118,
+       0,
+       0
+      ],
+      "0.7083": [
+       6.82524,
+       0,
+       0
+      ],
+      "0.7917": [
+       12.83639,
+       0,
+       0
+      ],
+      "0.8333": [
+       15,
+       0,
+       0
+      ],
+      "1.4167": 0
+     }
+    },
+    "arm_right": {
+     "position": {
+      "1.5": 0,
+      "0.625": 0,
+      "0.875": 0
+     },
+     "rotation": {
+      "1.5": 0,
+      "0.75": [
+       9.94376,
+       0,
+       0
+      ],
+      "0.625": 0,
+      "0.875": 0,
+      "0.6667": [
+       3.53118,
+       0,
+       0
+      ],
+      "0.7083": [
+       6.82524,
+       0,
+       0
+      ],
+      "0.7917": [
+       12.83639,
+       0,
+       0
+      ],
+      "0.8333": [
+       15,
+       0,
+       0
+      ],
+      "1.4167": 0
+     }
+    },
+    "particle_source": {
+     "position": {
+      "0.0": [
+       0,
+       19,
+       -2
+      ],
+      "1.5": [
+       0,
+       19,
+       -2
+      ]
+     },
+     "rotation": {
+      "0.0": [
+       -90,
+       0,
+       0
+      ],
+      "1.5": [
+       -90,
+       0,
+       0
+      ]
+     }
+    }
+   },
+   "sound_effects": {
+    "0.0": {
+     "effect": "flop_sound"
+    }
+   },
+   "animation_length": 1.5,
+   "particle_effects": {
+    "0.8333": {
+     "effect": "essential:ground_dust",
+     "locator": "particle_source"
+    }
+   }
+  },
+  "animations.steve.flop_loop": {
+   "loop": true,
+   "bones": {
+    "head": {
+     "position": {
+      "0.0": [
+       0,
+       0,
+       1.8
+      ],
+      "1.0": [
+       0,
+       0,
+       1.8
+      ]
+     }
+    },
+    "root": {
+     "position": {
+      "0.0": [
+       0,
+       2,
+       0
+      ],
+      "1.0": [
+       0,
+       2,
+       0
+      ]
+     },
+     "rotation": {
+      "0.0": [
+       90,
+       0,
+       0
+      ],
+      "1.0": [
+       90,
+       0,
+       0
+      ]
+     }
+    },
+    "arm_left": {
+     "position": {
+      "0.0": 0,
+      "1.0": 0
+     },
+     "rotation": {
+      "0.0": 0,
+      "1.0": 0
+     }
+    },
+    "arm_right": {
+     "position": {
+      "0.0": 0,
+      "1.0": 0
+     },
+     "rotation": {
+      "0.0": 0,
+      "1.0": 0
+     }
+    },
+    "particle_source": {
+     "position": {
+      "0.0": [
+       0,
+       19,
+       -2
+      ],
+      "1.0": [
+       0,
+       19,
+       -2
+      ]
+     },
+     "rotation": {
+      "0.0": [
+       -90,
+       0,
+       0
+      ],
+      "1.0": [
+       -90,
+       0,
+       0
+      ]
+     }
+    }
+   },
+   "animation_length": 1
+  }
+ }
+}

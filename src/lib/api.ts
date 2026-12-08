@@ -1,5 +1,5 @@
-// UI requests to the Epoch API (api.epoch.net/v2) and the site addresses. In the app a request goes through the core, which adds
-// the token itself. The direct fetch below has no token, it is a fallback for the browser in development. The Modrinth catalog goes through our API (/launcher/mr).
+
+
 import { hasTauri } from '../ipc/tauri'
 import { epochApi, openUrl, type ApiMarket } from '../ipc/commands'
 import { getLocale, getMarket } from '../i18n'
@@ -7,24 +7,24 @@ import { hasEpochSession } from './secure'
 import { webviewTimeZone } from './timeZone'
 import { apiGate, backoffError, isPolledRoute } from './net/backoff'
 
-// Dev-приложение открыто с http://localhost:5173, а прод по CORS пускает только
-// tauri://localhost — прямые запросы (каталог Modrinth, скины в WebGL) падали.
-// В dev с localhost ходим через прокси Vite (/papi → api.epoch.net).
+
+
+
 const DEV_LOCAL =
   import.meta.env.DEV && typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)
-// Подмена адреса API через localStorage — только в dev: в релизе запись в
-// localStorage (XSS, чужое расширение) иначе увела бы все запросы с токеном.
+
+
 const API_OVERRIDE = import.meta.env.DEV ? localStorage.getItem('m-api') : null
 export const LAUNCHER_API = API_OVERRIDE || (DEV_LOCAL ? '/papi/v2' : 'https://api.epoch.net/v2')
 
-/// Modrinth и CurseForge недоступны в России без VPN, поэтому и каталог, и
-/// картинки идут через наш API: он же отдаёт их с собственного адреса.
+
+
 export const MODRINTH_API = LAUNCHER_API + '/launcher/mr'
 
 const SHARED_PREFIXES = [MODRINTH_API + '/', LAUNCHER_API + '/launcher/cf/']
 
-/// Modrinth and CurseForge answers are the same for every player. In the app they go through the core, which sends
-/// them without the account token and with a conditional header: only such a request lets the shield cache the answer.
+
+
 export async function sharedFetch(url: string, init?: RequestInit): Promise<Response> {
   if (!hasTauri() || !SHARED_PREFIXES.some((p) => url.startsWith(p))) return fetch(url, init)
   try {
@@ -43,7 +43,7 @@ const MIRRORED_ASSET_HOSTS = [
   'media.forgecdn.net',
 ]
 
-/// Адрес картинки с заблокированного CDN — через наш API; всё остальное как есть.
+
 export function mirrorAsset(url: string | undefined | null): string | undefined {
   if (!url) return undefined
   let host = ''
@@ -60,8 +60,8 @@ export function mirrorAsset(url: string | undefined | null): string | undefined 
 
 export const SUPPORT_URL = 'https://t.me/siiam96'
 
-// No Authorization here: authenticated calls go through the core, which holds
-// the token. The plain fetch path is the unauthenticated browser fallback.
+
+
 export function apiHeaders(): Record<string, string> {
   return { 'Content-Type': 'application/json', ...langHeaders() }
 }
@@ -72,8 +72,8 @@ export function langHeaders(): Record<string, string> {
   return { 'Accept-Language': lang, 'X-Lang': lang, ...(tz ? { 'X-Tz': tz } : {}) }
 }
 
-/// The API keeps a separate server rating per market and picks it by header, the
-/// same way cobblo.net asks for the English one. The CIS reads the Russian-speaking one.
+
+
 export function marketFor(pathname: string): ApiMarket | undefined {
   if (!pathname.startsWith('/rating/')) return undefined
   return getMarket() === 'INTL' ? 'EN' : undefined
@@ -83,14 +83,10 @@ export function hasEpochAccount(): boolean {
   return hasEpochSession()
 }
 
-/// Signalled by event rather than calling session.ts directly, which would be a circular import.
+
 export const SESSION_EXPIRED_EVENT = 'epoch-session-expired'
 
-/**
- * Вход действительно кончился: ядро отвечает ровно `unauthorized` только на 401 продления или
- * без refresh-токена. Раньше хватало этого слова в любом тексте ошибки сервера — и игрока
- * выкидывало на чужой 403 или 5xx с таким словом в сообщении.
- */
+
 export const isUnauthorized = (e: unknown): boolean => /^(error:\s*)?unauthorized$/i.test(String(e).trim())
 
 export async function api<T = any>(pathname: string, opts?: RequestInit): Promise<T> {
@@ -100,7 +96,7 @@ export async function api<T = any>(pathname: string, opts?: RequestInit): Promis
     apiGate.ok(pathname)
     return r
   }
-  // Фоновый адрес после ошибки сервера молчит, пока идёт растущая пауза: см. net/backoff.ts.
+  
   const wait = apiGate.wait(pathname)
   if (wait > 0) throw backoffError(wait)
   try {
@@ -128,7 +124,7 @@ async function apiOnce<T = any>(pathname: string, opts?: RequestInit): Promise<T
       const market = marketFor(pathname)
       const lang = getLocale()
       const run = () => epochApi<T>(pathname, method, body, market, lang, webviewTimeZone() ?? undefined)
-      // The core already hedges a hung request on its spare pool; a second copy from here would double the load.
+      
       return await (method === 'GET' ? sharedGet(pathname, (market ?? '') + '|' + (lang ?? ''), run, false) : run())
     } catch (e) {
       if (isUnauthorized(e)) window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
@@ -163,7 +159,7 @@ const SHARED_GET = /^\/(?:hosting|vds)\//
 const inflightGets = new Map<string, Promise<unknown>>()
 let sessionEpoch = 0
 
-/** A request started under the previous Epoch session must never answer a caller of the next one. */
+
 export function forgetSharedGets(): void {
   sessionEpoch++
   inflightGets.clear()
@@ -171,15 +167,10 @@ export function forgetSharedGets(): void {
 
 const sharedRoute = (pathname: string): boolean => SHARED_GET.test(pathname) || isPolledRoute(pathname, 'GET')
 
-/** Each waiting caller keeps an answer of its own: one shared object would let one screen's edit leak into another. */
+
 const ownCopy = <T,>(value: T): T => (value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T))
 
-/**
- * Хостинг: список и карточка сервера просят одни и те же адреса из нескольких мест сразу (родной экран,
- * экран с сайта, прогрев при наведении). Пока первый запрос в пути, остальные ждут его ответ, а не шлют свой.
- * Background routes join the same way: a catch-up after a reconnect fires several listeners of one address
- * at once, and a fixed-rate poll would otherwise stack a new request on top of a hung one.
- */
+
 export function sharedGet<T>(pathname: string, variant: string, run: () => Promise<T>, hedge = true): Promise<T> {
   const send = () => (hedge ? hedged(run) : run())
   if (!sharedRoute(pathname)) return send()
@@ -191,17 +182,10 @@ export function sharedGet<T>(pathname: string, variant: string, run: () => Promi
   return p
 }
 
-/** Через сколько без ответа уходит второй такой же запрос. */
+
 export const HEDGE_AFTER_MS = 6_000
 
-/**
- * Запрос на чтение, который не зависает из-за одного зависшего соединения:
- * нет ответа за 6 с — уходит второй такой же, берём первый успешный. Щит
- * перед API (12.10.2026) подвешивал примерно каждое 6–10-е соединение на
- * 1–18 с: списки висели на скелетах, а в «Добавить моды» не появлялись версии
- * и кнопка «Выбрать» оставалась выключенной. Быстрая ошибка возвращается
- * сразу, как раньше; повторяются только GET.
- */
+
 export function hedged<T>(run: () => Promise<T>, afterMs = HEDGE_AFTER_MS): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     let done = false

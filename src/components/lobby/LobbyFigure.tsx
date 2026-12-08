@@ -9,45 +9,30 @@ import { hostEl, keep, notify, subscribe } from './lobbyKeep'
 import { noted } from '../../lib/noted'
 import { loadMine3d } from '../../lib/mine3d'
 
-/*
- * Персонаж лобби без заморозки на входе (26.10.2026). 3D-сцена тянет three.js и mine3d
- * (≈735 КБ) и собирает WebGL-контекст — по телеметрии это ≈190 тыс. долгих кадров в сутки
- * (293–412 мс). Теперь:
- *   1. первый кадр — снимок прошлой сцены, подогнанный под нынешний размер окна
- *      (lib/lobbyStill); если снимка нет, место пустует до 3D;
- *   2. 3D-сцена (LobbyCharacter, отдельные чанки) подгружается после простоя и проявляется
- *      поверх, когда фигура одета и показана; снимок уходит под ней;
- *   3. плоской 2D-фигурки больше нет (владелец, 10.11.2026): игроки принимали её за поломку.
- *
- * Сцена переживает уход с главной (04.11.2026: «возврат к персонажу 2–3 секунды без движения»).
- * Экран лобби снимается при каждом переходе, и раньше с ним снималась сцена: возврат заново
- * создавал контекст WebGL, компилировал шейдеры и одевал фигуру, а заглушка всё это время
- * стояла картинкой. Теперь LobbyCharacter живёт в LobbyKeeper (App, вне экранов) и рисуется
- * порталом в свой узел (lobbyKeep); лобби вставляет узел к себе, уходя — откладывает.
- */
 
-/** 3D выходит из прозрачности за 240 мс (.lobby-char): заглушку убираем после этого. */
+
+
 const HANDOFF_MS = 320
 
 export function LobbyFigure() {
   const signedIn = useHasEpoch()
-  // Сессия поднимается после первого кадра: без подписки снимок искался бы у гостя.
+  
   const activeId = useAccounts((s) => s.active)
   const nick = (getAccount() || { nick: '' }).nick || 'MHF_Steve'
   const allowed = lobby3dAllowed()
-  // Сцена уже показана в прошлый заход и ждала на паузе — заглушка не нужна.
+  
   const [live, setLive] = useState(() => keep.shown)
   const [still, setStill] = useState<(LobbyStill & { url: string }) | null>(null)
-  // undefined — снимок ещё не померили (до первой отрисовки); null — на этот размер окна он не ляжет.
+  
   const [place, setPlace] = useState<StillPlace | null | undefined>(undefined)
   const [leaving, setLeaving] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const slot = useRef<HTMLSpanElement>(null)
-  // Сцену сняли, пока лобби открыто (сбой, лёгкая графика) — заглушка возвращается со свежим снимком.
+  
   const [round, setRound] = useState(0)
   const liveRef = useRef(live)
   liveRef.current = live
-  // Таймер ухода заглушки (handoff): фигура пропала в эти 320 мс — заглушка остаётся.
+  
   const handoffTimer = useRef(0)
   useEffect(
     () =>
@@ -62,7 +47,7 @@ export function LobbyFigure() {
     [],
   )
 
-  // Сцена из LobbyKeeper встаёт сюда, уходя из лобби — откладывается (холст и контекст WebGL целы).
+  
   useLayoutEffect(() => {
     const el = slot.current
     if (!el) return
@@ -77,8 +62,8 @@ export function LobbyFigure() {
     }
   }, [])
 
-  // Код 3D и образ — с первого кадра лобби, а не после простоя: когда сцене разрешат собраться
-  // (lib/lazy3d), ждать останется только WebGL. Повтор с теми же ником и входом ничего не делает.
+  
+  
   useEffect(() => {
     if (!allowed || keep.shown) return
     const preload = () => {
@@ -91,7 +76,7 @@ export function LobbyFigure() {
     return () => cancelAnimationFrame(raf)
   }, [allowed, nick, signedIn])
 
-  // Снимок прошлой сцены (на слабом ПК его не бывает — сцены нет).
+  
   useEffect(() => {
     if (!allowed || keep.shown) return
     let alive = true
@@ -108,9 +93,9 @@ export function LobbyFigure() {
     }
   }, [nick, activeId, allowed, round])
 
-  // Образ сменился, пока на месте фигуры снимок: на снимке старый скин. Без WebGL его не сменило бы
-  // ничто, и игрок видел только что заменённый скин на фигуре (11.11.2026). Хранимый снимок
-  // удаляет сам lib/lobbyStill.
+  
+  
+  
   useEffect(() => {
     const drop = () => {
       if (!liveRef.current) setStill(null)
@@ -119,8 +104,8 @@ export function LobbyFigure() {
     return () => window.removeEventListener(STILL_LOOK_EVENT, drop)
   }, [])
 
-  // Снимок подгоняется под нынешнюю сцену и следует за размером окна: ноги и рост фигуры те же,
-  // что встанут в 3D, даже если окно растянули, пока грузится сцена.
+  
+  
   useLayoutEffect(() => {
     const el = box.current
     if (!still || !el) return setPlace(undefined)
@@ -132,7 +117,7 @@ export function LobbyFigure() {
     return () => ro.disconnect()
   }, [still])
 
-  // Сцена сообщает о показе через LobbyKeeper: заглушка этого захода уходит.
+  
   useEffect(() => {
     const handoff = () => {
       mark3dLoaded()
@@ -152,7 +137,7 @@ export function LobbyFigure() {
 
   return (
     <>
-      {/* Заглушка — снимок сцены. Уходит под проявившимся 3D: картинка та же, просвета нет. */}
+      {}
       {!live && still ? (
         <div ref={box} className={'lobby-char lobby-char-still shown' + (leaving ? ' leaving' : '')} onClick={goSkins}>
           {stillOn ? (
@@ -160,7 +145,7 @@ export function LobbyFigure() {
           ) : null}
         </div>
       ) : null}
-      {/* Место 3D-сцены (LobbyKeeper): после заглушки, чтобы проявляться поверх неё. */}
+      {}
       <span ref={slot} style={{ display: 'contents' }} />
     </>
   )

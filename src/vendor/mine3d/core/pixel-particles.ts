@@ -1,4 +1,4 @@
-// Пыль у пола + аура смены скина + мягкие спрайт-светлячки (без плоских «боксов»)
+
 import {
   AdditiveBlending,
   BoxGeometry,
@@ -42,15 +42,15 @@ const DUST_GEO = new BoxGeometry(1, 1, 1);
 const GLOW_GEO = new PlaneGeometry(1, 1);
 const DUST_COLORS = [0x9a9284, 0xc4b498, 0x7a7468, 0xd2c4a8, 0xb0a898, 0xe8dcc8];
 
-/** Общая мягкая текстура для Sprite — не dispose на каждую частицу */
+
 const SOFT_GLOW_MAP = createSoftGlowTexture();
 
-/** Пиксельная пыль / аура смены скина */
+
 export class PixelParticles {
   readonly group = new Group();
   private readonly _pool: Particle[] = [];
 
-  /** Дым пыли от удара о пол */
+  
   spawnDust(origin: Vector3, count = 48): void {
     for (let i = 0; i < count; i++) {
       const color = DUST_COLORS[(Math.random() * DUST_COLORS.length) | 0]!;
@@ -91,18 +91,13 @@ export class PixelParticles {
     }
   }
 
-  /**
-   * Аура «переоделся»: мягкая волна у ног + светлячки,
-   * которые тихо поднимаются вдоль тела (не разлетаются конфетти).
-   */
+  
   spawnSparkles(origin: Vector3, count = 22): void {
     this._spawnPulse(origin);
     this._spawnFireflies(origin, count);
   }
 
-  /**
-   * Фоновые пылинки вокруг персонажа (Sprite — всегда к камере, без «боксов»).
-   */
+  
   ensureAmbientMotes(origin: Vector3): void {
     let motes = 0;
     for (const p of this._pool) {
@@ -156,7 +151,7 @@ export class PixelParticles {
     });
   }
 
-  /** Мягкая светящаяся волна на полу */
+  
   private _spawnPulse(origin: Vector3): void {
     const mat = new MeshBasicMaterial({
       color: new Color(0xd8e8ff),
@@ -190,7 +185,7 @@ export class PixelParticles {
     });
   }
 
-  /** Светлячки — Sprite, медленный подъём вокруг силуэта */
+  
   private _spawnFireflies(origin: Vector3, count: number): void {
     const colors = [0xffffff, 0xe8f0ff, 0xfff0d0, 0xd0ecff];
     for (let i = 0; i < count; i++) {
@@ -277,7 +272,7 @@ export class PixelParticles {
         continue;
       }
 
-      // dust
+      
       const damp = Math.exp(-p.drag * dt);
       p.vx *= damp;
       p.vz *= damp;
@@ -303,7 +298,7 @@ export class PixelParticles {
   }
 }
 
-/** Мягкий круглый блик для Sprite */
+
 function createSoftGlowTexture(): CanvasTexture {
   const size = 64;
   const canvas = document.createElement("canvas");
@@ -328,7 +323,7 @@ function easeOutQuad(t: number): number {
   return 1 - (1 - t) * (1 - t);
 }
 
-/** Точка пыли у пола под персонажем */
+
 export function feetWorldPosition(
   player: { getWorldPosition: (v: Vector3) => Vector3 },
   out: Vector3,
@@ -338,7 +333,7 @@ export function feetWorldPosition(
   return out;
 }
 
-/** Центр тела для ауры смены скина */
+
 export function bodyWorldPosition(
   player: { getWorldPosition: (v: Vector3) => Vector3 },
   out: Vector3,

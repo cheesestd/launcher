@@ -1,9 +1,9 @@
-// Translation fixes shipped from the website. epoch.net/launcher-ui/i18n.json lists one table per language
-// (Russian key -> text, Russian included), signed with the same Ed25519 key as the remote screens; the tables
-// are laid over the built-in dictionaries, so a wrong or missing translation is fixed with a site deploy.
-// The source is src/launcher-ui/i18n/<code>.json in the epoch-web repo.
-// Network: GET of i18n.json once per session and language at most every CHECK_EVERY_MS, plus the table itself
-// only when its hash changed. A fix can change words but never a {placeholder}: such entries are dropped.
+
+
+
+
+
+
 import { REMOTE_UI_BASE, sha256Hex, verifySigned } from '../lib/remoteOrigin'
 import { placeholdersOf, type Table } from './core'
 
@@ -44,7 +44,7 @@ export async function verifyI18nManifest(m: I18nManifest, key?: CryptoKey | null
   return verifySigned(i18nSignedText(m), m.sig, key)
 }
 
-/** Keeps the non-empty strings whose placeholders match the key's. */
+
 export function cleanTable(raw: unknown): Table {
   const out: Record<string, string> = {}
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
@@ -68,11 +68,11 @@ const write = (key: string, value: string | null) => {
     if (value === null) localStorage.removeItem(key)
     else localStorage.setItem(key, value)
   } catch {
-    // no localStorage or it is full: the fixes are fetched again next time
+    
   }
 }
 
-/// Only inside the app (a Vite build sets DEV or PROD): unit tests never reach the network.
+
 export const remoteI18nEnabled = (): boolean => !!(import.meta.env.DEV || import.meta.env.PROD) && read(OFF_KEY) !== '0'
 
 interface Stored {
@@ -89,7 +89,7 @@ function stored(code: string): Stored | null {
   }
 }
 
-/** Fixes saved by an earlier run: applied at once, before any network. */
+
 export function cachedFixes(code: string): Table | null {
   return remoteI18nEnabled() ? (stored(code)?.table ?? null) : null
 }
@@ -110,7 +110,7 @@ function manifest(): Promise<I18nManifest | null> {
 
 const asked = new Set<string>()
 
-/** New fixes for one language: a table when they changed ({} when the site dropped them), null otherwise. */
+
 export async function fetchFixes(code: string, now = Date.now()): Promise<Table | null> {
   if (!remoteI18nEnabled() || asked.has(code)) return null
   asked.add(code)

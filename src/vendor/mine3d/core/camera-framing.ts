@@ -1,9 +1,9 @@
-// Кадрирование камеры: измерение экранных границ модели и подгонка камеры под кадр.
-// Модуль чисто математический — рендер, материалы и геометрия не затрагиваются.
+
+
 import { Box3, Mesh, Vector3 } from "three";
 import type { BufferGeometry, Object3D, PerspectiveCamera } from "three";
 
-/** Экранный bbox в нормализованных координатах устройства (NDC, −1…1) */
+
 export interface NdcBox {
   minX: number;
   maxX: number;
@@ -11,48 +11,45 @@ export interface NdcBox {
   maxY: number;
 }
 
-/** Результат замера кадрирования */
+
 export interface FrameMeasure {
-  /** Экранные границы модели в NDC */
+  
   ndc: NdcBox;
-  /** Доля ширины кадра, занятая моделью (0…1) */
+  
   fillX: number;
-  /** Доля высоты кадра, занятая моделью (0…1) */
+  
   fillY: number;
-  /** Смещение центра модели от центра кадра в долях полукадра (0 — точно по центру) */
+  
   offsetX: number;
   offsetY: number;
-  /** Мировой bounding box видимых мешей */
+  
   world: {
     min: { x: number; y: number; z: number };
     max: { x: number; y: number; z: number };
   };
-  /** Сколько вершин участвовало в замере */
+  
   points: number;
 }
 
 export interface FrameFitOptions {
-  /** Целевая доля высоты кадра под модель (по умолчанию 0.86) */
+  
   fillY?: number;
-  /** Ограничение доли ширины кадра — для узких канвасов (по умолчанию 0.9) */
+  
   maxFillX?: number;
-  /**
-   * Смещение центра модели по вертикали в долях полукадра.
-   * >0 — модель выше центра (полезно, если под вьювером есть подписи).
-   */
+  
   offsetY?: number;
-  /** Центрировать модель по горизонтали панорамированием (по умолчанию true) */
+  
   centerX?: boolean;
-  /** Итераций подгонки: перспектива нелинейна, 4–6 достаточно (по умолчанию 6) */
+  
   iterations?: number;
 }
 
 export interface FrameFitResult extends FrameMeasure {
-  /** Итоговая дистанция камеры до точки look-at */
+  
   distance: number;
-  /** FOV камеры (не меняется — для отчётности) */
+  
   fov: number;
-  /** Итоговая точка look-at */
+  
   target: { x: number; y: number; z: number };
   iterations: number;
 }
@@ -66,19 +63,9 @@ const DIRECTION = new Vector3();
 const GEOMETRY_BOX = new Box3();
 const WORLD_BOX = new Box3();
 
-/**
- * Мировые координаты вершин видимых мешей поддерева.
- *
- * Замер идёт по вершинам, а не по bounding box: проекция 8 углов AABB под
- * повёрнутой камерой сильно завышает экранный размер — «пустые» углы бокса
- * оказываются ближе к камере, чем реальная геометрия, и модель получается
- * мельче кадра на 15–20%. Вершины кубов дают точный силуэт.
- *
- * Скрытые узлы пропускаются: cape и elytra всегда есть в графе skin3d, но чаще
- * невидимы, а их геометрия заметно расширяет кадр.
- */
+
 class PointCloud {
-  /** Плоский буфер xyz, переиспользуется между вызовами — без аллокаций на кадр */
+  
   private buffer = new Float64Array(3 * 1024);
   count = 0;
 
@@ -118,7 +105,7 @@ class PointCloud {
     visit(root);
   }
 
-  /** Экранные границы облака точек в NDC */
+  
   projectToNdc(camera: PerspectiveCamera): NdcBox {
     const ndc: NdcBox = {
       minX: Number.POSITIVE_INFINITY,
@@ -137,7 +124,7 @@ class PointCloud {
     return ndc;
   }
 
-  /** Мировой bounding box облака точек */
+  
   bounds(out: Box3): Box3 {
     out.makeEmpty();
     for (let i = 0; i < this.count; i++) {
@@ -151,12 +138,7 @@ class PointCloud {
 
 const CLOUD = new PointCloud();
 
-/**
- * Мировой bounding box только видимых мешей поддерева.
- *
- * Box3.setFromObject учитывает и скрытые объекты, поэтому для skin3d он
- * бесполезен: elytra и cape всегда присутствуют в графе, но чаще скрыты.
- */
+
 export function computeVisibleBounds(root: Object3D, out = new Box3()): Box3 {
   out.makeEmpty();
   if (!root.visible) return out;
@@ -197,7 +179,7 @@ function toMeasure(camera: PerspectiveCamera): FrameMeasure {
   };
 }
 
-/** Замер кадрирования объекта без изменения камеры */
+
 export function measureObjectFrame(root: Object3D, camera: PerspectiveCamera): FrameMeasure | null {
   CLOUD.collect(root);
   if (CLOUD.count === 0) return null;
@@ -205,13 +187,7 @@ export function measureObjectFrame(root: Object3D, camera: PerspectiveCamera): F
   return toMeasure(camera);
 }
 
-/**
- * Подгонка камеры под кадр: модель по центру и на заданную долю кадра.
- *
- * Направление обзора сохраняется — меняются только дистанция и точка look-at
- * (сдвиг в экранной плоскости). Итерации нужны из-за перспективы: экранный
- * размер модели зависит от дистанции нелинейно.
- */
+
 export function fitObjectToFrame(
   root: Object3D,
   camera: PerspectiveCamera,
@@ -246,11 +222,11 @@ export function fitObjectToFrame(
     measure = toMeasure(camera);
     if (measure.fillY <= 0 || measure.fillX <= 0) break;
 
-    // Экранный размер ≈ 1/distance, поэтому масштабируем дистанцию обратно
+    
     const scale = Math.min(fillY / measure.fillY, maxFillX / measure.fillX);
     const nextDistance = distance / scale;
 
-    // Рецентровка: сдвиг точки look-at в экранной плоскости на новой дистанции
+    
     const halfHeight = halfFovTan * nextDistance;
     const halfWidth = halfHeight * camera.aspect;
     RIGHT.setFromMatrixColumn(camera.matrixWorld, 0);

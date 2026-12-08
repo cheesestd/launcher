@@ -21,13 +21,7 @@ function clock() {
   return { wait, pass }
 }
 
-/**
- * The nick skin stands in for a hung wardrobe on the home figure.
- *
- * case                              verdict                          pinned by
- * texture never loads               Steve arms at the limit          a hung image left the stage with no figure
- * texture answers slim in time      slim arms                        the limit must not throw away a real answer
- */
+
 describe('the nick skin stand-in never hangs the home figure', () => {
   it('a texture that never loads gives classic arms at the limit', async () => {
     detect = () => new Promise(() => {})

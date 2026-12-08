@@ -20,7 +20,7 @@ const remember = (on: boolean) => {
   try {
     localStorage.setItem(ASKED_KEY, on ? '1' : '0')
   } catch {
-    /* without storage the question comes back next launch, which is harmless */
+    
   }
 }
 
@@ -38,8 +38,8 @@ function nextChange(): Promise<void> {
   })
 }
 
-/// finishOnboarding closes the wizard and only then starts the tour, so the
-/// moment the wizard closes is not yet the end of the first run.
+
+
 async function waitFirstRun(): Promise<void> {
   for (;;) {
     await nextChange()
@@ -48,8 +48,8 @@ async function waitFirstRun(): Promise<void> {
   }
 }
 
-/// A launcher that registers itself at login without asking and then sits in
-/// the background reads as malware, so it is enabled only on an explicit yes.
+
+
 export async function initAutostart(): Promise<void> {
   if (!hasTauri() || asked()) return
   await hydratePrefs()
@@ -69,7 +69,7 @@ export async function initAutostart(): Promise<void> {
   try {
     remember(await autostartSet(true))
   } catch (e) {
-    // Windows keeps answering Access denied, so asking again on every start would only nag.
+    
     remember(false)
     console.error('[autostart]', e)
     showToast(t('Система не дала включить запуск вместе с системой. Попробуй ещё раз в Настройках.'), 'error')

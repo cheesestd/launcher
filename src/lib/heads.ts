@@ -10,15 +10,11 @@ const inflight = new Map<string, Promise<string | null>>()
 const RETRY_MS = 60_000
 const failedAt = new Map<string, number>()
 
-/**
- * A face is 8x8 skin pixels, so a head only stays sharp when its size is a
- * multiple of 8: at any other size one skin pixel covers 5 screen pixels and
- * its neighbour covers 6, which reads as a torn, crooked face.
- */
+
 const HEAD_CELLS = 8
 const HEAD_MAX = 512
 
-/** Render size for a box of `box` CSS pixels: doubled for HiDPI, snapped to the grid. */
+
 export const headPx = (box: number): number =>
   Math.min(HEAD_MAX, Math.max(HEAD_CELLS, Math.round((box * 2) / HEAD_CELLS) * HEAD_CELLS))
 
@@ -63,16 +59,12 @@ export function warmHeads(nicks: (string | undefined)[]): void {
   for (const nick of nicks.slice(0, 60)) if (norm(nick)) void loadHead(nick)
 }
 
-/// Сколько раз голова пробуется заново, если первая попытка не удалась. На
-/// холодном старте сеть и сессия готовы не сразу: одна неудача помечала ник как
-/// нерабочий, и вместо лица до перезапуска лаунчера висела буква.
+
+
+
 const HEAD_TRIES = 3
 
-/**
- * Заглушка, пока голова грузится или у ника нет скина: лицо Стива 8×8, как в
- * самой игре. Буква на цветном квадрате выглядела чужеродно в лаунчере Minecraft
- * (правка владельца 23.09.2026).
- */
+
 const STEVE_ROWS = ['HHHHHHHH', 'HHHHHHHH', 'HSSSSSSH', 'SSSSSSSS', 'SWESSEWS', 'SSSNNSSS', 'SSMMMMSS', 'SSSSSSSS']
 const STEVE_COLORS: Record<string, string> = { H: '#2f200d', S: '#b8866a', W: '#ffffff', E: '#4a3a86', N: '#8a5845', M: '#6a3a2a' }
 let steveCache = ''

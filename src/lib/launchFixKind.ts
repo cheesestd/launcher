@@ -1,7 +1,7 @@
 import type { LoaderId } from './loaderSupport'
 
-/// What a failed launch can be mended by, read from the core's error text. The core speaks Russian
-/// and the texts are fixed in engine/game (pipeline/mod.rs, install.rs, java.rs).
+
+
 export type LaunchFix =
   | { kind: 'dep'; pairs: { dep: string; by: string }[] }
   | { kind: 'loader'; loader: LoaderId }
@@ -26,7 +26,7 @@ export function classifyLaunchError(msg: string): LaunchFix | null {
   return null
 }
 
-/// Free space the launch wants before it downloads anything: client, libraries, assets, Java.
+
 export const LAUNCH_NEED_BYTES = 2 * 1024 ** 3
 
 const GB = 1024 ** 3
@@ -35,7 +35,7 @@ export const gbText = (bytes: number): string => {
   return (g >= 10 ? Math.round(g) : Math.round(g * 10) / 10).toString()
 }
 
-/// null — enough room (or the system did not say); otherwise the numbers for the dialog.
+
 export function diskShortage(free: number | null | undefined, need = LAUNCH_NEED_BYTES): { need: string; free: string } | null {
   if (typeof free !== 'number' || free >= need) return null
   return { need: gbText(need), free: gbText(free) }

@@ -1,11 +1,4 @@
-/*
- * Настройки графики под железо игрока (ресёрч 11.10.2026,
- * analysis/2026-10-11_оптимизация-minecraft-ресерч.md, §3). Режим FPS раньше
- * ставил всем одну и ту же «слабую» графику: мощный ПК получал дальность 8 и
- * быструю графику, слабый ноутбук на 1440p — всё ещё слишком много пикселей.
- * Здесь — уровень ПК по видеокарте, памяти и ядрам и поправка на экран. Ядро
- * (engine/game/fpsboost.rs) пишет набор в options.txt только из графических ключей.
- */
+
 
 export type GpuClass = 'igpu' | 'weak' | 'mid' | 'high' | 'unknown'
 export type PerfTier = 'low' | 'mid' | 'high'
@@ -15,7 +8,7 @@ export interface Hardware {
   gpu?: string
   ramMb?: number
   cores?: number
-  /** Физические пиксели экрана (CSS × devicePixelRatio). */
+  
   screenW?: number
   screenH?: number
 }
@@ -37,10 +30,7 @@ export function gpuClass(gpu: string | undefined): GpuClass {
 
 const GPU_RANK: Record<GpuClass, number> = { high: 4, mid: 3, weak: 2, igpu: 1, unknown: 0 }
 
-/**
- * Самая сильная из видеокарт. Вебвью рисует на встроенной, а игру лаунчер
- * отправляет на дискретную: по одной карте вебвью ноутбук с RTX считался слабым.
- */
+
 export function strongestGpu(names: Array<string | undefined>): string | undefined {
   let best: string | undefined
   for (const name of names) {
@@ -54,7 +44,7 @@ export function perfTier(hw: Hardware): PerfTier {
   const ram = hw.ramMb || 0
   const cores = hw.cores || 0
   const gpu = gpuClass(hw.gpu)
-  // Мало памяти или ядер — слабый, что бы ни стояло внутри: игра упрётся в них.
+  
   if ((ram && ram < 8000) || (cores && cores <= 4)) return 'low'
   if (gpu === 'igpu' || gpu === 'weak') return 'low'
   if (gpu === 'high') return ram >= 15000 ? 'high' : 'mid'
@@ -99,7 +89,7 @@ const BASE: Record<PerfTier, Record<string, string>> = {
 
 const GUI_SCALE: Record<ScreenClass, string> = { '768': '2', '1080': '3', '1440': '3', '2160': '4' }
 
-/** Набор options.txt для этого ПК. Пиксели на встройке — главный враг FPS: на 1440p и 4K дальность ниже. */
+
 export function videoTuning(hw: Hardware): Row[] {
   const tier = perfTier(hw)
   const screen = screenClass(hw.screenW, hw.screenH)
@@ -114,7 +104,7 @@ export function videoTuning(hw: Hardware): Row[] {
   return Object.entries(v)
 }
 
-/** Железо этого компьютера: память, ядра и список видеокарт — у ядра, карта вебвью — запасной ответ, экран — у окна. */
+
 export async function thisHardware(): Promise<Hardware> {
   let ramMb: number | undefined
   let cores: number | undefined
@@ -136,7 +126,7 @@ export async function thisHardware(): Promise<Hardware> {
   }
 }
 
-/** Набор для режима FPS; без сведений о железе — undefined, и ядро ставит общий. */
+
 export async function hardwareVideo(): Promise<Row[] | undefined> {
   const hw = await thisHardware()
   return hw.gpu || hw.ramMb ? videoTuning(hw) : undefined

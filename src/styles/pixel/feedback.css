@@ -1,4 +1,4 @@
-/* Отзыв о лаунчере — src/components/Feedback.tsx (24.09.2026). */
+
 .fb-bg {
   position: fixed; inset: 44px 0 0; z-index: 9500; display: grid; place-items: center;
   background: rgba(6, 12, 8, 0.72);
@@ -39,6 +39,6 @@
 }
 .fb-foot { display: flex; justify-content: space-between; width: 100%; gap: 10px; }
 
-/* Кнопка отзыва в верхней полосе лобби. */
+
 :root .lb-btn.lb-fb { position: relative; background: var(--m-accent); }
 :root .lb-btn.lb-fb:hover { filter: brightness(1.1); }

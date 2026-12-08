@@ -6,7 +6,7 @@ const DONE = 'm-onb-done'
 const EVER = 'm-mil-ever'
 
 export const ONBOARDING_STEPS = GRAPHICS_PRESETS_PUBLIC ? 7 : 6
-/** Шаг «Кто тебя позвал?» — без аккаунта Epoch спрашивать некого. */
+
 export const INVITER_STEP = 1
 
 interface OnboardingState {
@@ -30,8 +30,8 @@ export function markEpochEver() {
 
 export const onboardingDone = (): boolean => readPref(DONE, '') === '1'
 
-/// The flag lives in the durable prefs file, which boot reads asynchronously —
-/// deciding before it lands would show the wizard to someone who already ran it.
+
+
 export async function maybeStartOnboarding() {
   await hydratePrefs()
   if (onboardingDone() || useOnboarding.getState().open) return

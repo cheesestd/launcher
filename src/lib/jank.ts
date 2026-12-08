@@ -1,4 +1,4 @@
-// Measures long UI frames (over 50 ms) for statistics: screen and function name, no content. Sent by telemetry.ts.
+
 import { useUi, type ScreenId } from '../state/ui'
 import { track } from './telemetry'
 import { renderLive } from './renderGate'
@@ -90,9 +90,9 @@ export function initJankWatch(): void {
     if (next.screen !== prev.screen) enter(next.screen)
   })
 
-  // Stutter in practice (lib/slowLite): frames count while the window is visible and no game runs
-  // (renderLive), and not in the first seconds after start or a screen change. The counter
-  // (stutter.ts) loads once those seconds pass, so it stays out of the startup set.
+  
+  
+  
   let stutters: { frame(start: number, duration: number, calmSince: number): boolean } | null = null
   let demote: ((at: ScreenId) => void) | null = null
   window.setTimeout(() => {

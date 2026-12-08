@@ -1,15 +1,15 @@
-/* ============================================================
-   ПИКСЕЛЬНЫЙ ЯЗЫК — главный экран «Играть» (22.09.2026)
-   Герой активной сборки и полки: «Мои сборки», «Премиум»,
-   «Куда пойти играть». Общий кит — 02-kit.css и 12-pixel.css,
-   здесь только то, чего там нет.
-   ============================================================ */
 
-/* ---------- Полка ---------- */
+
+
+
+
+
+
+
 .pl-shelf { margin-bottom: 22px; }
 .pl-shelf .sec-title { margin-top: 0; }
 
-/* ---------- Герой: обложка сборки рядом с названием ---------- */
+
 .pl-hero-body { display: flex; align-items: center; gap: 14px; }
 .pl-hero-text { min-width: 0; display: block; }
 .pl-hero-cover {
@@ -25,7 +25,7 @@
 
 :root:root .pl-hero-cover { --px-n: 10px; clip-path: var(--px-10); border-radius: 0; }
 
-/* ---------- Полка «Премиум» ---------- */
+
 .pl-prem-row {
   display: grid; gap: 12px; grid-auto-flow: column;
   grid-auto-columns: minmax(0, 260px); justify-content: start;
@@ -61,10 +61,10 @@
 @container (max-width: 860px) { .pl-prem:nth-child(n + 4) { display: none; } }
 @container (max-width: 600px) { .pl-prem:nth-child(n + 3) { display: none; } }
 
-/* ---------- Полка серверов: чей это ряд ---------- */
+
 .pl-srv { position: relative; }
 .pl-srv-tag {
-  /* Левый верх строки: справа стоит число онлайна, и метка его перекрывала. */
+  
   position: absolute; top: 0; left: 0; z-index: 2;
   padding: 2px 7px; font-size: 10.5px; font-weight: 700; line-height: 1.6;
   letter-spacing: .01em;
@@ -74,9 +74,9 @@
 
 :root:root .pl-srv-tag { --px-n: 4px; clip-path: var(--px-4); border-radius: 0; }
 
-/* ---------- Карточка сборки: значок запуска виден сразу ----------
-   Клик по обложке запускает игру, клик по остальной карточке открывает
-   её настройки. Пока значок ▶ появлялся только при наведении, догадаться
-   об этом было нечем (аудит 22.09.2026) — на полке он виден всегда. */
+
+
+
+
 .pl-shelf .build-cover .mini-play { opacity: 1; transform: translate(-50%, -50%) scale(.94); }
 .pl-shelf .build-card:hover .mini-play { transform: translate(-50%, -50%); }

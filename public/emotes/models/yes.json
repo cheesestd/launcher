@@ -1,0 +1,273 @@
+{
+ "geometry": {
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+   {
+    "bones": [
+     {
+      "name": "root"
+     },
+     {
+      "name": "body_orbit",
+      "pivot": [
+       0,
+       18,
+       0
+      ],
+      "parent": "root"
+     },
+     {
+      "name": "body_ext",
+      "pivot": [
+       0,
+       12,
+       0
+      ],
+      "parent": "body_orbit"
+     },
+     {
+      "name": "body_wrap",
+      "pivot": [
+       0,
+       12,
+       0
+      ],
+      "parent": "body_ext"
+     },
+     {
+      "name": "body",
+      "pivot": [
+       0,
+       24,
+       0
+      ],
+      "parent": "body_wrap"
+     },
+     {
+      "name": "cape",
+      "pivot": [
+       0,
+       24,
+       2.5
+      ],
+      "parent": "body",
+      "rotation": [
+       6,
+       180,
+       0
+      ]
+     },
+     {
+      "name": "right_wing",
+      "pivot": [
+       -2,
+       24,
+       2
+      ],
+      "parent": "body"
+     },
+     {
+      "name": "left_wing",
+      "pivot": [
+       2,
+       24,
+       2
+      ],
+      "parent": "body"
+     },
+     {
+      "name": "head_ext",
+      "pivot": [
+       0,
+       24,
+       0
+      ],
+      "parent": "body_wrap"
+     },
+     {
+      "name": "head",
+      "pivot": [
+       0,
+       24,
+       0
+      ],
+      "parent": "head_ext"
+     },
+     {
+      "name": "arms",
+      "pivot": [
+       0,
+       22,
+       0
+      ],
+      "parent": "body_wrap"
+     },
+     {
+      "name": "arm_left_ext",
+      "pivot": [
+       4,
+       22,
+       0
+      ],
+      "parent": "arms"
+     },
+     {
+      "name": "arm_left",
+      "pivot": [
+       4,
+       22,
+       0
+      ],
+      "parent": "arm_left_ext"
+     },
+     {
+      "name": "left_shoulder_entity",
+      "pivot": [
+       6,
+       24,
+       0
+      ],
+      "parent": "arm_left"
+     },
+     {
+      "name": "arm_right_ext",
+      "pivot": [
+       -4,
+       22,
+       0
+      ],
+      "parent": "arms"
+     },
+     {
+      "name": "arm_right",
+      "pivot": [
+       -4,
+       22,
+       0
+      ],
+      "parent": "arm_right_ext"
+     },
+     {
+      "name": "right_shoulder_entity",
+      "pivot": [
+       -6,
+       24,
+       0
+      ],
+      "parent": "arm_right"
+     },
+     {
+      "name": "legs",
+      "pivot": [
+       0,
+       12,
+       0
+      ],
+      "parent": "body_ext"
+     },
+     {
+      "name": "leg_right",
+      "pivot": [
+       -1.9,
+       12,
+       0
+      ],
+      "parent": "legs"
+     },
+     {
+      "name": "leg_left",
+      "pivot": [
+       1.9,
+       12,
+       0
+      ],
+      "parent": "legs"
+     }
+    ],
+    "description": {
+     "identifier": "geometry.steve",
+     "texture_width": 64,
+     "texture_height": 64,
+     "visible_bounds_width": 3,
+     "visible_bounds_height": 3.5,
+     "visible_bounds_offset": [
+      0,
+      1.25,
+      0
+     ]
+    }
+   }
+  ]
+ },
+ "animations": {
+  "animation.steve.yes": {
+   "loop": "hold_on_last_frame",
+   "bones": {
+    "head": {
+     "rotation": {
+      "0.0": {
+       "pre": 0,
+       "post": 0,
+       "lerp_mode": "catmullrom"
+      },
+      "0.1": {
+       "pre": [
+        8.75,
+        0,
+        0
+       ],
+       "post": [
+        8.75,
+        0,
+        0
+       ],
+       "lerp_mode": "catmullrom"
+      },
+      "0.2": {
+       "pre": 0,
+       "post": 0,
+       "lerp_mode": "catmullrom"
+      },
+      "0.3": {
+       "pre": [
+        8.75,
+        0,
+        0
+       ],
+       "post": [
+        8.75,
+        0,
+        0
+       ],
+       "lerp_mode": "catmullrom"
+      },
+      "0.4": {
+       "pre": 0,
+       "post": 0,
+       "lerp_mode": "catmullrom"
+      },
+      "0.5": {
+       "pre": [
+        8.75,
+        0,
+        0
+       ],
+       "post": [
+        8.75,
+        0,
+        0
+       ],
+       "lerp_mode": "catmullrom"
+      },
+      "0.6": {
+       "pre": 0,
+       "post": 0,
+       "lerp_mode": "catmullrom"
+      }
+     }
+    }
+   },
+   "animation_length": 0.6
+  }
+ }
+}

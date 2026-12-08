@@ -71,5 +71,5 @@ export function initA11y() {
   apply(scale, contrast)
 }
 
-// Applied at import, before the first paint: contrast is set at once, a bigger size as soon as its chunk loads.
+
 initA11y()

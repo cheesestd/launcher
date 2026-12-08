@@ -6,16 +6,13 @@ import { openExt } from '../../lib/api'
 import { liveInterval } from '../../lib/liveInterval'
 import { DISCORD_INVITE, PROMO_ROTATE_MS, TELEGRAM_CHAT, promoAt, promoSeed, promoSlides, promoStart, telegramChat, type PromoSlide } from './promo'
 
-/**
- * Справа в лобби — только два статичных баннера: Discord и Telegram.
- * Никаких наград магазина и смены состояния: всегда приглашение.
- */
+
 export function Recommend({ on }: { on: boolean }) {
   const t = useT()
   const [step, setStep] = useState(0)
-  // Направление последней смены: слайд въезжает с той стороны, куда листали.
+  
   const [dir, setDir] = useState<1 | -1>(1)
-  // Ручное листание перезапускает таймер: только что выбранный слайд не уезжает через секунду.
+  
   const [touch, setTouch] = useState(0)
   const hovered = useRef(false)
   const swipe = useRef<{ x: number; moved: boolean } | null>(null)
@@ -70,7 +67,7 @@ export function Recommend({ on }: { on: boolean }) {
         }
       }}
       onClickCapture={(e) => {
-        // Свайп не должен заодно нажимать на слайд под пальцем.
+        
         if (swipe.current?.moved) {
           e.stopPropagation()
           e.preventDefault()
@@ -99,7 +96,7 @@ export function Recommend({ on }: { on: boolean }) {
   )
 }
 
-// Discord и Telegram: только статичное приглашение, без наград магазина.
+
 const CHAT = {
   discord: { url: DISCORD_INVITE, icon: 'discord' },
   telegram: { url: TELEGRAM_CHAT, icon: 'telegram' },

@@ -3,7 +3,7 @@ import { quietFor } from './renderGate'
 
 const base = { hidden: false, shown: true, focused: true, game: false, blurQuiet: false }
 
-// Жалоба 25.09.2026: лобби рисовалось поверх идущей игры и забирало FPS.
+
 test('лаунчер замирает, когда поверх идёт игра или окно не видно', () => {
   const cases: [Partial<typeof base>, boolean, string][] = [
     [{}, false, 'обычная работа в лаунчере'],

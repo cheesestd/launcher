@@ -10,7 +10,7 @@ Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,
 })
 
-// Ядро: проверка сессии и выход — подменяем, чтобы видеть, что лаунчер у него просит.
+
 let statusFails = false
 let logouts = 0
 let logoutFails = false
@@ -103,7 +103,7 @@ describe('session loss', () => {
   test('a fresh install is not counted as a lost session, a returning player is', () => {
     expect(noAccountReason(false)).toBe('fresh')
     expect(noAccountReason(true)).toBe('start-no-account')
-    // «fresh» открывает вход так же, как кнопка, и ничего не стирает
+    
     useUi.setState({ logged: true } as never)
     showLogin('fresh')
     expect(useUi.getState().logged).toBe(false)

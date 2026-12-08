@@ -32,8 +32,8 @@ export function Head({
       className={className}
       width={size}
       height={size}
-      // The render is requested at exactly twice the box (see headPx), so the
-      // ratio is whole on every display and nearest-neighbour keeps it sharp.
+      
+      
       style={{ imageRendering: 'pixelated', ...style }}
     />
   )

@@ -1,10 +1,10 @@
-// The core opened this window without the GPU because the normal start did not load (webview_health.rs). The player
-// is told once per start, and the interface stops asking for WebGL, which is software-only in that mode.
+
+
 import { runWithoutGpu } from './gpuLite'
 import { showToast } from '../state/ui'
 import { t } from '../i18n'
 
-// After the first screen has painted: a toast raised during mount is lost behind the boot splash.
+
 const TOAST_DELAY_MS = 2500
 
 export function enterEmergencyMode(): void {

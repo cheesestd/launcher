@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { classifyError, earlyExitSummary } from './errorKind'
 
-// Тексты — из прод-телеметрии 22–25.09.2026 (error where=launch).
+
 const CASES: Array<[string, string]> = [
   ['Отказано в доступе. (os error 5)', 'access_denied'],
   ['Запуск Java: Access is denied. (os error 5)', 'access_denied'],

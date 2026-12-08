@@ -13,20 +13,17 @@ export type BodyModel = 'default' | 'slim' | 'auto-detect'
 const cache = new Map<string, string>()
 const inflight = new Map<string, Promise<string>>()
 let engine: any = null
-/** Когда движок не создался. Не навсегда: в WKWebView контекст WebGL не
- *  выдаётся, пока браузер не отберёт чужой, и через пару секунд он есть. Раньше
- *  одна неудача переводила все фигурки до перезапуска в плоский 2D-вид —
- *  «мой скин стоит как партизан» (владелец 24.09.2026). */
+
 let engineFailedAt = 0
 const ENGINE_RETRY_MS = 4000
 let queue: Promise<unknown> = Promise.resolve()
 
 const BODY_CACHE_MAX = 48
-/** The shared renderer holds a WebGL context and its buffers; pictures are rendered in bursts, so it is freed between them. */
+
 const ENGINE_IDLE_MS = 20_000
 let idleTimer: ReturnType<typeof setTimeout> | null = null
 
-/** Общий контекст снимков (glPool): отдать движок, когда снимает другой. */
+
 const holder: GlHolder = {
   release() {
     if (!engine) return
@@ -66,7 +63,7 @@ function remember(key: string, data: string) {
   }
 }
 
-/** Контекст WebGL отобрали: рисовать им больше нельзя, нужен новый движок. */
+
 function contextLost(e: any): boolean {
   try {
     const gl = e?.renderer?.getContext?.()
@@ -84,7 +81,7 @@ async function ensureEngine(): Promise<any> {
     engine = null
   }
   if (engine) return engine
-  // Лёгкая графика после сбоя видеокарты: превью рисуют плоские заглушки.
+  
   if (gpuLite()) throw new Error(t('лёгкая графика: 3D-превью выключено'))
   if (engineFailedAt && Date.now() - engineFailedAt < ENGINE_RETRY_MS) throw new Error(t('3D-превью недоступно'))
   try {
@@ -154,14 +151,14 @@ export function renderAvatar(url: string, model: BodyModel): Promise<string> {
 
 const TEXTURE_TIMEOUT = 12000
 
-// A stalled texture request must not hold the shared renderer queue hostage.
+
 function loadTexture(url: string): Promise<HTMLImageElement> {
   return textureSource(url).then(
     (src) =>
       new Promise<HTMLImageElement>((resolve, reject) => {
         const img = new Image()
-        // data:/blob: — свои байты: crossOrigin им не нужен, а blob: в WKWebView
-        // с ним не грузится вовсе.
+        
+        
         if (!/^(data|blob):/i.test(src)) img.crossOrigin = 'anonymous'
         const timer = window.setTimeout(() => {
           img.src = ''
@@ -180,15 +177,12 @@ function loadTexture(url: string): Promise<HTMLImageElement> {
   )
 }
 
-/** Забыть отрисованные фигурки текстуры: она сменилась, а ключ кеша остался прежним. */
+
 export function forgetSkinBody(url: string): void {
   for (const key of Array.from(cache.keys())) if (key.endsWith('|' + url)) cache.delete(key)
 }
 
-/**
- * Фигурка в позе CoolPose. yaw — поворот корпуса: карточки образов ставят
- * фигуры под разными углами, иначе ряд одинаковых силуэтов не различить.
- */
+
 export function renderSkinBody(url: string, model: BodyModel = 'auto-detect', yaw = 0): Promise<string> {
   const key = model + '|' + (yaw ? yaw.toFixed(2) + '|' : '') + url
   const hit = cache.get(key)
@@ -211,7 +205,7 @@ export function renderSkinBody(url: string, model: BodyModel = 'auto-detect', ya
       e.fitPlayerToFrame({ fillY: 0.86, offsetY: 0 })
       e.renderFrame()
       e.setPlayerYaw(0)
-      // Контекст отобрали посреди кадра — картинка пустая, в кеш её не кладём.
+      
       if (contextLost(e)) throw new Error(t('3D-превью потеряло контекст'))
       const data = e.canvas.toDataURL('image/png')
       remember(key, data)

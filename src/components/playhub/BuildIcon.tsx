@@ -10,12 +10,8 @@ import { backdropClose } from '../../lib/dismiss'
 import '../../styles/pixel/buildicon.css'
 import { tx, useT } from '../../i18n'
 
-/**
- * Квадратная иконка сборки как у проекта в Modrinth: квадрат 72 px глубокого
- * цвета, блок по центру около 48 px (правка владельца 20:00). Рендер набора
- * 96 px показывается уменьшенным, не растянутым; теней и свечения нет.
- */
-export function BuildIcon({ icon, size = 72, name }: { icon?: string | null; size?: number; /** Имя сборки: без выбранной иконки — её постоянная случайная. */ name?: string }) {
+
+export function BuildIcon({ icon, size = 72, name }: { icon?: string | null; size?: number;  name?: string }) {
   const s = parseIcon(name !== undefined ? buildIconOf({ name, icon }) : icon)
   return (
     <span
@@ -27,19 +23,16 @@ export function BuildIcon({ icon, size = 72, name }: { icon?: string | null; siz
   )
 }
 
-/** Только объёмные значки Modrinth App: старые блоки Epoch убраны (владелец 10.10.2026: «тут старое»). */
+
 const BLOCKS = MR_SYMBOLS.map(mrSymbol)
-/** Яркие градиенты Modrinth, потом глубокие цвета Epoch. */
+
 const BGS: { id: string; css: string }[] = [
   ...MR_BGS.map((g) => ({ id: g.id, css: 'linear-gradient(180deg, ' + g.top + ', ' + g.bottom + ')' })),
-  // Сплошной цвет — тоже «картинкой»: фон плиток рисует слой --px-img пиксельной рамки.
+  
   ...ICON_BGS.map((c) => ({ id: c, css: 'linear-gradient(' + c + ', ' + c + ')' })),
 ]
 
-/**
- * «Изменить» иконку: блок из набора, цвет подложки или своя картинка.
- * Сетка без горизонтальной прокрутки (правка владельца 19:40).
- */
+
 export function IconPicker({
   icon,
   onPick,
@@ -72,7 +65,7 @@ export function IconPicker({
     setBg(c)
     onPick(makeIcon(src, c))
   }
-  // «Кубик»: случайный значок на подходящем фоне (как новая сборка в Modrinth App).
+  
   const roll = () => {
     const next = randomIcon()
     const [s2, b2] = next.split('#bg=')
@@ -90,7 +83,7 @@ export function IconPicker({
     file.current?.click()
   }
 
-  // Портал: карточка под иконкой срезана clip-path, и окно внутри неё обрезалось бы.
+  
   return createPortal(
     <div
       className="ip-bg"

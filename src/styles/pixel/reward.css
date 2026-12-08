@@ -1,11 +1,11 @@
-/* Миг награды — src/components/reward/RewardReveal.tsx.
-   Рецепт docs/DESIGN-JUICE.md: вещь «плюхается» (520 мс), на ударе вспышка,
-   пиксельный взрыв и лучи с ЖЁСТКИМИ стопами цвета редкости; свет только
-   в сцене. Плашки — плотная заливка, рамка двумя слоями со ступенькой 10 px
-   (внешний и внутренний срез равны — линия сплошная по всему силуэту).
-   --rw-tone — цвет момента (редкость), --rw-it — цвет конкретной вещи. */
 
-/* ── Плашка: рамка → плита ─────────────────────────────────────────── */
+
+
+
+
+
+
+
 .rw-frame {
   position: relative;
   display: block;
@@ -44,7 +44,7 @@
   background: rgba(0, 0, 0, 0.3);
 }
 
-/* ── Картинка награды ──────────────────────────────────────────────── */
+
 .rw-art-img {
   display: block;
   object-fit: contain;
@@ -72,7 +72,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ── Лучи ──────────────────────────────────────────────────────────── */
+
 .rw-rays {
   position: absolute;
   left: 50%;
@@ -134,7 +134,7 @@
   transform: scale(0);
 }
 
-/* ── Большой: весь экран ───────────────────────────────────────────── */
+
 .rw {
   position: fixed;
   inset: 0;
@@ -234,9 +234,9 @@
 }
 .rw-card-pop {
   display: block;
-  /* The glow around the item stands at its final look from the start: animating the drop-shadow
-     radius recomputes the blur of every card on every frame, which stalls the reveal on a slow core.
-     The drop of the card moves only transform. */
+  
+
+
   filter: drop-shadow(0 0 14px color-mix(in srgb, var(--rw-it, var(--rw-tone)) 70%, transparent));
   animation: rw-plop 0.52s ease-out both;
 }
@@ -290,7 +290,7 @@
   display: grid;
   place-items: center;
 }
-/* A single big card: the rarity word sits centred under the art instead of over its corner. */
+
 .rw:not(.many) .rw-card-art .rar-chip {
   position: static;
   margin-top: 10px;
@@ -343,7 +343,7 @@
   }
 }
 
-/* Искорки-крестики вокруг вещи, когда она уже лежит. */
+
 .rw-tws {
   position: absolute;
   inset: -30px;
@@ -416,7 +416,7 @@
   }
 }
 
-/* Пиксельный взрыв из центра родителя. */
+
 .rw-burst {
   position: absolute;
   left: 50%;
@@ -450,7 +450,7 @@
   }
 }
 
-/* Конфетти: пиксельные листки, переворачиваются ступенями. */
+
 .rw-confetti {
   position: absolute;
   inset: 0;
@@ -546,7 +546,7 @@
   }
 }
 
-/* ── Средний: карточка сверху ──────────────────────────────────────── */
+
 .rw-mid {
   position: fixed;
   z-index: 970;
@@ -652,13 +652,13 @@
 .rw-mid > .rw-burst {
   left: 50px;
 }
-/* Средний не влетает — вспышка сразу. */
+
 .rw-mid .rw-card-flash {
   animation-delay: 0s;
 }
 
-/* ── Малый: тост с искрами ─────────────────────────────────────────── */
-/* Сверху по центру, как средний (под верхней строкой): внизу справа лежит «Играть». */
+
+
 .rw-small {
   position: fixed;
   z-index: 970;
@@ -669,7 +669,7 @@
   filter: drop-shadow(0 5px 0 rgba(0, 0, 0, 0.45));
   animation: rw-small-in 0.4s cubic-bezier(0.2, 1.5, 0.4, 1) both;
 }
-/* Inside the season pass window the 132px slot lands on the pass header and its countdown. */
+
 body:has(.dp-bg) .rw-mid,
 body:has(.dp-bg) .rw-small {
   top: calc(50vh - 100px);
@@ -736,7 +736,7 @@ body:has(.dp-bg) .rw-small {
   left: 32px;
 }
 
-/* ── Первый вход: лучи и конфетти за логотипом (Welcome.tsx) ───────── */
+
 .welcome {
   --rw-tone: #9dff7a;
 }

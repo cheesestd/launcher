@@ -1,19 +1,4 @@
-/**
- * Текст страницы «Как работает безопасность» (/launcher/bezopasnost) и окна
- * «Как это работает?» в самом лаунчере — ОДИН источник, файл копируется в
- * epoch-launcher (src/lib/securityContent.ts) без правок.
- *
- * Каждое утверждение — из разбора кода лаунчера (epoch-launcher origin/main
- * @95e8ce0, 06.10.2026): Работа/Проекты/epoch/analysis/2026-10-06_безопасность-
- * лаунчера/01-факты.md; про установку мода и сборки — из src-tauri/src/engine/
- * content/{modrinth,curseforge,catalog_pack}.rs (06.10.2026). Чего там нет —
- * здесь нет. Нельзя писать: «безопасно на 100 %», «мы ничего не собираем»,
- * «Minecraft только с серверов Microsoft» про Java и моды, «нотаризовано Apple»,
- * «собери сам и получишь тот же файл».
- *
- * Правка владельца 06.10.2026: «максимально по-тупому, но супер подробно» —
- * простые слова, шаг за шагом, без пропусков.
- */
+
 
 export interface SecStep {
   title: string;
@@ -22,23 +7,23 @@ export interface SecStep {
 
 export interface SecSection {
   id: string;
-  /** Заголовок; слово в `*звёздочках*` — акцентом. */
+  
   title: string;
-  /** Подзаголовок: о чём глава, одной фразой. */
+  
   sub: string;
-  /** Не больше трёх коротких фраз (приказ 06.10.2026, раунд 3). */
+  
   intro: string[];
-  /** Три-пять шагов, каждый не длиннее шести слов. */
+  
   steps: string[];
-  /** Под спойлером «Подробнее»: те же шаги подробно. */
+  
   more: SecStep[];
-  /** Под спойлером «Подробнее»: что не так идеально, как хотелось бы. */
+  
   honest: string[];
 }
 
 export type BrandId = 'microsoft' | 'mojang' | 'virustotal' | 'github';
 
-/** Знаки брендов: viewBox 24, только контуры и официальные цвета. */
+
 export const BRAND_SVG: Record<BrandId, { viewBox: string; name: string; shapes: { d: string; fill: string; transform?: string }[] }> = {
   microsoft: {
     viewBox: '0 0 24 24',
@@ -88,14 +73,11 @@ export interface TrustRow {
   id: string;
   text: string;
   logo?: BrandId;
-  /** Мелкая серая строка под фразой. */
+  
   detail?: string;
 }
 
-/* Каждая строка — только то, что подтверждено кодом лаунчера (01-факты.md).
-   Про «файлы игры оригинальные»: клиент, библиотеки и ассеты сверяются по
-   отпечаткам Mojang; наш мод косметики лежит отдельным файлом в папке модов,
-   поэтому «ничего не добавляем» не пишем. */
+
 export const TRUST_ROWS: TrustRow[] = [
   { id: 'license', text: 'Твою лицензию не используем' },
   { id: 'login', text: 'Вход только через Microsoft', logo: 'microsoft' },

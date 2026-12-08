@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import type { ScreenId } from '../state/ui'
 import { PRELOAD_ORDER, WEAK_PRELOAD, preloadPlan } from './registry'
 
-// Предзагрузка идёт по одному экрану в порядке вероятности захода.
+
 describe('preloadPlan', () => {
   const none = new Set<ScreenId>()
 

@@ -1,10 +1,6 @@
-/**
- * Чистая математика новогодней сцены (lib/festive): без DOM, поэтому проверяется тестами.
- * Генератор случайных чисел с зерном (сцена одна и та же при каждом размере окна),
- * цепная линия провисающей гирлянды и раскладка нитей гирлянды по шапке окна.
- */
 
-/** mulberry32: быстрый генератор с зерном, 0 ≤ r() < 1. */
+
+
 export function seeded(seed: number): () => number {
   let a = seed >>> 0
   return () => {
@@ -16,10 +12,7 @@ export function seeded(seed: number): () => number {
   }
 }
 
-/**
- * Параметр `a` цепной линии y = a·(ch(x/a) − 1), у которой на полупролёте `half`
- * провис равен `sag`. Чем меньше a, тем глубже провис; ищем делением пополам.
- */
+
 export function catenaryA(half: number, sag: number): number {
   if (half <= 0 || sag <= 0) return Infinity
   let lo = 1e-3
@@ -33,10 +26,7 @@ export function catenaryA(half: number, sag: number): number {
   return Math.sqrt(lo * hi)
 }
 
-/**
- * Провис нити в точке `x` пролёта шириной `span` (0 ≤ x ≤ span): 0 у креплений, `sag` посередине.
- * Значения симметричны: f(x) === f(span − x) с точностью до округления.
- */
+
 export function catenaryDrop(x: number, span: number, sag: number): number {
   const half = span / 2
   const a = catenaryA(half, sag)
@@ -51,22 +41,17 @@ export interface Box {
 }
 
 export interface GarlandLayout {
-  /** Ось симметрии окна, клеток рисунка. */
+  
   axis: number
-  /** Сколько пролётов в каждой нити. */
+  
   spans: number
-  /** Ширина пролёта, клеток. */
+  
   span: number
-  /** Левая нить: от `start` до `start + spans·span`; правая — её зеркало относительно `axis`. */
+  
   start: number
 }
 
-/**
- * Раскладка двух зеркальных нитей по шапке шириной `width` клеток.
- * `title` — название по центру, `leftWall`/`rightWall` — где кончается место
- * («светофор» macOS слева, кнопки окна справа). Нити одинаковой длины, поэтому
- * гирлянда симметрична по окну, даже если с одной стороны места больше.
- */
+
 export function garlandLayout(o: { width: number; title: Box; leftWall: number; rightWall: number; gap: number; target: number }): GarlandLayout | null {
   const axis = Math.round((o.title.left + o.title.right) / 2)
   const inner = Math.ceil(Math.max(axis - o.title.left, o.title.right - axis) + o.gap)

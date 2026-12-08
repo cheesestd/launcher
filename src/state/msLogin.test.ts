@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, jest, mock, test } from 'bun:test'
 
 const store = new Map<string, string>()
-// Stands in for the core vault: the webview only ever learns that a session exists.
+
 const vault = new Set<string>()
 
 const localStorageStub = {
@@ -109,7 +109,7 @@ describe('ensureMsAuth', () => {
     expect(r?.id).toBe('a1')
   })
 
-  // Н3 второго ревью: лобби обновляет токен за 10 минут до конца, а «свежим» он считался за 5.
+  
   test('просьба обновить заранее: токен с семью минутами до конца обновляется, без просьбы — нет', async () => {
     seed(Date.now() + 7 * 60_000)
     refreshImpl = async () => ({ status: 'ok', nick: 'Notch', expires_in: 86400 })

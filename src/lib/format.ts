@@ -170,15 +170,15 @@ export const ruLabel = (c: string): string | null => {
   return Object.prototype.hasOwnProperty.call(map, c) ? map[c]! : null
 }
 
-/// Длина текста, который пишет сам игрок. Ограничение стоит и на поле ввода, и
-/// на месте показа: поле бережёт данные, показ — вёрстку, потому что то же имя
-/// приходит и из чужой сборки, и из файла, набранного мимо лаунчера.
+
+
+
 export const BUILD_NAME_MAX = 40
 export const GROUP_NAME_MAX = 24
 export const TOAST_TEXT_MAX = 220
 
-/// Обрезка по границе символа с многоточием. Одна на весь интерфейс: две
-/// разъедутся, и одно и то же имя окажется обрезано по-разному в двух местах.
+
+
 export function clipText(text: string, max: number): string {
   const value = String(text ?? '')
   const chars = Array.from(value)
@@ -186,7 +186,7 @@ export function clipText(text: string, max: number): string {
   return chars.slice(0, Math.max(1, max - 1)).join('').trimEnd() + '…'
 }
 
-/// Short description: cut at a word boundary with an ellipsis, never in the middle of a word.
+
 export function clipWords(text: string, max: number): string {
   const value = String(text ?? '')
   const chars = Array.from(value)
@@ -197,8 +197,8 @@ export function clipWords(text: string, max: number): string {
   return cut.trimEnd().replace(/[,;:\-–—]+$/, '') + '…'
 }
 
-/// Catalogue values arrive lower-cased from the APIs ("fabric", "любая"); only
-/// the first letter is touched so "NeoForge" and "1.21.4" stay as they are.
+
+
 export const cap = (s: string): string => (s ? s[0].toUpperCase() + s.slice(1) : s)
 
 export const accKindLabel = (k?: string): string =>
@@ -213,7 +213,7 @@ export const accKindLabel = (k?: string): string =>
 export function monogramAvatar(nick: string | undefined, size = 40): string {
   const name = (nick || '?').trim() || '?'
   const letter = name[0].toUpperCase()
-  // Golden-angle hue steps keep adjacent nicknames visually distinct.
+  
   let hash = 0
   for (let i = 0; i < name.length; i += 1) hash = (hash * 31 + name.charCodeAt(i)) % 100003
   const hue = (hash * 137) % 360
@@ -233,7 +233,7 @@ export function onAvatarError(e: { currentTarget: HTMLImageElement }, size = 32,
   const tries = Number(img.dataset.try || '0')
   if (tries < 1 && !img.src.startsWith('data:')) {
     img.dataset.try = String(tries + 1)
-    // Retry with a marker param: the plain URL would be served from the browser error cache.
+    
     const url = img.src.replace(/([?&])mr=\d+/, '$1').replace(/[?&]$/, '')
     const retry = url + (url.includes('?') ? '&' : '?') + 'mr=' + (tries + 1)
     setTimeout(() => {

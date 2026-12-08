@@ -1,4 +1,4 @@
-// Inviting friends: requests to the Epoch API (invite status, rewards). The core adds the token.
+
 import { api } from './api'
 import { pluralForm as plural, t } from '../i18n'
 
@@ -17,7 +17,7 @@ export interface InviteTier {
   chest: string | null
   chestName: string | null
   perks: InvitePerk[]
-  /** Выдаётся через 72 часа после N-го друга. */
+  
   delayed: boolean
   reached: boolean
   granted: boolean
@@ -45,9 +45,9 @@ export interface InviteOverview {
   qualified: number
   pending: number
   rules: { playSeconds: number; playDays: number; dailyLimit: number; accountCap: number }
-  /** Открытые награды-косметика. */
+  
   perks: InvitePerk[]
-  /** Что получил ты сам как приглашённый; null — тебя никто не звал. */
+  
   invitee: InviteeGifts | null
   earned: { chests: number }
   tiers: InviteTier[]
@@ -55,10 +55,7 @@ export interface InviteOverview {
   friends: InviteFriend[]
   invitedBy: { nickname: string | null; status: InviteFriendStatus } | null
   canApply: boolean
-  /**
-   * Акция месяца (декабрь — «Посох Деда Мороза»): вещь за друга сверх ступени.
-   * `waiting` — друг засчитан, вещь придёт через 72 часа. Старая служба не шлёт.
-   */
+  
 }
 
 export const loadInvites = () => api<InviteOverview>('/launcher/referrals/me')
@@ -81,8 +78,8 @@ export function normalizeInviteCode(raw: string): string {
   return (raw || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16)
 }
 
-/// Код из ссылки живёт до первого входа и первого вопроса в онбординге, поэтому
-/// лежит в localStorage: сессионное хранилище не переживает перезапуск после установки.
+
+
 export function rememberInviteCode(raw: string): void {
   const code = normalizeInviteCode(raw)
   if (!code) return
@@ -111,8 +108,8 @@ export function takeInviteCode(): string {
   return code
 }
 
-/// Страница входа на сайте принимает `ref`: регистрация новичка по ссылке друга
-/// закрепит его за пригласившим без ручного ввода.
+
+
 export function withInviteRef(url: string): string {
   const code = peekInviteCode()
   if (!code) return url
@@ -128,7 +125,7 @@ export function withInviteRef(url: string): string {
 export const daysText = (n: number) => n + ' ' + plural(n, t('день'), t('дня'), t('дней'))
 export const friendsText = (n: number) => n + ' ' + plural(n, t('друг'), t('друга'), t('друзей'))
 
-/** Награды ступени по одной: «Иконка «Аметист»», «Эпический сундук». */
+
 export function tierRewardParts(tier: Pick<InviteTier, 'chestName'> & { perks?: InvitePerk[] }): string[] {
   const parts: string[] = []
   for (const p of tier.perks ?? []) parts.push(p.kind === 'icon' ? t('Иконка «{name}»', { name: p.name }) : p.name)

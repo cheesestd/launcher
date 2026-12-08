@@ -1,4 +1,4 @@
-// Спокойный студийный фон: нейтральный градиент, мягкий spot и виньетка
+
 import {
   CanvasTexture,
   Color,
@@ -9,10 +9,7 @@ import {
 const BG_W = 64;
 const BG_H = 64;
 
-/**
- * Сдержанная атмосфера исходного апгрейда графики:
- * тёмный уголь → чуть светлее к горизонту, мягкий spot, виньетка.
- */
+
 export class StudioAtmosphere {
   readonly group = new Group();
   readonly backgroundTexture: CanvasTexture;
@@ -98,5 +95,5 @@ export class StudioAtmosphere {
   }
 }
 
-/** Цвет очистки под атмосферу */
+
 export const STUDIO_CLEAR_COLOR = new Color(0x161616);

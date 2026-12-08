@@ -12,7 +12,7 @@ function gridColumns(grid: HTMLElement): number {
   return Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length)
 }
 
-/// The sign-in form is cut by a pixel clip-path, so the list lives in a portal on body.
+
 export function LangPicker({ className = '', variant = 'corner' }: { className?: string; variant?: 'corner' | 'field' }) {
   const t = useT()
   const locale = useLocale()
@@ -123,7 +123,7 @@ export function LangPicker({ className = '', variant = 'corner' }: { className?:
         return
       case 'Escape':
         e.preventDefault()
-        // Settings closes on Escape too; only the list should close here.
+        
         e.nativeEvent.stopImmediatePropagation()
         e.stopPropagation()
         close(true)

@@ -1,49 +1,20 @@
-/**
- * Статичная сцена лобби: резкий шейдерный кадр Minecraft-мира фоном и слои
- * рецепта Brawl Stars поверх (analysis/2026-09-23_lobby-background-research.md,
- * …-lobby-stage-research.md, …-lobby-stage-brawl.md).
- *
- * Владелец 23.09.2026: «фон всё ещё полное дерьмо» — прошлый кадр был 1280×720,
- * растянут и размыт (мыло). Теперь основа — кадр ≥2560 px без размытия:
- * качество видно, а не описано.
- *
- * Слои снизу вверх:
- *  - мир: cover по окну, точка BACKDROP.feet встаёт под ноги героя;
- *  - цветокор под кнопки: мир чуть темнее и тянется к цвету кнопок, но
- *    остаётся фотографией — герой читается ярче фона;
- *  - пол: ближний склон в тени — мир под линией ног темнеет (текстура мира
- *    видна сквозь тень), кромку ловит свет за героем;
- *  - свет за героем на уровне бёдер (ядро ≈ 26% ширины, половина яркости
- *    ≈ 46%, замер Brawl-o-ween) и пятно света на полу у ног;
- *  - мягкая тень под ногами;
- *  - виньетка (отдельный слой): центр чистый, углы и низ под кнопками тёмные.
- *
- * Всё считается один раз на размер окна и цвет кнопок. Случайных чисел нет.
- */
+
 
 export const FEET_AT = 0.77
-/** Центр света, доля высоты: за бёдрами и ногами героя. */
+
 export const LIGHT_AT = 0.6
 
 export interface Backdrop {
   src: string
-  /** Точка кадра (доли ширины и высоты), которая встаёт под ноги героя. */
+  
   feet: { x: number; y: number }
-  /** Сила подтяжки к цвету кнопок, 0–1. Золотой закат держит свой цвет. */
+  
   grade: number
-  /** Пиксель-арт: масштаб без сглаживания, только целый шаг. */
+  
   pixel?: boolean
 }
 
-/**
- * Основа сцены — «Золотой час в тайге»: шейдерный кадр Minecraft 5120×2495
- * (Wallhaven 2yop99, автор не указан), ужат до 3694×1800, webp 551 КБ.
- * Низкое солнце и тёплая дымка дают честный источник для ореола Brawl Stars,
- * два заснеженных холма встают кулисами слева и справа, центр — пустое небо
- * под персонажа, ноги — на тёмной кромке тайги (70%). Выбран из 12 кандидатов
- * (analysis/2026-09-23_lobby-background-research.md): в любом цвете кнопок
- * держит закат — фиолетовый, оранжевый, зелёный.
- */
+
 const MAIN: Backdrop = { src: '/lobby/world.webp', feet: { x: 0.33, y: 0.74 }, grade: 0.35 }
 
 export const BACKDROP = MAIN
@@ -57,7 +28,7 @@ export interface Pal {
   dark: string
   wave: string
   flash: string
-  /** Ядро света, средний и глубокий зелёный — для «Mojang»-фона (#hex). */
+  
   core: string
   mid: string
   deep: string
@@ -73,7 +44,7 @@ function rgb(hex: string) {
   return (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255)
 }
 
-/** Палитра от цвета кнопок. */
+
 export function makePal(c: string, shade: (hex: string, amt: number) => string): Pal {
   return {
     accent: rgb(c),
@@ -86,13 +57,13 @@ export function makePal(c: string, shade: (hex: string, amt: number) => string):
     core: shade(c, 0.12),
     mid: shade(c, -0.35),
     deep: shade(c, -0.8),
-    // Brawl Ball: центр #cff989, края #26b447 — светлый оттенок и сам цвет.
-    // Приглушённее и темнее, как старый фон лобби со скрина владельца
-    // (24.09.2026, 11:28); свет из центра остаётся.
+    
+    
+    
     glowCore: shade(c, 0.32),
     glowMid: mix(c, '#000000', 0.18),
     glowEdge: mix(c, '#000000', 0.34),
-    // Воронка к краям (владелец 24.09.2026, 07:44: «с краёв слишком зелёный»).
+    
     glowDeep: mix(c, '#000000', 0.5),
     glowVoid: mix(c, '#000000', 0.66),
   }
@@ -112,7 +83,7 @@ function ctx2d(c: HTMLCanvasElement) {
   return g
 }
 
-/** Эллипс радиального градиента: стопы [доля радиуса, альфа]. */
+
 function ellipseGlow(
   g: CanvasRenderingContext2D,
   cx: number,
@@ -132,10 +103,10 @@ function ellipseGlow(
   g.restore()
 }
 
-/** Мир по окну: cover, точка feet — под ногами, без пустых краёв. */
+
 export function placeWorld(W: number, H: number, iw: number, ih: number, b: Backdrop) {
   let s = Math.max(W / iw, H / ih) * 1.04
-  // Пиксель-арт — только целый шаг пикселя, иначе «миксели».
+  
   if (b.pixel) s = s >= 1 ? Math.ceil(s) : 1 / Math.floor(1 / s)
   const w = iw * s
   const h = ih * s
@@ -144,35 +115,26 @@ export function placeWorld(W: number, H: number, iw: number, ih: number, b: Back
   return { x, y, w, h }
 }
 
-/** Статичный фон целиком, в пикселях устройства. world может ещё грузиться. */
-/**
- * Узор фона, как у лобби Brawl Stars (там — черепа и мячи): пиксельные
- * значки Minecraft 8×8 шахматным порядком, светлее фона на ~8%.
- * Строки — пиксели значка, '#' — закрашено.
- */
+
+
 export const MOTIFS: string[][] = [
-  // крипер
+  
   ['########', '########', '##..##..', '##..##..', '###..###', '##....##', '##....##', '##.##.##'].map((r) => r.replace(/#/g, 'x').replace(/\./g, '#').replace(/x/g, '.')),
-  // кирка
+  
   ['.######.', '#......#', '...##...', '...##...', '...##...', '...##...', '...##...', '...##...'],
-  // меч
+  
   ['......##', '.....###', '....###.', '#..###..', '.####...', '..##....', '.#.#....', '#.......'],
-  // алмаз
+  
   ['..####..', '.#....#.', '#......#', '.#....#.', '..#..#..', '...##...', '........', '........'],
-  // сердце
+  
   ['.##..##.', '########', '########', '########', '.######.', '..####..', '...##...', '........'],
-  // блок травы
+  
   ['########', '#.#.#.##', '########', '#......#', '#..#...#', '#.....##', '#...#..#', '########'],
 ]
 
 const SHADE = '8,10,12'
 
-/**
- * A picture of the player's choice as the lobby backdrop. The picture alone
- * would fight the interface: it is dimmed evenly, the corners and the strips
- * under the top bar and the buttons go darker, and the hero keeps the light
- * behind and the lit floor the plain scene gives it.
- */
+
 function paintPicture(W: number, H: number, dpr: number, picture: HTMLImageElement, stage: boolean) {
   const c = mk(W, H)
   const g = ctx2d(c)
@@ -219,7 +181,7 @@ function paintPicture(W: number, H: number, dpr: number, picture: HTMLImageEleme
   return c
 }
 
-/** Shown while a chosen picture is on its way: the bright plain scene would flash before it on every start. */
+
 export function paintWaiting(W: number, H: number) {
   const c = mk(W, H)
   const g = ctx2d(c)
@@ -237,19 +199,19 @@ export function paintScene(
   _stage: boolean,
 ) {
   if (_world) return paintPicture(W, H, dpr, _world, _stage)
-  // Как лобби Brawl Stars (референс владельца 22:29): гладкий свет от яркого
-  // центра за героем к насыщенному цвету по краям, без клеток и прожекторов,
-  // плюс едва заметный узор фирменных значков — у нас пиксельные значки
-  // Minecraft. Центр — светлый оттенок самого фона, не белый.
+  
+  
+  
+  
   const c = mk(W, H)
   const g = ctx2d(c)
   const cx = W / 2
   const cy = H * 0.5
   const R = Math.hypot(W, H) * 0.55
-  // Воронка уже, чем лучи: к краю окна цвет успевает уйти в тёмный.
+  
   const rg = g.createRadialGradient(cx, cy, 0, cx, cy, Math.hypot(W, H) * 0.42)
-  // Воронка: самый светлый центр за героем, дальше всё темнее к краям —
-  // пространство отделяется, кнопки по краям читаются (владелец 24.09, 07:44).
+  
+  
   rg.addColorStop(0, pal.glowCore)
   rg.addColorStop(0.16, pal.glowCore)
   rg.addColorStop(0.4, pal.glowMid)
@@ -259,8 +221,8 @@ export function paintScene(
   g.fillStyle = rg
   g.fillRect(0, 0, W, H)
 
-  // Лучи за героем, как в лобби Brawl Stars: широкие мягкие клинья света
-  // из центра, гаснут к краям. Едва заметны — дают глубину, не рисунок.
+  
+  
   g.save()
   g.translate(cx, cy)
   const RAYS = 14
@@ -280,8 +242,8 @@ export function paintScene(
   }
   g.restore()
 
-  // Редкие пиксельные квадраты разного размера вместо узора значков —
-  // как на старом фоне (скрин владельца 24.09.2026). Раскладка постоянная.
+  
+  
   let seed = 1337
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
   const count = Math.round((W * H) / (dpr * dpr * 26000))
@@ -294,9 +256,9 @@ export function paintScene(
     g.fillRect(Math.round(x), Math.round(y), size, size)
   }
 
-  // Мягкая тень под ногами героя — стоит на «полу», а не висит.
+  
   if (_stage) {
-    // Световое пятно «сцены» под героем — светлее пола, как подиум в Brawl.
+    
     ellipseGlow(g, cx, H * FEET_AT + 2 * dpr, W * 0.2, H * 0.05, '255,255,255', [
       [0, 0.16],
       [0.6, 0.07],
@@ -309,7 +271,7 @@ export function paintScene(
     ])
   }
 
-  // Низ под кнопками темнее — как у всех лобби-референсов.
+  
   const bg = g.createLinearGradient(0, H * 0.7, 0, H)
   bg.addColorStop(0, 'rgba(0,0,0,0)')
   bg.addColorStop(1, 'rgba(0,0,0,0.28)')
@@ -332,11 +294,7 @@ export function mix(a: string, b: string, k: number) {
   return toHexStr(x[0] + (y[0] - x[0]) * k, x[1] + (y[1] - x[1]) * k, x[2] + (y[2] - x[2]) * k)
 }
 
-/**
- * Сила прожекторов в точке (0–1): три луча от верхнего края к ногам героя
- * (50%, 70%). Ширина луча растёт от 5% ширины у источника до 22% у ног,
- * ярче у персонажа, к источнику гаснет.
- */
+
 export function beamAt(px: number, py: number, W: number, H: number): number {
   const tx = W / 2
   const ty = H * FEET_AT
@@ -356,7 +314,7 @@ export function beamAt(px: number, py: number, W: number, H: number): number {
   return best
 }
 
-/** Общая сетка сцены и волны: клетка 36 px, привязана к центру персонажа. */
+
 export function stageGrid(W: number, H: number, dpr: number) {
   const cell = Math.round(36 * dpr)
   const ox = ((((W / 2) % cell) + cell) % cell) - cell / 2
@@ -364,14 +322,10 @@ export function stageGrid(W: number, H: number, dpr: number) {
   return { cell, ox, oy }
 }
 
-/** Размер «пикселя» сцены в css px: закат целиком пиксель-артом (22:04). */
+
 export const PIXEL = 8
 
-/**
- * Пиксель-арт из готовой картинки: уменьшаем до клеток cell×cell (среднее
- * по клетке), сводим цвета к палитре по 9 ступеней на канал и растягиваем
- * обратно без сглаживания — жёсткие квадраты одного размера.
- */
+
 export function pixelate(src: HTMLCanvasElement, cell: number): HTMLCanvasElement {
   const W = src.width
   const H = src.height
@@ -381,8 +335,8 @@ export function pixelate(src: HTMLCanvasElement, cell: number): HTMLCanvasElemen
   const sg = ctx2d(small)
   sg.imageSmoothingEnabled = true
   sg.imageSmoothingQuality = 'high'
-  // Сначала сильно размываем (владелец 22:05: «размой сильнее, чтобы идеально
-  // как пиксель-арт»): без мелкого шума текстур остаются чистые пятна цвета.
+  
+  
   sg.filter = 'blur(' + Math.max(1, cell * 0.12).toFixed(1) + 'px)'
   sg.drawImage(src, 0, 0, sw, sh)
   sg.filter = 'none'
@@ -402,10 +356,10 @@ export function pixelate(src: HTMLCanvasElement, cell: number): HTMLCanvasElemen
   return out
 }
 
-/** Виньетка: центр чистый, края и углы темнее, низ под кнопками темнее всего. */
+
 export function paintVignette(W: number, H: number, pal: Pal, _dpr = 1) {
-  // Затемнение уже внутри пиксельной сцены — гладкая виньетка поверх
-  // размыла бы пиксели. Пустой слой.
+  
+  
   void paintVignetteSmooth
   void pal
   return mk(W, H)
@@ -415,7 +369,7 @@ function paintVignetteSmooth(W: number, H: number, pal: Pal) {
   const c = mk(W, H)
   const g = ctx2d(c)
   const d = 'rgba(' + pal.dark + ','
-  // За радиусом градиент держит последний стоп — углы тоже тёмные.
+  
   ellipseGlow(g, W / 2, H * 0.58, W * 0.74, H * 0.84, pal.dark, [
     [0, 0],
     [0.42, 0],

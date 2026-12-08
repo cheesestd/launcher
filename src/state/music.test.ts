@@ -89,7 +89,7 @@ const { useMusic } = mus
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-// Автозапуск включил сам игрок (в настройках): без этого радио молчит до первого «играть».
+
 prefs['m-mus-auto'] = '1'
 tauriPresent = true
 mus.initMusic()
@@ -109,8 +109,8 @@ function ready() {
   })
 }
 
-// A system start puts the launcher straight into the tray: players took the
-// music for a launcher that was not running and could not find what to close.
+
+
 test('запуск вместе с системой в трей молчит и начинает играть при открытии окна', async () => {
   expect(startedInTray.playing, 'скрытый при старте лаунчер не должен включать радио').toBe(false)
   expect(startedInTray.paused, 'звук из трея при старте системы выглядит как вирус').toBe(true)
@@ -120,8 +120,8 @@ test('запуск вместе с системой в трей молчит и 
   expect(el().paused).toBe(false)
 }, 10000)
 
-// Вход → вердикт. Каждый кейс закреплён за реальной жалобой: пауза, которую
-// нажал пользователь, обязана пережить любое автоматическое возобновление.
+
+
 test('пауза срабатывает и после того, как трек уже ставили на паузу', async () => {
   mus.stopMusicNow()
   ready()
@@ -226,7 +226,7 @@ test('пауза переживает перезапуск: автостарт �
   expect(el().paused, 'после ручного запуска автостарт снова разрешён').toBe(false)
 }, 20000)
 
-// Автозапуск — только выбор игрока: вход (что записано) → играет ли радио само.
+
 test('автозапуск: сам по себе не включается, включает его выбор игрока, пауза сильнее', () => {
   const cases: Array<[string, string, boolean, string]> = [
     ['', '', false, 'новый игрок, ничего не нажимал: лаунчер молчит (раньше играл с первого запуска)'],
@@ -239,9 +239,9 @@ test('автозапуск: сам по себе не включается, вк
   for (const [auto, play, want, why] of cases) expect(mus.autostartChosen(auto, play), why).toBe(want)
 })
 
-// Радио Epoch и своя музыка: вход (радио, свои треки, что играло) → какой
-// плейлист и что звучит. Закреплено за просьбой владельца 05.10.2026: дефолт
-// можно выключить и крутить только своё.
+
+
+
 test('радио выключено — в плейлисте только свои треки, играющий свой трек не сбивается', async () => {
   mus.stopMusicNow()
   const own = [

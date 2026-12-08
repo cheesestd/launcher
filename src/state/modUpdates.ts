@@ -15,7 +15,7 @@ interface State {
   runAll: () => Promise<void>
 }
 
-// Freshness window: the screen remounts on every visit, but mod releases are rare.
+
 const SCAN_TTL = 1800000
 let lastScan = 0
 

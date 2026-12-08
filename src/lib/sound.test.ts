@@ -19,8 +19,8 @@ for (const [name, ev, mode, gesture, want] of cases) {
   })
 }
 
-// Кнопки лаунчера работают по нажатию левой кнопкой: остальные не запускают
-// действие, поэтому не должны ни звучать, ни рисовать нажатие.
+
+
 const pressCases: Array<[string, number, boolean, boolean]> = [
   ['левая кнопка нажимает', 0, true, true],
   ['правая кнопка не нажимает', 2, true, false],

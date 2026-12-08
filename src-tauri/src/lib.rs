@@ -490,7 +490,6 @@ fn find_java(root: &Path) -> Option<PathBuf> {
             return Some(path);
         }
     }
-    // Java, выбранная в «Настройках → Файлы», важнее автоматического поиска.
     if let Some(path) = read_config()
         .get("defaultJava")
         .and_then(|v| v.as_str())
@@ -499,7 +498,6 @@ fn find_java(root: &Path) -> Option<PathBuf> {
     {
         return Some(path);
     }
-    // Скачанные лаунчером рантаймы.
     if let Some(found) = find_executable(&data_dir().join("java"), "java.exe", 0)
         .or_else(|| find_executable(&data_dir().join("java"), "java", 0))
     {
@@ -1123,6 +1121,11 @@ async fn ms_session_validate(account_id: String) -> Result<Value, String> {
 }
 
 #[tauri::command]
+async fn ms_profile(account_id: String) -> Result<Value, String> {
+    auth::ms_profile(&account_id).await
+}
+
+#[tauri::command]
 fn open_url(url: String) -> Result<(), String> {
     if !(url.starts_with("https://") || url.starts_with("http://")) {
         return Err("Можно открывать только http(s)-ссылки".into());
@@ -1470,6 +1473,7 @@ pub fn run() {
             ms_session_commit,
             ms_session_refresh,
             ms_session_validate,
+            ms_profile,
             open_url,
             game_dir,
             files::set_game_dir,

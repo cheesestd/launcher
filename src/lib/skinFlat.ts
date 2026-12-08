@@ -1,5 +1,5 @@
-// Плоская фигурка скина спереди — без WebGL. Нужна там, где 3D недоступно:
-// облегчённый режим после сбоя видеокарты (lib/gpuLite) и заглушки превью.
+
+
 
 type SkinArea = [number, number, number, number]
 
@@ -35,9 +35,9 @@ export function detectSlim(img: HTMLImageElement): boolean {
       for (let i = 0; i < d.length; i += 4) if (!ok(d, i)) return false
       return true
     }
-    // Руки определяем сами (правка владельца 23.09.2026: переключатель убран).
-    // Столбцы, которых у тонкой модели нет: у Alex они в основном прозрачные
-    // или залиты одним цветом (чаще чёрным); у Steve это живые пиксели руки.
+    
+    
+    
     const px: number[][] = []
     for (const r of AREAS_UNUSED_BY_SLIM) {
       const d = g.getImageData(
@@ -60,14 +60,10 @@ export function detectSlim(img: HTMLImageElement): boolean {
   }
 }
 
-/**
- * Skin pictures are drawn on the CPU. After a GPU process crash the accelerated
- * canvas hands back white pixels from drawImage, and the lite graphics that show
- * these flat figures are on precisely after such a crash.
- */
+
 export const skinCanvas = (cv: HTMLCanvasElement) => cv.getContext('2d', { willReadFrequently: true })
 
-/// Front projection of a skin texture; legacy 64x32 has no second layer and mirrors limbs.
+
 export function drawFront(g: CanvasRenderingContext2D, img: HTMLImageElement, slim: boolean) {
   const s = img.width / 64
   const is64 = img.height >= img.width
@@ -79,20 +75,20 @@ export function drawFront(g: CanvasRenderingContext2D, img: HTMLImageElement, sl
       g.drawImage(img, sx * s, sy * s, sw * s, sh * s, dx, dy, sw, sh)
     } catch {}
   }
-  px(8, 8, 8, 8, 4, 0) // head
-  px(20, 20, 8, 12, 4, 8) // body
-  px(44, 20, armW, 12, 4 - armW, 8) // right arm
+  px(8, 8, 8, 8, 4, 0) 
+  px(20, 20, 8, 12, 4, 8) 
+  px(44, 20, armW, 12, 4 - armW, 8) 
   if (is64) px(36, 52, armW, 12, 12, 8)
-  else px(44, 20, armW, 12, 12, 8) // left arm (legacy: mirrored right arm)
-  px(4, 20, 4, 12, 4, 20) // right leg
+  else px(44, 20, armW, 12, 12, 8) 
+  px(4, 20, 4, 12, 4, 20) 
   if (is64) px(20, 52, 4, 12, 8, 20)
-  else px(4, 20, 4, 12, 8, 20) // left leg
+  else px(4, 20, 4, 12, 8, 20) 
   if (is64) {
-    px(40, 8, 8, 8, 4, 0) // hat layer
-    px(20, 36, 8, 12, 4, 8) // jacket
-    px(44, 36, armW, 12, 4 - armW, 8) // right sleeve
-    px(52, 52, armW, 12, 12, 8) // left sleeve
-    px(4, 36, 4, 12, 4, 20) // right pant
-    px(4, 52, 4, 12, 8, 20) // left pant
+    px(40, 8, 8, 8, 4, 0) 
+    px(20, 36, 8, 12, 4, 8) 
+    px(44, 36, armW, 12, 4 - armW, 8) 
+    px(52, 52, armW, 12, 12, 8) 
+    px(4, 36, 4, 12, 4, 20) 
+    px(4, 52, 4, 12, 8, 20) 
   }
 }

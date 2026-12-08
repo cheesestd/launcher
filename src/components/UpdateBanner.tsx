@@ -10,8 +10,8 @@ export function UpdateBanner() {
   const failed = useUpdate((s) => s.failed)
   if (!version) return null
 
-  // Текст — одна строка, действие — в кнопке. Раньше «скачай с сайта» стояло
-  // и в строке, и на кнопке (аудит 22.09.2026).
+  
+  
   const label = failed
     ? t('Обновление {version}', { version })
     : staged

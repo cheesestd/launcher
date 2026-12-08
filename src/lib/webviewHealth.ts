@@ -1,4 +1,4 @@
-// Watches memory and crashes of the launcher window (WebView). Looks at used memory once a minute. Under high load it writes an event to statistics (telemetry.ts), if statistics are on.
+
 import { noteGpuProcessExit } from './gpuLite'
 import { hasTauri } from '../ipc/tauri'
 import { appVersion, setWebviewLowMemory, takeWebviewFailure } from '../ipc/commands'
@@ -7,7 +7,7 @@ import { track } from './telemetry'
 import { heapEventDue } from './heapPressure'
 import { t } from '../i18n'
 
-/// Chromium-only: the heap the UI holds and the ceiling the renderer dies at.
+
 interface HeapInfo {
   usedJSHeapSize: number
   jsHeapSizeLimit: number
@@ -42,9 +42,9 @@ export function watchHeap(): void {
   }, SAMPLE_MS)
 }
 
-// Где был человек, когда умер процесс отрисовки: событие уходит уже со
-// следующей страницы (часто — со следующего запуска и другой версии), поэтому
-// экран, число холстов и версия пишутся на диск заранее.
+
+
+
 const CTX_KEY = 'm-webview-ctx'
 const CTX_EVERY_MS = 30_000
 const CTX_FRESH_MS = 7 * 24 * 3600_000
@@ -67,8 +67,8 @@ function readContext(): WebviewContext | null {
   }
 }
 
-// Снимок прошлой страницы читается при загрузке модуля — до того, как эта
-// страница перепишет его своим.
+
+
 const previousContext = typeof localStorage !== 'undefined' ? readContext() : null
 
 let ctxVersion = ''
@@ -83,17 +83,17 @@ function noteContext(screen: string) {
   } catch {}
 }
 
-/// Пишет на диск текущий экран и сколько холстов (лобби, 3D-скин) смонтировано.
+
 export function watchWebviewContext(getScreen: () => string, subscribe: (cb: (s: string) => void) => () => void): void {
   if (ctxTimer) return
   if (hasTauri()) void appVersion().then((v) => void (ctxVersion = v)).catch(() => {})
-  // Холсты нового экрана появляются после отрисовки — замер чуть позже смены.
+  
   subscribe((s) => void setTimeout(() => noteContext(s), 1500))
   ctxTimer = setInterval(() => noteContext(getScreen()), CTX_EVERY_MS)
   setTimeout(() => noteContext(getScreen()), 1500)
 }
 
-/// Поля контекста для события renderer_gone.
+
 export function contextFields(c: WebviewContext | null): Record<string, string | number | boolean> {
   if (!c) return {}
   const out: Record<string, string | number | boolean> = { screen: c.screen, canvases: c.canvases, lobby: c.lobby }
@@ -101,15 +101,10 @@ export function contextFields(c: WebviewContext | null): Record<string, string |
   return out
 }
 
-/**
- * The page that comes back after a dead render process reports what killed the
- * previous one. Sent as `error` rather than a type of its own so it lands in the
- * dashboards that already exist.
- */
+
 let failure: ReturnType<typeof takeWebviewFailure> | null = null
 let liteAfterFailure = false
-/** Причину прошлой смерти окна забираем один раз и как можно раньше: сбой
- *  видеокарты должен выключить WebGL до того, как лобби его создаст. */
+
 export function webviewFailure(): ReturnType<typeof takeWebviewFailure> {
   if (!failure) {
     const taken = hasTauri() ? takeWebviewFailure().catch(() => null) : Promise.resolve(null)
@@ -149,8 +144,8 @@ export async function reportWebviewFailure(): Promise<void> {
   showToast(t('Окно лаунчера подвисло и перезапустилось само'), 'error')
 }
 
-/// Called around the game, when the machine is tightest: out of sight the webview
-/// gives its caches back instead of competing with the game for RAM.
+
+
 export function setLauncherIdleMemory(on: boolean): void {
   if (!hasTauri()) return
   void setWebviewLowMemory(on).catch(() => {})

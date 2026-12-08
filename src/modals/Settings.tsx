@@ -52,9 +52,9 @@ import { readPref, writePref } from '../lib/prefs'
 import { musicAutostartOn, setMusicAutostart } from '../state/music'
 import { trackFailure } from '../lib/telemetry'
 import { getAccount, useAccounts } from '../state/accounts'
-// Наличие аккаунта берём из стора, а не вызовом hasEpochAccount(): вызов не
-// реактивен, и вкладка «Приватность», открытая до готовности хранилища сессий
-// (или до входа в аккаунт), навсегда застревала на «Нужен аккаунт Epoch».
+
+
+
 import { useHasEpoch } from '../state/auth'
 import { setSkinSource, setSkinTarget, skinSource, skinTarget, type SkinTarget } from '../lib/gameProfile'
 import { autoTuneGlobal, setAutoTuneGlobal } from '../ipc/commands'
@@ -83,17 +83,7 @@ import { openWallpaperLibrary } from '../components/wallpaperLibStore'
 import { TAB_MS_DEFAULT, useViewPrefs } from '../state/viewPrefs'
 import type { PerfMode } from '../state/viewPrefs'
 
-/* ============================================================
-   НАСТРОЙКИ — упрощены 23.09.2026 по правкам владельца:
-   «вместо тем — цвет кнопок», «не левая панель — сверху кнопки»,
-   «настройки попроще».
 
-   - Шесть вкладок сверху: Вид · Звук · Игра · Файлы · Аккаунт · Лаунчер.
-     Уведомления — в «Звуке», приватность — в «Аккаунте», трей — в «Лаунчере».
-   - Строка = название и управление. Пояснение — одна строка и только там,
-     где без него непонятно, или живое число (размер кэша, версия Java).
-   - Поиск по всем вкладкам сразу: строка сама решает, подходит ли она (Row → keys).
-   ============================================================ */
 
 const accents = (): (Accent & { name: string })[] => [
   { id: 'brass', name: t('Латунь'), c: '#E8AE48', h: '#FFDC8A', s: 'rgba(232,174,72,.15)' },
@@ -125,8 +115,8 @@ const sections = (): { id: SecId; label: string }[] => [
   { id: 'about', label: t('Лаунчер') },
 ]
 
-/// Старые адреса вкладок (openSettings('notify') и сохранённый m-set-tab)
-/// ведут туда, куда переехало их содержимое.
+
+
 const MOVED: Record<string, SecId> = { window: 'game', notify: 'look', privacy: 'about' }
 
 function toSec(v: string | null | undefined): SecId | null {
@@ -143,7 +133,7 @@ function initialSec(): SecId {
   }
 }
 
-/** Ядро читает этот ключ при запуске игры: engine/game/livelog.rs, HIDE_NICK_PREF. */
+
 const LOG_HIDE_NICK_PREF = 'm-log-hide-nick'
 
 export function Settings({ on }: { on: boolean }) {
@@ -155,7 +145,7 @@ export function Settings({ on }: { on: boolean }) {
   const wantTab = useUi((s) => s.settingsTab)
   const takeSettingsTab = useUi((s) => s.takeSettingsTab)
   const [gfx, setGfx] = useState<GfxChoice>(() => globalChoice() ?? 'auto')
-  // «Авто — под мой ПК» по умолчанию; просмотр вкладки ничего не сохраняет.
+  
   const [accent, setAccent] = useState(initialAccent)
   const [autoRam, setAutoRam] = useState(true)
   const [ramGb, setRamGb] = useState(0)
@@ -195,7 +185,6 @@ export function Settings({ on }: { on: boolean }) {
   const perf = useViewPrefs((s) => s.perf)
   useAccounts()
   const acc = getAccount()
-  // Ползунок памяти относится к выбранной сборке: та же, что «Настроить» и лобби.
   const ramPicked = memPicked && memPicked.kind === 'build' ? memProfiles.find((p) => p.name === memPicked.name) : null
   const ramBuild = ramPicked ?? memProfiles[0] ?? null
   const ramName = ramBuild?.name ?? ''
@@ -218,7 +207,6 @@ export function Settings({ on }: { on: boolean }) {
       .catch(() => {})
   }, [on])
 
-  // Верхняя граница ползунка — объём ОЗУ этого ПК, но не меньше 2 ГБ.
   useEffect(() => {
     if (!on || !hasTauri()) return
     let alive = true
@@ -233,7 +221,7 @@ export function Settings({ on }: { on: boolean }) {
     }
   }, [on])
 
-  // Текущее значение выбранной сборки: 0 — авто.
+  
   useEffect(() => {
     if (!on || !ramName) {
       setRamGb(0)
@@ -275,15 +263,15 @@ export function Settings({ on }: { on: boolean }) {
     return true
   }
 
-  // Смена папки без переноса файлов означала «сделай все сборки заново»:
-  // спрашиваем и по умолчанию переносим уже скачанное.
+  
+  
   const changeDir = async () => {
     if (onlyApp(t('Смена папки'))) return
     try {
       const p = await pickGameDir()
       if (!p) return
-      // «Оставить на месте» is an action of its own: closing the question must
-      // not switch the folder without the builds.
+      
+      
       const answer = await uiChoice(t('Перенести в новую папку уже скачанные сборки, версии, миры и ассеты?'), {
         confirmLabel: t('Перенести'),
         cancelLabel: t('Оставить на месте'),
@@ -328,7 +316,7 @@ export function Settings({ on }: { on: boolean }) {
       })
   }
 
-  /* ================= Вкладки ================= */
+  
 
   const look = (
     <>
@@ -560,7 +548,7 @@ export function Settings({ on }: { on: boolean }) {
     </>
   )
 
-  // Общий пресет: выбор мгновенный, ставится в каждую сборку без своего перед её запуском.
+  
   const graphics = (
     <Block keys="графика пресет fps фпс картошка низкие стандарт высокие эпические шейдеры дальность прорисовки лаги видеокарта">
       <Group title={t('Для всех сборок')}>
@@ -586,8 +574,8 @@ export function Settings({ on }: { on: boolean }) {
               ['mojang', t('Лицензия')],
             ]}
             onPick={(v) => {
-              // Без лицензии Mojang скин брать неоткуда: в игре остаётся
-              // Стив, и по этому пути игрок уже приходил в поддержку.
+              
+              
               if (v === 'mojang' && (!acc || acc.kind !== 'microsoft')) {
                 showToast(t('Скин из лицензии — только с аккаунтом Microsoft'), 'error')
                 return
@@ -616,7 +604,7 @@ export function Settings({ on }: { on: boolean }) {
       </Group>
 
       <Group title={t('Во время игры')}>
-        {/* Память выбранной сборки: 0 — авто, иначе ровно столько ГБ. */}
+        {}
         <Row
           title={t('Память (RAM)')}
           hint={ramName ? t('Сборка «{name}» · 0 — авто', { name: ramName }) : t('Сборка не выбрана')}
@@ -915,7 +903,7 @@ export function Settings({ on }: { on: boolean }) {
       </Block>
 
       <Group>
-        {/* Не верят, что лаунчер собран из открытого кода: ссылка на релиз именно этой версии на GitHub, там файлы, отпечатки и свидетельство сборки. */}
+        {}
         <Row
           title={t('Собран на GitHub')}
           hint={
@@ -1067,8 +1055,8 @@ export function Settings({ on }: { on: boolean }) {
               aria-selected={!q && shown === s.id}
               className={'set-tab' + (!q && shown === s.id ? ' on' : '')}
               onClick={() => {
-                // Новая вкладка — с начала: иначе страница прыгала на
-                // прокрутку прошлой вкладки (владелец: «настройки дёрганые»).
+                
+                
                 document.querySelector('.content')?.scrollTo({ top: 0 })
                 setSec(s.id)
               }}
@@ -1106,7 +1094,7 @@ export function Settings({ on }: { on: boolean }) {
   )
 }
 
-/** Новогодняя тема (lib/festive): строка есть, только пока тема доступна — сейчас в тестовой сборке 99.x. */
+
 function FestiveRow() {
   const t = useT()
   const available = useFestive((s) => s.scene !== null)
@@ -1119,7 +1107,7 @@ function FestiveRow() {
   )
 }
 
-/** Новогодняя музыка: играет вместо радио Epoch в обычном плеере, громкость — его. Здесь только выключатель. */
+
 function FestiveMusicRow() {
   const t = useT()
   const shown = useFestive((s) => s.scene !== null && s.on)

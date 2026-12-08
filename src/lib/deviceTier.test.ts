@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'bun:test'
 import { currentDeviceTier, deviceTier, liteVerdict, weakVerdict, type HardwareHint, maxCanvasPixelRatio, perfOverride, sceneFpsCap, tierWithGpu } from './deviceTier'
 
-// Вход → вердикт. Тир решает, резать ли плотность рендера: ошибка в одну
-// сторону мылит картинку на мощной машине, в другую — не спасает слабую.
+
+
 describe('deviceTier', () => {
   const cases: { name: string; mem?: number; cores?: number; want: 'low' | 'mid' | 'high' }[] = [
     { name: '4 ГБ ОЗУ = слабая, даже с 8 ядрами', mem: 4, cores: 8, want: 'low' },
@@ -22,7 +22,7 @@ describe('deviceTier', () => {
   }
 })
 
-// Мощная машина не получает потолка: старое поведение сохраняется байт-в-байт.
+
 describe('maxCanvasPixelRatio', () => {
   it('слабой — только нативная плотность, без суперсэмплинга', () => {
     expect(maxCanvasPixelRatio('low')).toBe(1)
@@ -35,9 +35,9 @@ describe('maxCanvasPixelRatio', () => {
   })
 })
 
-// Ручной выбор в настройках бьёт авто-детект: авто видит только ОЗУ и ядра, но
-// не GPU, поэтому машина с сильным CPU и слабой встройкой должна уметь
-// принудительно уйти в «Слабый ПК» (жалоба владельца 25.09.2026).
+
+
+
 describe('perfOverride / currentDeviceTier', () => {
   const store: Record<string, string> = {}
   ;(globalThis as { localStorage?: unknown }).localStorage = {
@@ -64,8 +64,8 @@ describe('perfOverride / currentDeviceTier', () => {
   }
 })
 
-// Вход → вердикт. Память и ядра не видят видеокарту окна: встроенная снимает
-// «мощный» уровень, программная отрисовка — всегда слабый.
+
+
 describe('tierWithGpu и sceneFpsCap', () => {
   const uhd = 'ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11 vs_5_0 ps_5_0, D3D11)'
   const vega = 'ANGLE (AMD, AMD Radeon(TM) Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)'
@@ -100,12 +100,12 @@ describe('tierWithGpu и sceneFpsCap', () => {
   })
 })
 
-// Лёгкий режим интерфейса (стекло, украшательские анимации, видеофоны) решается заранее по железу.
+
 describe('liteVerdict', () => {
   const base = { forced: null, gpuLite: false } as const
   const hw = (over: Partial<HardwareHint>): HardwareHint => ({ gpus: ['NVIDIA GeForce RTX 3060'], ramMb: 16_000, cores: 4, threads: 8, os: 'windows', osVersion: '11 (26100)', ...over })
   const cases: { name: string; in: Parameters<typeof liteVerdict>[0]; want: boolean }[] = [
-    // видеокарта окна — главный признак (27% парка — встроенная Intel)
+    
     { name: 'только Intel UHD, 16 ГБ, 8 потоков, Windows 11 — лёгкий', in: { ...base, hw: hw({ gpus: ['Intel(R) UHD Graphics 620'] }) }, want: true },
     { name: 'Intel Iris Xe — лёгкий', in: { ...base, hw: hw({ gpus: ['Intel(R) Iris(R) Xe Graphics'] }) }, want: true },
     { name: 'встройка Ryzen «AMD Radeon(TM) Graphics» — лёгкий', in: { ...base, hw: hw({ gpus: ['AMD Radeon(TM) Graphics'] }) }, want: true },
@@ -116,18 +116,18 @@ describe('liteVerdict', () => {
     { name: 'гибрид, но вебвью рисует на Intel — лёгкий', in: { ...base, gpu: 'Intel(R) UHD Graphics 630', hw: hw({ gpus: ['Intel(R) UHD Graphics 630', 'NVIDIA GeForce RTX 3060'] }) }, want: true },
     { name: 'вебвью рисует на RTX при встройке в списке — полный', in: { ...base, gpu: 'NVIDIA GeForce RTX 3060', hw: hw({ gpus: ['Intel(R) UHD Graphics 630', 'NVIDIA GeForce RTX 3060'] }) }, want: false },
     { name: 'неизвестное имя карты — полный, мощный ПК не режем', in: { ...base, hw: hw({ gpus: ['Some Future GPU 9000'] }) }, want: false },
-    // Windows 10 + ≤8 ГБ
+    
     { name: 'Windows 10 и 8 ГБ (≈7,8 по ядру) — лёгкий даже с RTX 3060', in: { ...base, hw: hw({ gpus: ['NVIDIA GeForce RTX 3060'], ramMb: 7_800, osVersion: '10 (19045)' }) }, want: true },
     { name: 'Windows 10 и 16 ГБ — полный', in: { ...base, hw: hw({ gpus: ['NVIDIA GeForce RTX 3060'], ramMb: 16_000, osVersion: '10 (19045)' }) }, want: false },
     { name: 'Windows 11 и 8 ГБ с RTX — полный', in: { ...base, hw: hw({ gpus: ['NVIDIA GeForce RTX 3060'], ramMb: 7_800 }) }, want: false },
-    // память и ядра
+    
     { name: '4 ГБ по подсказке вебвью — лёгкий', in: { ...base, deviceMemory: 4, hardwareConcurrency: 8 }, want: true },
     { name: '4 ГБ по ядру (3,9 ГБ) — лёгкий', in: { ...base, hw: hw({ gpus: ['NVIDIA GeForce RTX 3060'], ramMb: 3_900 }) }, want: true },
     { name: '8 ГБ и 8 ядер без сведений о видеокарте — полный', in: { ...base, deviceMemory: 8, hardwareConcurrency: 8 }, want: false },
     { name: '2 ядра — лёгкий, даже с 16 ГБ', in: { ...base, deviceMemory: 16, hardwareConcurrency: 2 }, want: true },
     { name: '4 ядра при 8 ГБ — ещё полный (тир low, но стекло тянет)', in: { ...base, deviceMemory: 8, hardwareConcurrency: 4 }, want: false },
     { name: 'подсказок нет — полный, мощный ПК не режем', in: { ...base }, want: false },
-    // точные данные ядра главнее подсказок вебвью (WEAK-06)
+    
     { name: '6 ГБ по ядру (5 900 МиБ), 4 ядра, RTX — лёгкий: вебвью округлил бы до 4 или 8', in: { ...base, deviceMemory: 8, hardwareConcurrency: 8, hw: hw({ ramMb: 5_900 }) }, want: true },
     { name: 'ровно 6 ГБ (6 144 МиБ) — лёгкий', in: { ...base, hw: hw({ ramMb: 6_144 }) }, want: true },
     { name: '8 ГБ (7 800 МиБ) на Windows 11 — полный', in: { ...base, hw: hw({ ramMb: 7_800 }) }, want: false },
@@ -140,7 +140,7 @@ describe('liteVerdict', () => {
     { name: 'Windows без единой аппаратной видеокарты — лёгкий: рисует процессор', in: { ...base, hw: hw({ gpus: [] }) }, want: true },
     { name: 'не Windows и список видеокарт пуст (ядро их там не перечисляет) — полный', in: { ...base, hw: hw({ gpus: [], os: 'macos', osVersion: '15.1' }) }, want: false },
     { name: 'программная карта в списке ядра — лёгкий', in: { ...base, hw: hw({ gpus: ['Microsoft Basic Render Driver'] }) }, want: true },
-    // сбои и ручной выбор
+    
     { name: 'упавший WebGL — лёгкий', in: { ...base, deviceMemory: 16, hardwareConcurrency: 16, gpuLite: true }, want: true },
     { name: 'программная видеокарта — лёгкий', in: { ...base, deviceMemory: 16, hardwareConcurrency: 16, gpu: 'Microsoft Basic Render Driver' }, want: true },
     { name: '«Слабый ПК» в настройках — лёгкий всегда', in: { ...base, forced: 'low', deviceMemory: 32, hardwareConcurrency: 16, hw: hw({ gpus: ['NVIDIA GeForce RTX 4090'] }) }, want: true },
@@ -149,7 +149,7 @@ describe('liteVerdict', () => {
   for (const c of cases) it(c.name, () => expect(liteVerdict(c.in)).toBe(c.want))
 })
 
-// Трёхмерный персонаж отключается только на слабом ПК в узком смысле; встроенная видеокарта — лишь лёгкий режим.
+
 describe('weakVerdict', () => {
   const base = { forced: null, gpuLite: false } as const
   const hw = (over: Partial<HardwareHint>): HardwareHint => ({ gpus: ['NVIDIA GeForce RTX 3060'], ramMb: 16_000, cores: 4, threads: 8, os: 'windows', osVersion: '11 (26100)', ...over })

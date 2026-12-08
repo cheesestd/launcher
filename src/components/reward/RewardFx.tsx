@@ -1,10 +1,10 @@
 import { useMemo, type CSSProperties } from 'react'
 import '../../styles/pixel/reward.css'
 
-// Конфетти, пиксельный взрыв и лучи: нужны и заставке входа (Welcome, в стартовом бандле),
-// и окну награды (RewardReveal, отдельный чанк) — поэтому живут отдельно от второго.
 
-/** Детерминированный «шум», чтобы частицы не менялись от перерисовки. */
+
+
+
 function rand(seed: number) {
   let s = seed * 9301 + 49297
   return () => {
@@ -22,7 +22,7 @@ const PALETTE = [
   'var(--rw-tone)',
 ]
 
-/** Пиксельный взрыв из центра родителя: квадраты 4–12 px разлетаются и гаснут. */
+
 export function Burst({ n = 28, spread = 260, seed = 1 }: { n?: number; spread?: number; seed?: number }) {
   const parts = useMemo(() => {
     const r = rand(seed)
@@ -48,7 +48,7 @@ export function Burst({ n = 28, spread = 260, seed = 1 }: { n?: number; spread?:
   )
 }
 
-/** Конфетти: пиксельные листки падают сверху и переворачиваются. */
+
 export function Confetti({ n = 46, seed = 7 }: { n?: number; seed?: number }) {
   const parts = useMemo(() => {
     const r = rand(seed)
@@ -77,7 +77,7 @@ export function Confetti({ n = 46, seed = 7 }: { n?: number; seed?: number }) {
   )
 }
 
-/** Крутящиеся лучи с жёсткими стопами — как `.ht-rays` на плитках лобби. */
+
 export function Rays({ className = '' }: { className?: string }) {
   return (
     <span className={'rw-rays ' + className} aria-hidden="true">

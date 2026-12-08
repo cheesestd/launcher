@@ -4,7 +4,7 @@ export type LinkService = 'youtube' | 'soundcloud'
 export interface MusicLink {
   service: LinkService
   key: string
-  /** Canonical address: what is stored and shown, never the pasted text. */
+  
   url: string
   title: string
   embed: string
@@ -23,7 +23,7 @@ const SC_EMBED = 'https://w.soundcloud.com/player/?url='
 const YT_HOSTS = ['youtube.com', 'youtu.be', 'youtube-nocookie.com']
 const SPOTIFY_HOSTS = ['spotify.com', 'spotify.link']
 const SC_PAGES = ['discover', 'search', 'you', 'upload', 'stream', 'feed', 'settings', 'messages', 'notifications', 'charts', 'pages']
-/** Watch later, Liked videos, Liked music: private to their owner, an embedded player gets nothing. */
+
 const YT_PRIVATE_LISTS = ['WL', 'LL', 'LM']
 
 const notALink = (): string => t('Это не ссылка — вставь адрес плейлиста целиком')
@@ -101,7 +101,7 @@ function soundcloud(url: URL): LinkVerdict {
   }
 }
 
-/** The pasted text never reaches the player: the address is rebuilt from the recognised id. */
+
 export function parseMusicLink(raw: string): LinkVerdict {
   const url = toUrl(raw)
   if (!url) return fail(notALink())
@@ -112,7 +112,7 @@ export function parseMusicLink(raw: string): LinkVerdict {
   return fail(unknownSite())
 }
 
-/** Stored addresses go through the same check as pasted ones: another launcher version may have written them. */
+
 export function restoreLinks(stored: string[]): MusicLink[] {
   const out: MusicLink[] = []
   for (const raw of stored) {

@@ -66,8 +66,8 @@ const run = (steps: Step[]) => {
   return { state: made[0]!.state, contexts: made.length }
 }
 
-// Input -> verdict. A context left running holds the output device for the
-// whole session: on macOS that is what turned every other app's sound robotic.
+
+
 const CASES: { why: string; steps: Step[]; state: AudioContextState }[] = [
   {
     why: 'a context created at startup for decoding must not keep the device open',

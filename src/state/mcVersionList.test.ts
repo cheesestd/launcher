@@ -33,8 +33,8 @@ describe('ensureMcVersionList', () => {
     globalThis.fetch = realFetch
   })
 
-  // A snapshot released while the launcher stayed open used to stay invisible
-  // until restart: the first answer was kept for the whole session.
+  
+  
   test('a later picker open asks again, back-to-back opens share one answer', async () => {
     let served = ['26.2']
     let calls = 0

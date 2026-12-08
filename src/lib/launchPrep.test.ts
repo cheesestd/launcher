@@ -7,7 +7,7 @@ const store = new Map<string, string>()
   removeItem: (k: string) => void store.delete(k),
 }
 
-// Vite defines these at build time; the launch module pulls in modules that read them.
+
 Object.defineProperty(globalThis, '__HAS_BUNDLED_MUSIC__', { value: false, configurable: true })
 Object.defineProperty(globalThis, '__BUNDLED_VIDEOS__', { value: [], configurable: true })
 

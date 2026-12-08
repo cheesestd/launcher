@@ -23,7 +23,7 @@ function runsOf(row: string, y: number, shade: boolean): Run[] {
   return runs
 }
 
-/// A pixel flag: the face, a darker shadow row under it and a black frame one cell thick.
+
 export function PxFlag({ country, className }: { country: FlagCountry; className?: string }) {
   const rows = PX_COUNTRY_FLAGS[country]
   const shadow = shadowRow(rows[rows.length - 1] ?? '')

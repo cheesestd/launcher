@@ -7,8 +7,8 @@ type Answers = { heard?: string; plays?: string; license?: string }
 
 let sent = false
 
-/// Three optional questions and the statistics switch. Answers leave only with the player's
-/// consent and only once: going back and forth through the wizard does not send them again.
+
+
 export function OnboardingSurvey() {
   const t = useT()
   const [answers, setAnswers] = useState<Answers>({})

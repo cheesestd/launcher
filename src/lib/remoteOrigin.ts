@@ -1,8 +1,8 @@
-// What the launcher takes from the website without a release (screens, translation fixes) lives under one
-// address and is signed with one Ed25519 key. This file holds the address, the public key and the checks;
-// it imports nothing, so the dictionaries can use it without pulling React in.
 
-// Public half of the signing key (raw Ed25519, base64). The private key never leaves the site's CI.
+
+
+
+
 export const REMOTE_UI_PUBLIC_KEY = 'TgYsbCG1NTtZWwyTeaj2dozeEUWkBxqgNmbhrr9frjE='
 
 export const REMOTE_UI_BASE: string =
@@ -24,7 +24,7 @@ export function publicKey(): Promise<CryptoKey | null> {
   return verifyKey
 }
 
-/** `key` is for tests; undefined means the site's key. */
+
 export async function verifySigned(text: string, sig: string, key?: CryptoKey | null): Promise<boolean> {
   const k = key === undefined ? await publicKey() : key
   if (!k) return false

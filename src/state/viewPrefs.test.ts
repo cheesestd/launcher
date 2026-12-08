@@ -19,9 +19,9 @@ afterEach(() => {
 })
 
 describe('переход между вкладками без задержки (WEAK-13)', () => {
-  // Приказ владельца 27.10.2026: весь переход ≤ 100 мс (было 118 мс въезда и волна 340 мс поверх).
+  
   test('по умолчанию весь переход — не дольше 100 мс: и въезд экрана, и пиксельная волна с вспышкой', () => {
-    // viewPrefs.applyTabMs: длительность въезда = 0,42 от настройки; волна (ScreenWave) = фронт + вспышка.
+    
     expect(Math.round(TAB_MS_DEFAULT * 0.42)).toBeLessThanOrEqual(100)
     expect(waveFrontMs(TAB_MS_DEFAULT) + TAB_WAVE_FLASH_MS, 'фронт волны и вспышка за ним укладываются в настройку').toBeLessThanOrEqual(100)
     expect(tabTransitionMs()).toBeLessThanOrEqual(100)
