@@ -70,7 +70,7 @@ export function Login({ on }: { on: boolean }) {
       <div className="login-wrap lg2-wrap">
         <GameAccountStep />
         <div className="login-art lg2-art">
-          <img ref={artRef} src="/bg/epoch-card.png" alt="" />
+          <img ref={artRef} src="/plus/hero-gold.webp" alt="" />
           <span className="lg2-shadow" aria-hidden="true" />
         </div>
       </div>
