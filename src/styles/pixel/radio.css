@@ -1,0 +1,21 @@
+/* ============================================================
+   РАДИО ЛОББИ (src/components/radio/RadioToggle.tsx)
+   Один тумблер: иконка, слово, три столбика-эквалайзер.
+   ============================================================ */
+.radio-eq { display: none; align-items: flex-end; gap: 2px; width: 10px; height: 10px; }
+.radio-btn.on .radio-eq { display: inline-flex; }
+.radio-eq i { display: block; width: 2px; height: 2px; background: currentColor; }
+.radio-btn.on { color: var(--m-accent); }
+.radio-btn.on .radio-eq i { opacity: 1; animation: radio-eq 0.9s steps(1, end) infinite; }
+.radio-btn.on .radio-eq i:nth-child(2) { animation-delay: -0.3s; }
+.radio-btn.on .radio-eq i:nth-child(3) { animation-delay: -0.6s; }
+@keyframes radio-eq {
+  0% { height: 4px; }
+  25% { height: 10px; }
+  50% { height: 6px; }
+  75% { height: 8px; }
+  100% { height: 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .radio-btn.on .radio-eq i { animation: none; height: 8px; }
+}

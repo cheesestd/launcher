@@ -1,0 +1,149 @@
+import { api, hasEpochAccount } from './api'
+import { getAccount, lookOwner } from '../state/accounts'
+import { noteTexture } from './lookHint'
+
+export type SkinSource = 'epoch' | 'mojang'
+
+export interface GameProfile {
+  uuid: string
+  uuidDashed: string
+  name: string
+  model: string
+  skinUrl: string | null
+  capeUrl: string | null
+  accountNick?: string | null
+  publicSlug?: string | null
+  nameConflict?: boolean
+}
+
+/// «Лицензия» без аккаунта Microsoft означает, что скин не берётся ниоткуда, и
+/// в игре остаётся Стив. Настройку могла записать прошлая версия или совет
+/// поддержки, поэтому выбор проверяется при каждом чтении, а не только при клике.
+export function skinSource(): SkinSource {
+  const a = getAccount()
+  const licensed = !!a && a.kind === 'microsoft'
+  const stored = localStorage.getItem('m-skin-source')
+  if (stored === 'epoch') return stored
+  if (stored === 'mojang') return licensed ? stored : 'epoch'
+  return licensed ? 'mojang' : 'epoch'
+}
+
+export function setSkinSource(v: SkinSource) {
+  localStorage.setItem('m-skin-source', v)
+}
+
+export type SkinTarget = 'both' | 'license' | 'epoch'
+
+export function skinTarget(): SkinTarget {
+  const stored = localStorage.getItem('m-skin-target')
+  return stored === 'license' || stored === 'epoch' ? stored : 'both'
+}
+
+export function setSkinTarget(v: SkinTarget) {
+  localStorage.setItem('m-skin-target', v)
+}
+
+export function epochSkinsActive(): boolean {
+  return skinSource() === 'epoch' && hasEpochAccount()
+}
+
+export function gameProfile(): Promise<GameProfile> {
+  return api<GameProfile>('/launcher/game-profile')
+}
+
+export interface AppliedTexture {
+  skinUrl: string | null
+  capeUrl: string | null
+  model: string
+}
+
+const TEXTURE_ATTEMPTS = 3
+
+/**
+ * Версия образа: растёт при любой смене скина, плаща или вещей. Лобби по ней
+ * грузит свежую картинку мимо кэша — адрес скина на аккаунте бывает тем же,
+ * и в лобби оставался старый скин (владелец 23.09.2026).
+ */
+export const LOOK_EVENT = 'm-look-changed'
+export let lookVersion = 0
+/** Растёт только при смене скина или плаща: смена одних вещей картинку скина мимо кэша не качает. */
+export let textureVersion = 0
+export function bumpLook(texture = false): void {
+  lookVersion = Date.now()
+  if (texture) textureVersion = lookVersion
+  window.dispatchEvent(new Event(LOOK_EVENT))
+}
+const who = () => lookOwner()
+/** Скин или плащ применён: лобби надевает ответ сразу (lib/lookHint), не перечитывая гардероб. */
+const texturePut = (p: Promise<AppliedTexture>): Promise<AppliedTexture> =>
+  p.then((r) => {
+    noteTexture(r, who())
+    bumpLook(true)
+    return r
+  })
+
+/// A rejected upload is the user's skin lost, so anything that is not a verdict
+/// on the request itself (auth, validation) is worth another try.
+const worthRetry = (e: unknown) => !/unauthorized|http 4\d\d/i.test(String(e))
+
+export async function uploadTexture(
+  type: 'skin',
+  pngBase64: string | null,
+  slim = false,
+  name?: string,
+): Promise<AppliedTexture> {
+  let last: unknown
+  for (let attempt = 1; attempt <= TEXTURE_ATTEMPTS; attempt++) {
+    try {
+      return await texturePut(
+        api<AppliedTexture>('/launcher/game-texture', {
+          method: 'POST',
+          body: JSON.stringify({ type, pngBase64, slim, name }),
+        }),
+      )
+    } catch (e) {
+      last = e
+      if (!worthRetry(e) || attempt === TEXTURE_ATTEMPTS) break
+      await new Promise((r) => setTimeout(r, 800 * attempt))
+    }
+  }
+  throw last
+}
+
+export interface WardrobeItem {
+  id: string
+  kind: 'skin'
+  name: string
+  url: string
+  model: string
+  source: string
+  createdAt: string
+}
+
+export interface Wardrobe {
+  items: WardrobeItem[]
+  active: AppliedTexture
+}
+
+export function loadWardrobe(): Promise<Wardrobe> {
+  return api<Wardrobe>('/launcher/wardrobe')
+}
+
+export function addToWardrobe(input: {
+  kind: 'skin'
+  name: string
+  pngBase64: string
+  slim?: boolean
+  source?: string
+}): Promise<WardrobeItem> {
+  return api<WardrobeItem>('/launcher/wardrobe', { method: 'POST', body: JSON.stringify(input) })
+}
+
+export function applyWardrobeItem(id: string): Promise<AppliedTexture> {
+  return texturePut(api<AppliedTexture>('/launcher/wardrobe/' + encodeURIComponent(id) + '/apply', { method: 'POST' }))
+}
+
+export function removeWardrobeItem(id: string): Promise<unknown> {
+  return api('/launcher/wardrobe/' + encodeURIComponent(id), { method: 'DELETE' })
+}
+

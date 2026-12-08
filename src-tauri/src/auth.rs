@@ -1,0 +1,509 @@
+// Microsoft device-code login for Minecraft: Microsoft -> Xbox Live -> XSTS -> Minecraft services.
+// The password is entered on Microsoft's page; the launcher only polls for the result.
+// Minecraft and refresh tokens stay in the vault and never go to the webview.
+use crate::secrets;
+use serde_json::Value;
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
+
+const MS_CLIENT_ID: &str = match option_env!("EPOCH_MS_CLIENT_ID") {
+    Some(value) => value,
+    None => "499c8d36-be2a-4231-9ebd-ef291b7bb64c",
+};
+const GRANT_TTL: Duration = Duration::from_secs(20 * 60);
+const PENDING_TTL: Duration = Duration::from_secs(20 * 60);
+
+fn http() -> &'static reqwest::Client {
+    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+    CLIENT.get_or_init(|| {
+        reqwest::Client::builder()
+            .user_agent(concat!("Epoch Launcher/", env!("CARGO_PKG_VERSION")))
+            .timeout(Duration::from_secs(25))
+            .build()
+            .expect("http client")
+    })
+}
+
+fn net_err(e: &reqwest::Error) -> String {
+    let mut cause: &(dyn std::error::Error + 'static) = e;
+    while let Some(next) = cause.source() {
+        cause = next;
+    }
+    format!("нет связи ({cause})")
+}
+
+pub fn token_key(account_id: &str) -> String {
+    format!("acc:{account_id}")
+}
+
+fn refresh_key(account_id: &str) -> String {
+    format!("msr:{account_id}")
+}
+
+pub fn mc_token(account_id: &str) -> Option<String> {
+    secrets::get(&token_key(account_id))
+}
+
+pub fn forget(account_id: &str) -> Result<(), String> {
+    let id = account_id.trim();
+    if id.is_empty() {
+        return Err("не указан аккаунт".into());
+    }
+    secrets::delete(&token_key(id))?;
+    secrets::delete(&refresh_key(id))
+}
+
+fn valid_id(raw: &str) -> Result<&str, String> {
+    let id = raw.trim();
+    if id.is_empty() || id.contains(['\r', '\n', '\0']) {
+        return Err("не указан аккаунт".into());
+    }
+    Ok(id)
+}
+
+#[derive(Clone)]
+struct Grant {
+    access: String,
+    refresh: String,
+    at: Instant,
+}
+
+fn grants() -> &'static tokio::sync::Mutex<HashMap<String, Grant>> {
+    static G: OnceLock<tokio::sync::Mutex<HashMap<String, Grant>>> = OnceLock::new();
+    G.get_or_init(Default::default)
+}
+
+struct Pending {
+    token: String,
+    refresh: String,
+    at: Instant,
+}
+
+fn pending() -> &'static Mutex<HashMap<String, Pending>> {
+    static P: OnceLock<Mutex<HashMap<String, Pending>>> = OnceLock::new();
+    P.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+pub async fn ms_device_start() -> Result<Value, String> {
+    let response = http()
+        .post("https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode")
+        .form(&[
+            ("client_id", MS_CLIENT_ID),
+            ("scope", "XboxLive.signin offline_access"),
+        ])
+        .send()
+        .await
+        .map_err(|e| net_err(&e))?;
+    let value: Value = response.json().await.map_err(|e| e.to_string())?;
+    if let Some(error) = value["error"].as_str() {
+        return Err(value["error_description"]
+            .as_str()
+            .unwrap_or(error)
+            .to_string());
+    }
+    if value["user_code"].as_str().unwrap_or("").is_empty()
+        || value["device_code"].as_str().unwrap_or("").is_empty()
+    {
+        return Err("Microsoft не выдал код устройства".into());
+    }
+    Ok(value)
+}
+
+pub async fn ms_device_poll(device_code: String) -> Result<Value, String> {
+    let mut map = grants().lock().await;
+    map.retain(|_, g| g.at.elapsed() < GRANT_TTL);
+    let grant = match map.get(&device_code) {
+        Some(g) => g.clone(),
+        None => match redeem_device_code(&device_code).await? {
+            None => return Ok(serde_json::json!({ "status": "pending" })),
+            Some((access, refresh)) => {
+                let grant = Grant {
+                    access,
+                    refresh,
+                    at: Instant::now(),
+                };
+                map.insert(device_code.clone(), grant.clone());
+                grant
+            }
+        },
+    };
+    drop(map);
+    let mut result = xbox_chain(&grant.access).await?;
+    result["refresh_token"] = Value::String(grant.refresh);
+    Ok(result)
+}
+
+async fn redeem_device_code(device_code: &str) -> Result<Option<(String, String)>, String> {
+    let response = http()
+        .post("https://login.microsoftonline.com/consumers/oauth2/v2.0/token")
+        .form(&[
+            ("client_id", MS_CLIENT_ID),
+            ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
+            ("device_code", device_code),
+        ])
+        .send()
+        .await
+        .map_err(|e| net_err(&e))?;
+    let value: Value = response.json().await.map_err(|e| e.to_string())?;
+    if let Some(error) = value["error"].as_str() {
+        if error == "authorization_pending" || error == "slow_down" {
+            return Ok(None);
+        }
+        return Err(value["error_description"]
+            .as_str()
+            .unwrap_or(error)
+            .to_string());
+    }
+    let access = value["access_token"]
+        .as_str()
+        .ok_or("нет токена Microsoft")?
+        .to_string();
+    let refresh = value["refresh_token"].as_str().unwrap_or("").to_string();
+    Ok(Some((access, refresh)))
+}
+
+pub async fn xbox_chain(ms_token: &str) -> Result<Value, String> {
+    let xbl: Value = http()
+        .post("https://user.auth.xboxlive.com/user/authenticate")
+        .json(&serde_json::json!({
+            "Properties": {
+                "AuthMethod": "RPS",
+                "SiteName": "user.auth.xboxlive.com",
+                "RpsTicket": format!("d={ms_token}")
+            },
+            "RelyingParty": "http://auth.xboxlive.com",
+            "TokenType": "JWT"
+        }))
+        .send()
+        .await
+        .map_err(|e| net_err(&e))?
+        .json()
+        .await
+        .map_err(|e| e.to_string())?;
+    let xbl_token = xbl["Token"]
+        .as_str()
+        .ok_or("Xbox Live отказал")?
+        .to_string();
+    let uhs = xbl["DisplayClaims"]["xui"][0]["uhs"]
+        .as_str()
+        .ok_or("Xbox Live не вернул uhs")?
+        .to_string();
+
+    let xsts: Value = http()
+        .post("https://xsts.auth.xboxlive.com/xsts/authorize")
+        .json(&serde_json::json!({
+            "Properties": { "SandboxId": "RETAIL", "UserTokens": [xbl_token] },
+            "RelyingParty": "rp://api.minecraftservices.com/",
+            "TokenType": "JWT"
+        }))
+        .send()
+        .await
+        .map_err(|e| net_err(&e))?
+        .json()
+        .await
+        .map_err(|e| e.to_string())?;
+    let xsts_token = match xsts["Token"].as_str() {
+        Some(token) => token.to_string(),
+        None => return Err(xsts_error_text(xsts["XErr"].as_u64())),
+    };
+    let xuid = xsts["DisplayClaims"]["xui"][0]["xid"]
+        .as_str()
+        .unwrap_or("")
+        .to_string();
+
+    let identity = serde_json::json!({
+        "identityToken": format!("XBL3.0 x={uhs};{xsts_token}")
+    });
+    let mut mc = Value::Null;
+    let mut mc_status = 0u16;
+    for attempt in 0..3u64 {
+        let response = http()
+            .post("https://api.minecraftservices.com/authentication/login_with_xbox")
+            .json(&identity)
+            .send()
+            .await
+            .map_err(|e| net_err(&e))?;
+        mc_status = response.status().as_u16();
+        mc = response.json().await.unwrap_or(Value::Null);
+        if mc["access_token"].as_str().is_some() || !(mc_status == 429 || mc_status >= 500) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(1500 * (attempt + 1))).await;
+    }
+    let mc_token = match mc["access_token"].as_str() {
+        Some(token) => token.to_string(),
+        None if mc_status == 429 => {
+            return Err(
+                "Minecraft временно ограничил запросы (HTTP 429) — подожди минуту и повтори".into(),
+            )
+        }
+        None if mc_status >= 500 => {
+            return Err(format!(
+                "Серверы Minecraft сейчас недоступны (HTTP {mc_status}) — повтори позже"
+            ))
+        }
+        None => return Err(format!("Minecraft отказал во входе (HTTP {mc_status})")),
+    };
+    let expires_in = mc["expires_in"].as_i64().unwrap_or(86400);
+
+    let mut profile = Value::Null;
+    let mut profile_status = 0u16;
+    for attempt in 0..3u64 {
+        let response = http()
+            .get("https://api.minecraftservices.com/minecraft/profile")
+            .bearer_auth(&mc_token)
+            .send()
+            .await
+            .map_err(|e| net_err(&e))?;
+        profile_status = response.status().as_u16();
+        profile = response.json().await.unwrap_or(Value::Null);
+        if profile["name"].as_str().is_some() || !(profile_status == 429 || profile_status >= 500) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(1500 * (attempt + 1))).await;
+    }
+    let nick = match profile["name"].as_str() {
+        Some(nick) => nick.to_string(),
+        None if profile_status == 404 => {
+            return Err("Нет лицензии Minecraft Java Edition на этом аккаунте Microsoft. Если она есть (в том числе по Game Pass), войди тем же аккаунтом на minecraft.net и создай профиль игрока".into())
+        }
+        None if profile_status == 429 => {
+            return Err("Minecraft временно ограничил запросы (HTTP 429) — подожди минуту и повтори".into())
+        }
+        None if profile_status >= 500 => {
+            return Err(format!("Серверы Minecraft сейчас недоступны (HTTP {profile_status}) — повтори позже"))
+        }
+        None => return Err(format!("Профиль Minecraft не получен (HTTP {profile_status})")),
+    };
+
+    Ok(serde_json::json!({
+        "status": "ok",
+        "nick": nick,
+        "uuid": profile["id"].as_str().unwrap_or(""),
+        "xuid": xuid,
+        "expires_in": expires_in,
+        "token": mc_token
+    }))
+}
+
+fn xsts_error_text(code: Option<u64>) -> String {
+    match code {
+        Some(2148916233) => "У этого аккаунта Microsoft нет профиля Xbox. Зайди на minecraft.net этим аккаунтом, создай профиль и повтори".into(),
+        Some(2148916235) => "Xbox недоступен в стране этого аккаунта".into(),
+        Some(2148916236) | Some(2148916237) => "Аккаунту нужна проверка возраста на xbox.com, после неё повтори вход".into(),
+        Some(2148916238) => "Детский аккаунт Microsoft: взрослый должен добавить его в семью на account.microsoft.com/family и разрешить онлайн-игру".into(),
+        Some(code) => format!("XSTS отказал (код {code})"),
+        None => "XSTS отказал (нет Xbox-профиля?)".into(),
+    }
+}
+
+pub async fn ms_validate(token: String) -> Result<Value, String> {
+    let response = http()
+        .get("https://api.minecraftservices.com/minecraft/profile")
+        .bearer_auth(&token)
+        .send()
+        .await
+        .map_err(|e| net_err(&e))?;
+    let status = response.status();
+    let value: Value = response.json().await.unwrap_or(Value::Null);
+    Ok(serde_json::json!({
+        "ok": status.is_success() && !value["name"].as_str().unwrap_or("").is_empty(),
+        "expired": status.as_u16() == 401,
+        "nick": value["name"].as_str().unwrap_or(""),
+        "uuid": value["id"].as_str().unwrap_or("")
+    }))
+}
+
+const GRANT_GONE: [&str; 8] = [
+    "aadsts70000",
+    "aadsts70008",
+    "aadsts700082",
+    "aadsts700084",
+    "aadsts50173",
+    "aadsts50076",
+    "aadsts50079",
+    "aadsts50034",
+];
+
+fn grant_gone(text: &str) -> bool {
+    let lower = text.to_lowercase();
+    GRANT_GONE.iter().any(|code| {
+        lower
+            .match_indices(code)
+            .any(|(i, m)| !lower[i + m.len()..].starts_with(|c: char| c.is_ascii_digit()))
+    })
+}
+
+fn needs_relogin(error: &str) -> bool {
+    let lower = error.to_lowercase();
+    lower.contains("invalid_grant") || lower.contains("истекла") || grant_gone(&lower)
+}
+
+fn refusal(value: &Value) -> String {
+    let code = value["error"]
+        .as_str()
+        .filter(|c| !c.is_empty())
+        .unwrap_or("no_access_token");
+    let description: String = value["error_description"]
+        .as_str()
+        .unwrap_or("")
+        .lines()
+        .next()
+        .unwrap_or("")
+        .chars()
+        .take(200)
+        .collect();
+    if code == "invalid_grant" || code == "interaction_required" || grant_gone(&description) {
+        "Сессия Microsoft истекла — войди заново".into()
+    } else {
+        format!("microsoft token refresh refused ({code}): {description}")
+    }
+}
+
+async fn refresh_ms_token(refresh_token: &str) -> Result<(String, String), String> {
+    let response = http()
+        .post("https://login.microsoftonline.com/consumers/oauth2/v2.0/token")
+        .form(&[
+            ("client_id", MS_CLIENT_ID),
+            ("grant_type", "refresh_token"),
+            ("refresh_token", refresh_token),
+            ("scope", "XboxLive.signin offline_access"),
+        ])
+        .send()
+        .await
+        .map_err(|e| net_err(&e))?;
+    let value: Value = response.json().await.map_err(|e| e.to_string())?;
+    let Some(access) = value["access_token"].as_str() else {
+        return Err(refusal(&value));
+    };
+    let new_refresh = value["refresh_token"]
+        .as_str()
+        .filter(|t| !t.is_empty())
+        .unwrap_or(refresh_token)
+        .to_string();
+    Ok((access.to_string(), new_refresh))
+}
+
+fn stash(device_code: String, token: String, refresh: String) {
+    let mut map = pending().lock().unwrap_or_else(|e| e.into_inner());
+    map.retain(|_, p| p.at.elapsed() < PENDING_TTL);
+    map.insert(
+        device_code,
+        Pending {
+            token,
+            refresh,
+            at: Instant::now(),
+        },
+    );
+}
+
+fn take(device_code: &str) -> Option<Pending> {
+    pending()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(device_code)
+}
+
+fn keep_tokens(device_code: String, mut value: Value) -> Value {
+    if value["status"].as_str() != Some("ok") {
+        return value;
+    }
+    let token = value["token"].as_str().unwrap_or_default().to_string();
+    let refresh = value["refresh_token"]
+        .as_str()
+        .unwrap_or_default()
+        .to_string();
+    if let Some(object) = value.as_object_mut() {
+        object.remove("token");
+        object.remove("refresh_token");
+    }
+    stash(device_code, token, refresh);
+    value
+}
+
+pub async fn ms_login_poll(device_code: String) -> Result<Value, String> {
+    let value = ms_device_poll(device_code.clone()).await?;
+    Ok(keep_tokens(device_code, value))
+}
+
+pub fn ms_login_commit(device_code: &str, account_id: &str) -> Result<(), String> {
+    let id = valid_id(account_id)?;
+    let pending = take(device_code).ok_or("вход Microsoft не найден — начни заново")?;
+    let mut pairs = vec![(token_key(id), pending.token)];
+    if !pending.refresh.is_empty() {
+        pairs.push((refresh_key(id), pending.refresh));
+    }
+    secrets::set_many(pairs)
+}
+
+fn refresh_lock(account_id: &str) -> std::sync::Arc<tokio::sync::Mutex<()>> {
+    static LOCKS: OnceLock<Mutex<HashMap<String, std::sync::Arc<tokio::sync::Mutex<()>>>>> =
+        OnceLock::new();
+    let locks = LOCKS.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut map = locks.lock().unwrap_or_else(|e| e.into_inner());
+    map.entry(account_id.to_string()).or_default().clone()
+}
+
+pub async fn ms_session_refresh(account_id: &str) -> Result<Value, String> {
+    let id = valid_id(account_id)?;
+    let lock = refresh_lock(id);
+    let _guard = lock.lock().await;
+    let Some(refresh) = secrets::get(&refresh_key(id)).filter(|t| !t.is_empty()) else {
+        return Ok(serde_json::json!({ "status": "none" }));
+    };
+    let (ms_token, next) = match refresh_ms_token(&refresh).await {
+        Ok(pair) => pair,
+        Err(error) if needs_relogin(&error) => {
+            forget(id)?;
+            return Ok(serde_json::json!({ "status": "relogin" }));
+        }
+        Err(error) => return Err(error),
+    };
+    if next != refresh {
+        if let Err(error) = secrets::set_many(vec![(refresh_key(id), next.clone())]) {
+            eprintln!("[ms] rotated refresh token was not saved: {error}");
+        }
+    }
+    match xbox_chain(&ms_token).await {
+        Ok(value) => {
+            let token = value["token"].as_str().unwrap_or_default().to_string();
+            if token.is_empty() {
+                return Ok(serde_json::json!({ "status": "unavailable" }));
+            }
+            secrets::set_many(vec![(token_key(id), token), (refresh_key(id), next)])?;
+            Ok(serde_json::json!({
+                "status": "ok",
+                "nick": value["nick"].as_str().unwrap_or_default(),
+                "uuid": value["uuid"].as_str().unwrap_or_default(),
+                "xuid": value["xuid"].as_str().unwrap_or_default(),
+                "expires_in": value["expires_in"].as_i64().unwrap_or(86400)
+            }))
+        }
+        Err(error) if needs_relogin(&error) => {
+            forget(id)?;
+            Ok(serde_json::json!({ "status": "relogin" }))
+        }
+        Err(error) => Err(error),
+    }
+}
+
+pub async fn ms_session_validate(account_id: &str) -> Result<Value, String> {
+    let id = valid_id(account_id)?;
+    let Some(token) = mc_token(id) else {
+        return Ok(serde_json::json!({ "status": "none" }));
+    };
+    let value = ms_validate(token).await?;
+    if value["ok"].as_bool().unwrap_or(false) {
+        return Ok(serde_json::json!({
+            "status": "ok",
+            "nick": value["nick"].as_str().unwrap_or_default(),
+            "uuid": value["uuid"].as_str().unwrap_or_default()
+        }));
+    }
+    if value["expired"].as_bool().unwrap_or(false) {
+        secrets::delete(&token_key(id))?;
+        return Ok(serde_json::json!({ "status": "expired" }));
+    }
+    Ok(serde_json::json!({ "status": "unavailable" }))
+}

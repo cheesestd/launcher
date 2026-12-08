@@ -1,0 +1,1089 @@
+// Settings → «Файлы»: папка игры, кэш, бэкапы, место на диске, общее хранилище и Java.
+// Тонкий слой команд уже есть в lib.rs; здесь — то, что эти команды на самом деле делают.
+use serde::Serialize;
+use serde_json::{json, Value};
+use std::collections::{HashMap, HashSet};
+use std::fs;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use crate::{data_dir, find_java, game_root, installed_versions, slots};
+
+const OLD_LOG_DAYS: u32 = 14;
+const LOG_DIRS: [&str; 2] = ["logs", "crash-reports"];
+const OWN_DIRS: [&str; 3] = ["versions", "profiles", "objects"];
+const SHARED_DIRS: [&str; 4] = ["mods", "resourcepacks", "shaderpacks", "datapacks"];
+const MIN_SHARE_BYTES: u64 = 64 * 1024;
+
+fn dir_size(path: &Path) -> u64 {
+    let Ok(rd) = fs::read_dir(path) else { return 0 };
+    let mut total = 0;
+    for e in rd.flatten() {
+        let Ok(meta) = fs::symlink_metadata(e.path()) else {
+            continue;
+        };
+        if meta.is_dir() {
+            total += dir_size(&e.path());
+        } else if meta.is_file() {
+            total += meta.len();
+        }
+    }
+    total
+}
+
+fn cutoff(days: u32) -> SystemTime {
+    SystemTime::now()
+        .checked_sub(Duration::from_secs(u64::from(days.max(1)) * 86_400))
+        .unwrap_or(UNIX_EPOCH)
+}
+
+fn open_path(path: &Path) -> Result<(), String> {
+    fs::create_dir_all(path).map_err(|e| format!("Не удалось создать {}: {e}", path.display()))?;
+    #[cfg(windows)]
+    {
+        Command::new("explorer")
+            .arg(path)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        Command::new("open")
+            .arg(path)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        Command::new("xdg-open")
+            .arg(path)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+fn safe_name(name: &str) -> Option<&str> {
+    let name = name.trim();
+    if name.is_empty() || name == "." || name == ".." {
+        return None;
+    }
+    if name.contains('/') || name.contains('\\') || name.contains(':') {
+        return None;
+    }
+    Some(name)
+}
+
+fn build_dirs() -> Vec<(String, PathBuf)> {
+    let root = game_root();
+    let mut out: Vec<(String, PathBuf)> = installed_versions(&root)
+        .map(|id| (id.clone(), root.join("versions").join(id)))
+        .collect();
+    if let Ok(rd) = fs::read_dir(root.join("profiles")) {
+        for e in rd.flatten() {
+            if !e.path().is_dir() {
+                continue;
+            }
+            let name = e.file_name().to_string_lossy().to_string();
+            if out.iter().any(|(n, _)| n == &name) {
+                continue;
+            }
+            out.push((name, e.path()));
+        }
+    }
+    out
+}
+
+fn running_builds() -> HashSet<String> {
+    slots()
+        .lock()
+        .map(|m| m.keys().cloned().collect())
+        .unwrap_or_default()
+}
+
+// ---------------------------------------------------------------- cache
+
+fn cache_dirs() -> Vec<PathBuf> {
+    let mut out = vec![data_dir().join("tmp"), data_dir().join("cache")];
+    let root = game_root();
+    for id in installed_versions(&root) {
+        out.push(root.join("versions").join(id).join("natives"));
+    }
+    out
+}
+
+fn cache_size_impl() -> u64 {
+    cache_dirs().iter().map(|p| dir_size(p)).sum()
+}
+
+#[tauri::command]
+pub fn cache_size() -> u64 {
+    cache_size_impl()
+}
+
+#[tauri::command]
+pub fn clear_cache() -> u64 {
+    let freed = cache_size_impl();
+    for p in cache_dirs() {
+        let _ = fs::remove_dir_all(p);
+    }
+    freed
+}
+
+// ---------------------------------------------------------------- game folder
+
+fn copy_dir(from: &Path, to: &Path) -> Result<(), String> {
+    fs::create_dir_all(to).map_err(|e| format!("Не удалось создать {}: {e}", to.display()))?;
+    let rd =
+        fs::read_dir(from).map_err(|e| format!("Не удалось прочитать {}: {e}", from.display()))?;
+    for e in rd.flatten() {
+        let src = e.path();
+        let dst = to.join(e.file_name());
+        let meta = fs::symlink_metadata(&src).map_err(|e| e.to_string())?;
+        if meta.is_dir() {
+            copy_dir(&src, &dst)?;
+        } else if meta.is_file() {
+            fs::copy(&src, &dst)
+                .map_err(|e| format!("Не удалось скопировать {}: {e}", src.display()))?;
+        }
+    }
+    Ok(())
+}
+
+fn move_entry(src: &Path, dst: &Path) -> Result<(), String> {
+    if dst.exists() {
+        return Err(format!("В новой папке уже есть {}", dst.display()));
+    }
+    match fs::rename(src, dst) {
+        Ok(()) => Ok(()),
+        Err(_) => {
+            let meta = fs::symlink_metadata(src).map_err(|e| e.to_string())?;
+            if meta.is_dir() {
+                copy_dir(src, dst)?;
+                fs::remove_dir_all(src).map_err(|e| e.to_string())?;
+            } else {
+                fs::copy(src, dst).map_err(|e| e.to_string())?;
+                fs::remove_file(src).map_err(|e| e.to_string())?;
+            }
+            Ok(())
+        }
+    }
+}
+
+fn move_game_root(old: &Path, new: &Path) -> Result<(), String> {
+    if old == new || !old.exists() {
+        return Ok(());
+    }
+    let old_abs = old.canonicalize().unwrap_or_else(|_| old.to_path_buf());
+    let new_abs = new.canonicalize().unwrap_or_else(|_| new.to_path_buf());
+    if new_abs.starts_with(&old_abs) || old_abs.starts_with(&new_abs) {
+        return Err("Новая папка не должна лежать внутри старой или содержать её".into());
+    }
+    let empty_target = fs::read_dir(new)
+        .map(|mut rd| rd.next().is_none())
+        .unwrap_or(true);
+    if empty_target {
+        let _ = fs::remove_dir(new);
+        if let Some(parent) = new.parent() {
+            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        match fs::rename(old, new) {
+            Ok(()) => return Ok(()),
+            Err(_) => {
+                copy_dir(old, new)?;
+                fs::remove_dir_all(old).map_err(|e| e.to_string())?;
+                return Ok(());
+            }
+        }
+    }
+    // Папка уже существует и не пуста: сначала проверяем все имена, чтобы
+    // не перенести половину и не упереться в совпадение на середине.
+    let entries: Vec<_> = fs::read_dir(old)
+        .map_err(|e| e.to_string())?
+        .flatten()
+        .map(|e| (e.path(), e.file_name()))
+        .collect();
+    for (_, name) in &entries {
+        if new.join(name).exists() {
+            return Err(format!(
+                "В новой папке уже есть «{}» — выбери пустую папку",
+                name.to_string_lossy()
+            ));
+        }
+    }
+    for (src, name) in entries {
+        move_entry(&src, &new.join(name))?;
+    }
+    let _ = fs::remove_dir(old);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn set_game_dir(path: String, move_data: bool) -> Result<String, String> {
+    let path = path.trim().to_string();
+    if path.is_empty() {
+        return Err("Путь к папке пуст".into());
+    }
+    let old = game_root();
+    let new = PathBuf::from(&path);
+    let target = path.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        fs::create_dir_all(&new)
+            .map_err(|e| format!("Не удалось создать {}: {e}", new.display()))?;
+        if move_data {
+            move_game_root(&old, &new)?;
+        }
+        let mut cfg = crate::read_config();
+        if let Some(obj) = cfg.as_object_mut() {
+            obj.insert("gameDir".into(), Value::String(target.clone()));
+        }
+        crate::write_config(&cfg)?;
+        Ok::<_, String>(target)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub fn pick_game_dir() -> Option<String> {
+    rfd::FileDialog::new()
+        .set_title("Папка игры Epoch")
+        .set_directory(game_root())
+        .pick_folder()
+        .map(|p| p.to_string_lossy().into_owned())
+}
+
+// ---------------------------------------------------------------- backups
+
+fn backups_root_file() -> PathBuf {
+    data_dir().join("backups-root.txt")
+}
+
+fn backups_root() -> Option<PathBuf> {
+    let raw = fs::read_to_string(backups_root_file()).ok()?;
+    let p = PathBuf::from(raw.trim());
+    (p.is_absolute() && p.is_dir()).then_some(p)
+}
+
+#[tauri::command]
+pub fn backups_root_dir() -> Option<String> {
+    backups_root().map(|p| p.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub fn pick_backups_root() -> Result<Option<String>, String> {
+    let start = backups_root().unwrap_or_else(game_root);
+    let Some(dir) = rfd::FileDialog::new()
+        .set_title("Папка для бэкапов")
+        .set_directory(start)
+        .pick_folder()
+    else {
+        return Ok(None);
+    };
+    let probe = dir.join(".epoch-write-test");
+    fs::write(&probe, b"ok").map_err(|e| format!("В эту папку нельзя записывать: {e}"))?;
+    let _ = fs::remove_file(&probe);
+    let file = backups_root_file();
+    if let Some(parent) = file.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    fs::write(&file, dir.to_string_lossy().as_bytes()).map_err(|e| e.to_string())?;
+    Ok(Some(dir.to_string_lossy().into_owned()))
+}
+
+#[tauri::command]
+pub fn reset_backups_root() -> Result<(), String> {
+    match fs::remove_file(backups_root_file()) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(format!("Не удалось сбросить папку бэкапов: {e}")),
+    }
+}
+
+// ---------------------------------------------------------------- profile folder
+
+#[tauri::command]
+pub fn open_profile_folder(name: String) -> Result<(), String> {
+    let Some(name) = safe_name(&name) else {
+        return Err("Некорректное имя сборки".into());
+    };
+    let root = game_root();
+    let versions = root.join("versions").join(name);
+    let profiles = root.join("profiles").join(name);
+    let dir = if versions.is_dir() {
+        versions
+    } else if profiles.is_dir() {
+        profiles
+    } else {
+        versions
+    };
+    open_path(&dir)
+}
+
+// ---------------------------------------------------------------- disk usage
+
+#[derive(Default)]
+struct Seen {
+    links: HashMap<(u64, u64), (u64, u32)>,
+}
+
+impl Seen {
+    fn shared(&self) -> u64 {
+        self.links.values().map(|(size, _)| *size).sum()
+    }
+    fn saved(&self) -> u64 {
+        self.links
+            .values()
+            .map(|(size, refs)| size * u64::from(refs.saturating_sub(1)))
+            .sum()
+    }
+}
+
+#[cfg(windows)]
+fn linked_key(path: &Path, _meta: &fs::Metadata) -> Option<(u64, u64)> {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Storage::FileSystem::{
+        GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION,
+    };
+    let file = fs::File::open(path).ok()?;
+    // SAFETY: a zeroed BY_HANDLE_FILE_INFORMATION is a valid value of a plain C struct.
+    let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
+    let ok = unsafe { GetFileInformationByHandle(file.as_raw_handle() as _, &mut info) };
+    if ok == 0 || info.nNumberOfLinks < 2 {
+        return None;
+    }
+    Some((
+        info.dwVolumeSerialNumber as u64,
+        ((info.nFileIndexHigh as u64) << 32) | info.nFileIndexLow as u64,
+    ))
+}
+
+#[cfg(not(windows))]
+fn linked_key(_path: &Path, _meta: &fs::Metadata) -> Option<(u64, u64)> {
+    None
+}
+
+fn add_usage(u: &mut BuildUsage, top: &str, bytes: u64) {
+    match top {
+        "mods" => u.mods += bytes,
+        "saves" => u.saves += bytes,
+        "screenshots" => u.screenshots += bytes,
+        "logs" => u.logs += bytes,
+        "crash-reports" => u.crash_reports += bytes,
+        "resourcepacks" => u.resourcepacks += bytes,
+        "shaderpacks" => u.shaderpacks += bytes,
+        _ => u.other += bytes,
+    }
+    u.total += bytes;
+}
+
+#[derive(Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BuildUsage {
+    pub name: String,
+    pub total: u64,
+    pub mods: u64,
+    pub saves: u64,
+    pub screenshots: u64,
+    pub logs: u64,
+    pub crash_reports: u64,
+    pub resourcepacks: u64,
+    pub shaderpacks: u64,
+    pub other: u64,
+    pub shared: u64,
+    pub old_logs: u64,
+}
+
+#[derive(Default, Serialize)]
+pub struct DiskUsage {
+    pub builds: Vec<BuildUsage>,
+    pub shared: u64,
+    pub saved: u64,
+    pub game: u64,
+}
+
+fn walk_usage(dir: &Path, top: &str, u: &mut BuildUsage, seen: &mut Seen, cutoff: SystemTime) {
+    let Ok(rd) = fs::read_dir(dir) else { return };
+    let may_link = SHARED_DIRS.contains(&top);
+    for e in rd.flatten() {
+        let path = e.path();
+        let Ok(meta) = fs::symlink_metadata(&path) else {
+            continue;
+        };
+        if meta.is_dir() {
+            walk_usage(&path, top, u, seen, cutoff);
+            continue;
+        }
+        if !meta.is_file() {
+            continue;
+        }
+        if may_link {
+            if let Some(key) = linked_key(&path, &meta) {
+                let entry = seen.links.entry(key).or_insert((meta.len(), 0));
+                entry.1 += 1;
+                u.shared += meta.len();
+                continue;
+            }
+        }
+        if LOG_DIRS.contains(&top) && meta.modified().map(|t| t < cutoff).unwrap_or(false) {
+            u.old_logs += meta.len();
+        }
+        add_usage(u, top, meta.len());
+    }
+}
+
+fn measure_build(name: &str, dir: &Path, seen: &mut Seen, cutoff: SystemTime) -> BuildUsage {
+    let mut u = BuildUsage {
+        name: name.to_string(),
+        ..Default::default()
+    };
+    let Ok(rd) = fs::read_dir(dir) else { return u };
+    for e in rd.flatten() {
+        let path = e.path();
+        let Ok(meta) = fs::symlink_metadata(&path) else {
+            continue;
+        };
+        let top = e.file_name().to_string_lossy().to_string();
+        if meta.is_dir() {
+            walk_usage(&path, &top, &mut u, seen, cutoff);
+        } else if meta.is_file() {
+            add_usage(&mut u, "", meta.len());
+        }
+    }
+    u
+}
+
+fn disk_usage_impl() -> DiskUsage {
+    let cut = cutoff(OLD_LOG_DAYS);
+    let mut seen = Seen::default();
+    let mut builds: Vec<BuildUsage> = build_dirs()
+        .iter()
+        .map(|(name, dir)| measure_build(name, dir, &mut seen, cut))
+        .collect();
+    builds.sort_by(|a, b| b.total.cmp(&a.total).then_with(|| a.name.cmp(&b.name)));
+    let root = game_root();
+    let game = fs::read_dir(&root)
+        .map(|rd| {
+            rd.flatten()
+                .filter(|e| !OWN_DIRS.contains(&e.file_name().to_string_lossy().as_ref()))
+                .map(|e| {
+                    let p = e.path();
+                    match fs::symlink_metadata(&p) {
+                        Ok(m) if m.is_dir() => dir_size(&p),
+                        Ok(m) => m.len(),
+                        Err(_) => 0,
+                    }
+                })
+                .sum()
+        })
+        .unwrap_or(0);
+    DiskUsage {
+        builds,
+        shared: seen.shared(),
+        saved: seen.saved(),
+        game,
+    }
+}
+
+#[tauri::command]
+pub async fn disk_usage() -> Result<DiskUsage, String> {
+    tauri::async_runtime::spawn_blocking(disk_usage_impl)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+fn remove_old_logs(dir: &Path, cut: SystemTime) -> u64 {
+    let Ok(rd) = fs::read_dir(dir) else { return 0 };
+    let mut freed = 0;
+    for e in rd.flatten() {
+        let path = e.path();
+        let Ok(meta) = fs::symlink_metadata(&path) else {
+            continue;
+        };
+        if meta.is_dir() {
+            freed += remove_old_logs(&path, cut);
+            let _ = fs::remove_dir(&path);
+        } else if meta.is_file()
+            && meta.modified().map(|t| t < cut).unwrap_or(false)
+            && fs::remove_file(&path).is_ok()
+        {
+            freed += meta.len();
+        }
+    }
+    freed
+}
+
+fn clean_old_logs_impl(profile: Option<String>) -> Result<u64, String> {
+    let running = running_builds();
+    let dirs: Vec<PathBuf> = match profile {
+        Some(name) => {
+            let Some(name) = safe_name(&name) else {
+                return Err("Некорректное имя сборки".into());
+            };
+            if running.contains(name) {
+                return Err("Закрой игру этой сборки, чтобы удалить её логи".into());
+            }
+            let root = game_root();
+            let dir = if root.join("versions").join(name).is_dir() {
+                root.join("versions").join(name)
+            } else {
+                root.join("profiles").join(name)
+            };
+            vec![dir]
+        }
+        None => build_dirs()
+            .into_iter()
+            .filter(|(name, _)| !running.contains(name))
+            .map(|(_, dir)| dir)
+            .collect(),
+    };
+    let cut = cutoff(OLD_LOG_DAYS);
+    let mut freed = 0;
+    for dir in dirs {
+        for sub in LOG_DIRS {
+            freed += remove_old_logs(&dir.join(sub), cut);
+        }
+    }
+    Ok(freed)
+}
+
+#[tauri::command]
+pub async fn clean_old_logs(profile: Option<String>) -> Result<u64, String> {
+    tauri::async_runtime::spawn_blocking(move || clean_old_logs_impl(profile))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+// ---------------------------------------------------------------- shared store
+
+#[derive(Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DedupReport {
+    pub files: u32,
+    pub unique: u32,
+    pub linked: u32,
+    pub total_bytes: u64,
+    pub saved_bytes: u64,
+    pub store_bytes: u64,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub note: String,
+}
+
+fn file_hash(path: &Path) -> Option<String> {
+    use md5::{Digest, Md5};
+    let mut file = fs::File::open(path).ok()?;
+    let mut h = Md5::new();
+    let mut buf = vec![0u8; 128 * 1024];
+    loop {
+        match file.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => h.update(&buf[..n]),
+            Err(_) => return None,
+        }
+    }
+    Some(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
+}
+
+fn object_path(hash: &str) -> Option<PathBuf> {
+    if hash.len() != 32 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let hash = hash.to_ascii_lowercase();
+    Some(game_root().join("objects").join(&hash[..2]).join(hash))
+}
+
+fn shared_files() -> Vec<(PathBuf, u64)> {
+    let root = game_root();
+    let mut dirs = vec![root.clone()];
+    dirs.extend(build_dirs().into_iter().map(|(_, d)| d));
+    let mut out = vec![];
+    for dir in dirs {
+        for sub in SHARED_DIRS {
+            let Ok(rd) = fs::read_dir(dir.join(sub)) else {
+                continue;
+            };
+            for e in rd.flatten() {
+                let Ok(meta) = e.metadata() else { continue };
+                if meta.is_file() && meta.len() >= MIN_SHARE_BYTES {
+                    out.push((e.path(), meta.len()));
+                }
+            }
+        }
+    }
+    out
+}
+
+fn link_over(object: &Path, dest: &Path) -> bool {
+    let Some(dir) = dest.parent() else {
+        return false;
+    };
+    if fs::create_dir_all(dir).is_err() {
+        return false;
+    }
+    let mut tmp_name = dest
+        .file_name()
+        .map(|n| n.to_os_string())
+        .unwrap_or_default();
+    tmp_name.push(".link");
+    let tmp = dest.with_file_name(tmp_name);
+    let _ = fs::remove_file(&tmp);
+    if fs::hard_link(object, &tmp).is_err() {
+        let _ = fs::remove_file(&tmp);
+        return false;
+    }
+    if fs::rename(&tmp, dest).is_err() {
+        let _ = fs::remove_file(&tmp);
+        return false;
+    }
+    true
+}
+
+fn dedupe_impl(apply: bool) -> DedupReport {
+    let mut by_hash: HashMap<String, Vec<(PathBuf, u64)>> = HashMap::new();
+    for (path, size) in shared_files() {
+        if let Some(hash) = file_hash(&path) {
+            by_hash.entry(hash).or_default().push((path, size));
+        }
+    }
+    let mut report = DedupReport::default();
+    for (hash, group) in &by_hash {
+        let size = group.first().map(|(_, s)| *s).unwrap_or(0);
+        report.files += group.len() as u32;
+        report.unique += 1;
+        report.total_bytes += size;
+        report.saved_bytes += size * (group.len() as u64 - 1);
+        if !apply {
+            continue;
+        }
+        let Some(object) = object_path(hash) else {
+            continue;
+        };
+        if !object.exists() {
+            if let (Some((first, _)), Some(parent)) = (group.first(), object.parent()) {
+                if fs::create_dir_all(parent).is_ok() {
+                    let _ = fs::hard_link(first, &object);
+                }
+            }
+        }
+        if !object.exists() {
+            continue;
+        }
+        for (path, _) in group {
+            if link_over(&object, path) {
+                report.linked += 1;
+            }
+        }
+    }
+    report.store_bytes = dir_size(&game_root().join("objects"));
+    if apply && report.files > 0 && report.linked == 0 {
+        report.note =
+            "Файловая система не поддерживает жёсткие ссылки — общее хранилище не включилось"
+                .into();
+    }
+    report
+}
+
+#[tauri::command]
+pub async fn dedupe_scan() -> Result<DedupReport, String> {
+    tauri::async_runtime::spawn_blocking(|| dedupe_impl(false))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn dedupe_run() -> Result<DedupReport, String> {
+    tauri::async_runtime::spawn_blocking(|| dedupe_impl(true))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+fn store_gc_impl() -> u64 {
+    let alive: HashSet<String> = shared_files()
+        .iter()
+        .filter_map(|(p, _)| file_hash(p))
+        .collect();
+    let store = game_root().join("objects");
+    let mut freed = 0;
+    let Ok(shards) = fs::read_dir(&store) else {
+        return 0;
+    };
+    for shard in shards.flatten() {
+        if !shard.path().is_dir() {
+            continue;
+        }
+        let Ok(objects) = fs::read_dir(shard.path()) else {
+            continue;
+        };
+        for obj in objects.flatten() {
+            let name = obj.file_name().to_string_lossy().to_string();
+            if alive.contains(&name) {
+                continue;
+            }
+            let size = obj.metadata().map(|m| m.len()).unwrap_or(0);
+            if fs::remove_file(obj.path()).is_ok() {
+                freed += size;
+            }
+        }
+        let _ = fs::remove_dir(shard.path());
+    }
+    freed
+}
+
+#[tauri::command]
+pub async fn dedupe_gc() -> Result<u64, String> {
+    tauri::async_runtime::spawn_blocking(store_gc_impl)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+// ---------------------------------------------------------------- Java
+
+fn managed_java_dir() -> PathBuf {
+    data_dir().join("java")
+}
+
+fn java_bin(dir: &Path) -> Option<PathBuf> {
+    for name in ["javaw.exe", "java.exe", "java"] {
+        let p = dir.join("bin").join(name);
+        if p.is_file() {
+            return Some(p);
+        }
+        let p = dir.join(name);
+        if p.is_file() {
+            return Some(p);
+        }
+    }
+    None
+}
+
+fn java_version(path: &Path) -> Option<String> {
+    let out = Command::new(path).arg("-version").output().ok()?;
+    let text = String::from_utf8_lossy(&out.stderr);
+    for line in text.lines() {
+        let Some(i) = line.find("version \"") else {
+            continue;
+        };
+        let rest = &line[i + 9..];
+        let Some(j) = rest.find('"') else { continue };
+        let version = rest[..j].trim();
+        if !version.is_empty() {
+            return Some(version.to_string());
+        }
+    }
+    None
+}
+
+fn find_managed_java(major: Option<u32>) -> Option<PathBuf> {
+    let root = managed_java_dir();
+    let Ok(rd) = fs::read_dir(&root) else {
+        return None;
+    };
+    let mut best: Option<(u32, PathBuf)> = None;
+    for e in rd.flatten() {
+        if !e.path().is_dir() {
+            continue;
+        }
+        let name = e.file_name().to_string_lossy().to_string();
+        let Some(parsed) = name.split('~').next().and_then(|n| n.parse::<u32>().ok()) else {
+            continue;
+        };
+        if let Some(want) = major {
+            if parsed != want {
+                continue;
+            }
+        }
+        let Some(bin) = java_bin(&e.path()) else {
+            continue;
+        };
+        if best.as_ref().map(|(n, _)| parsed > *n).unwrap_or(true) {
+            best = Some((parsed, bin));
+        }
+    }
+    best.map(|(_, p)| p)
+}
+
+/// Только явный выбор игрока. Автопоиск (системная Java, скачанный рантайм)
+/// остаётся за `find_java` при запуске и не превращает «Сбросить» в кнопку,
+/// которая ничего не сбрасывает.
+fn default_java_path() -> Option<PathBuf> {
+    crate::read_config()
+        .get("defaultJava")
+        .and_then(|v| v.as_str())
+        .map(PathBuf::from)
+        .filter(|p| p.is_file())
+}
+
+#[tauri::command]
+pub fn default_java() -> Value {
+    match default_java_path() {
+        Some(path) => json!({
+            "path": path.to_string_lossy(),
+            "version": java_version(&path).unwrap_or_else(|| "Java".into()),
+        }),
+        None => Value::Null,
+    }
+}
+
+#[tauri::command]
+pub fn set_default_java(path: Option<String>) -> Result<(), String> {
+    let path = path.map(|p| p.trim().to_string()).filter(|p| !p.is_empty());
+    let mut cfg = crate::read_config();
+    let Some(path) = path else {
+        if let Some(obj) = cfg.as_object_mut() {
+            obj.remove("defaultJava");
+        }
+        return crate::write_config(&cfg);
+    };
+    let p = PathBuf::from(&path);
+    if !p.is_file() {
+        return Err("Файл Java не найден".into());
+    }
+    if java_version(&p).is_none() {
+        return Err("Этот файл не запускается как Java".into());
+    }
+    if let Some(obj) = cfg.as_object_mut() {
+        obj.insert("defaultJava".into(), Value::String(path));
+    }
+    crate::write_config(&cfg)
+}
+
+#[tauri::command]
+pub fn java_majors() -> Value {
+    json!([8, 11, 17, 21])
+}
+
+fn required_java_majors() -> HashSet<u32> {
+    let root = game_root();
+    let mut out = HashSet::new();
+    for id in installed_versions(&root) {
+        if let Ok(version) = crate::merged_version(&root, &id, 0) {
+            if let Some(major) = version
+                .get("javaVersion")
+                .and_then(|j| j.get("majorVersion"))
+                .and_then(Value::as_u64)
+            {
+                out.insert(major as u32);
+            }
+        }
+    }
+    out
+}
+
+#[tauri::command]
+pub fn list_java_runtimes() -> Value {
+    let need = required_java_majors();
+    let mut out = vec![];
+    if let Ok(rd) = fs::read_dir(managed_java_dir()) {
+        for e in rd.flatten() {
+            let path = e.path();
+            if !path.is_dir() {
+                continue;
+            }
+            let name = e.file_name().to_string_lossy().to_string();
+            let Some(major) = name.split('~').next().and_then(|n| n.parse::<u32>().ok()) else {
+                continue;
+            };
+            let size = dir_size(&path);
+            let p = path.to_string_lossy().to_string();
+            let in_use = need.contains(&major);
+            out.push(json!({ "major": major, "size": size, "path": p, "in_use": in_use }));
+        }
+    }
+    out.sort_by_key(|v| v.get("major").and_then(Value::as_u64).unwrap_or(0));
+    Value::Array(out)
+}
+
+#[tauri::command]
+pub fn remove_java_runtime(major: u32) -> Result<u64, String> {
+    if slots().lock().map(|m| !m.is_empty()).unwrap_or(false) {
+        return Err("Сначала закрой игру — она сейчас работает на этой Java".into());
+    }
+    let root = managed_java_dir();
+    let Ok(rd) = fs::read_dir(&root) else {
+        return Err("Такая Java не установлена".into());
+    };
+    let dirs: Vec<PathBuf> = rd
+        .flatten()
+        .filter(|e| {
+            e.path().is_dir()
+                && e.file_name()
+                    .to_string_lossy()
+                    .split('~')
+                    .next()
+                    .and_then(|n| n.parse::<u32>().ok())
+                    == Some(major)
+        })
+        .map(|e| e.path())
+        .collect();
+    if dirs.is_empty() {
+        return Err("Такая Java не установлена".into());
+    }
+    let mut freed = 0;
+    for dir in dirs {
+        freed += dir_size(&dir);
+        fs::remove_dir_all(&dir).map_err(|e| format!("Не удалось удалить: {e}"))?;
+    }
+    Ok(freed)
+}
+
+#[tauri::command]
+pub fn pick_java_path() -> Result<Option<Value>, String> {
+    let Some(file) = rfd::FileDialog::new()
+        .set_title("Файл java (java.exe / bin/java)")
+        .add_filter("Java", &["exe"])
+        .pick_file()
+    else {
+        return Ok(None);
+    };
+    let version =
+        java_version(&file).ok_or_else(|| "Не удалось запустить Java по этому пути".to_string())?;
+    Ok(Some(json!({
+        "path": file.to_string_lossy(),
+        "version": version,
+    })))
+}
+
+#[tauri::command]
+pub fn test_java(path: String) -> Result<String, String> {
+    let p = PathBuf::from(&path);
+    if !p.is_file() {
+        return Err("Файл Java не найден".into());
+    }
+    java_version(&p).ok_or_else(|| "Не удалось запустить Java по этому пути".to_string())
+}
+
+#[tauri::command]
+pub fn detect_java() -> Value {
+    let mut seen = HashSet::new();
+    let mut out = vec![];
+    {
+        let mut add = |path: PathBuf| {
+            let key = path.to_string_lossy().to_lowercase();
+            if !seen.insert(key) {
+                return;
+            }
+            if let Some(version) = java_version(&path) {
+                out.push(json!({ "path": path.to_string_lossy(), "version": version }));
+            }
+        };
+        if let Some(p) = find_managed_java(None) {
+            add(p);
+        }
+        if let Ok(home) = std::env::var("JAVA_HOME") {
+            for name in ["javaw.exe", "java.exe", "java"] {
+                let p = PathBuf::from(&home).join("bin").join(name);
+                if p.is_file() {
+                    add(p);
+                    break;
+                }
+            }
+        }
+        if let Some(p) = find_java(&game_root()) {
+            add(p);
+        }
+        if let Ok(out_cmd) = Command::new("where").arg("java.exe").output() {
+            if out_cmd.status.success() {
+                for line in String::from_utf8_lossy(&out_cmd.stdout).lines() {
+                    let p = PathBuf::from(line.trim());
+                    if p.is_file() {
+                        add(p);
+                    }
+                }
+            }
+        }
+    }
+    Value::Array(out)
+}
+
+fn extract_zip(zip_path: &Path, dest: &Path) -> Result<(), String> {
+    let file = fs::File::open(zip_path).map_err(|e| e.to_string())?;
+    let mut archive = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
+    for i in 0..archive.len() {
+        let mut entry = archive.by_index(i).map_err(|e| e.to_string())?;
+        let Some(rel) = entry.enclosed_name() else {
+            continue;
+        };
+        let out = dest.join(rel);
+        if entry.is_dir() {
+            fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+            continue;
+        }
+        if let Some(parent) = out.parent() {
+            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        let mut f = fs::File::create(&out).map_err(|e| e.to_string())?;
+        std::io::copy(&mut entry, &mut f).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn download_java_runtime(major: u32) -> Result<String, String> {
+    let os = if cfg!(windows) {
+        "windows"
+    } else if cfg!(target_os = "macos") {
+        "mac"
+    } else {
+        "linux"
+    };
+    let arch = match std::env::consts::ARCH {
+        "x86_64" => "x64",
+        "aarch64" => "aarch64",
+        other => return Err(format!("Нет Java для архитектуры {other}")),
+    };
+    let url = format!(
+        "https://api.adoptium.net/v3/binary/latest/{major}/ga/{os}/{arch}/jre/hotspot/normal/eclipse"
+    );
+    let response = reqwest::get(&url)
+        .await
+        .map_err(|e| format!("Не удалось скачать Java: {e}"))?;
+    if !response.status().is_success() {
+        return Err(format!("Сервер Java ответил HTTP {}", response.status()));
+    }
+    let bytes = response
+        .bytes()
+        .await
+        .map_err(|e| format!("Не удалось прочитать Java: {e}"))?;
+
+    let tmp = data_dir().join("tmp");
+    fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
+    let zip_path = tmp.join(format!("java-{major}.zip"));
+    fs::write(&zip_path, &bytes).map_err(|e| e.to_string())?;
+    let unpack = tmp.join(format!("java-{major}-unpack"));
+    let _ = fs::remove_dir_all(&unpack);
+    fs::create_dir_all(&unpack).map_err(|e| e.to_string())?;
+    extract_zip(&zip_path, &unpack)?;
+
+    let java = crate::find_executable(&unpack, if cfg!(windows) { "java.exe" } else { "java" }, 0)
+        .ok_or_else(|| "В скачанном архиве нет Java".to_string())?;
+    let home = java
+        .parent()
+        .and_then(|bin| bin.parent())
+        .ok_or_else(|| "Не удалось найти корень Java".to_string())?
+        .to_path_buf();
+
+    let dest = managed_java_dir().join(major.to_string());
+    if dest.exists() {
+        fs::remove_dir_all(&dest).map_err(|e| format!("Не удалось заменить Java: {e}"))?;
+    }
+    if let Some(parent) = dest.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    match fs::rename(&home, &dest) {
+        Ok(()) => {}
+        Err(_) => {
+            copy_dir(&home, &dest)?;
+            let _ = fs::remove_dir_all(&home);
+        }
+    }
+    let _ = fs::remove_file(&zip_path);
+    let _ = fs::remove_dir_all(&unpack);
+    Ok(java_version(
+        &dest
+            .join("bin")
+            .join(if cfg!(windows) { "java.exe" } else { "java" }),
+    )
+    .unwrap_or_else(|| format!("Java {major}")))
+}

@@ -1,0 +1,1506 @@
+use serde_json::{json, Value};
+use std::collections::{HashMap, HashSet};
+use std::fs;
+use std::io::{BufRead, BufReader, Read};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use md5::{Digest, Md5};
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Emitter, Manager};
+
+mod auth;
+mod files;
+mod secrets;
+
+type Slot = Arc<Mutex<Child>>;
+type Slots = Mutex<HashMap<String, Slot>>;
+
+fn slots() -> &'static Slots {
+    static RUNNING: OnceLock<Slots> = OnceLock::new();
+    RUNNING.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn now_ms() -> u128 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0)
+}
+
+pub(crate) fn data_dir() -> PathBuf {
+    if let Ok(p) = std::env::var("EPOCH_DATA_DIR") {
+        return PathBuf::from(p);
+    }
+    #[cfg(windows)]
+    if let Ok(appdata) = std::env::var("APPDATA") {
+        return PathBuf::from(appdata).join("Epoch Launcher");
+    }
+    #[cfg(not(windows))]
+    if let Ok(home) = std::env::var("HOME") {
+        return PathBuf::from(home).join(".epoch-launcher");
+    }
+    PathBuf::from(".")
+}
+
+fn config_file() -> PathBuf {
+    data_dir().join("config.json")
+}
+
+fn read_config() -> Value {
+    fs::read_to_string(config_file())
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_else(|| json!({}))
+}
+
+fn write_config(cfg: &Value) -> Result<(), String> {
+    let dir = data_dir();
+    fs::create_dir_all(&dir).map_err(|e| format!("Не удалось создать {}: {e}", dir.display()))?;
+    fs::write(
+        config_file(),
+        serde_json::to_string_pretty(cfg).unwrap_or_default(),
+    )
+    .map_err(|e| format!("Не удалось сохранить настройки: {e}"))
+}
+
+fn game_root() -> PathBuf {
+    if let Ok(p) = std::env::var("EPOCH_GAME_DIR") {
+        if !p.trim().is_empty() {
+            return PathBuf::from(p);
+        }
+    }
+    if let Some(p) = read_config().get("gameDir").and_then(|v| v.as_str()) {
+        if !p.trim().is_empty() {
+            return PathBuf::from(p);
+        }
+    }
+    let mut candidates = vec![data_dir().join("game")];
+    #[cfg(windows)]
+    if let Ok(appdata) = std::env::var("APPDATA") {
+        candidates.push(PathBuf::from(appdata).join(".minecraft"));
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        candidates.push(PathBuf::from(home).join(".minecraft"));
+    }
+    for c in &candidates {
+        if installed_versions(c).next().is_some() {
+            return c.clone();
+        }
+    }
+    candidates.remove(0)
+}
+
+fn installed_versions(root: &Path) -> impl Iterator<Item = String> {
+    let dir = root.join("versions");
+    let mut out = vec![];
+    if let Ok(rd) = fs::read_dir(&dir) {
+        for e in rd.flatten() {
+            if !e.path().is_dir() {
+                continue;
+            }
+            let id = e.file_name().to_string_lossy().to_string();
+            if e.path().join(format!("{id}.json")).is_file() {
+                out.push(id);
+            }
+        }
+    }
+    out.sort();
+    out.into_iter()
+}
+
+fn latest_installed(root: &Path) -> Option<String> {
+    let dir = root.join("versions");
+    let mut best: Option<(SystemTime, String)> = None;
+    for id in installed_versions(root) {
+        let stamp = fs::metadata(dir.join(&id).join(format!("{id}.json")))
+            .and_then(|m| m.modified())
+            .unwrap_or(UNIX_EPOCH);
+        if best.as_ref().map(|(t, _)| stamp > *t).unwrap_or(true) {
+            best = Some((stamp, id));
+        }
+    }
+    best.map(|(_, id)| id)
+}
+
+fn read_version_json(root: &Path, id: &str) -> Result<Value, String> {
+    let path = root.join("versions").join(id).join(format!("{id}.json"));
+    let text = fs::read_to_string(&path)
+        .map_err(|e| format!("Не удалось прочитать {}: {e}", path.display()))?;
+    serde_json::from_str(&text).map_err(|e| format!("Некорректный {}: {e}", path.display()))
+}
+
+fn merge_version(base: &mut Value, child: Value) {
+    let (Some(base), Some(child)) = (base.as_object_mut(), child.as_object()) else {
+        return;
+    };
+    for (key, value) in child {
+        match key.as_str() {
+            "id" | "inheritsFrom" => {}
+            "libraries" => {
+                let mut libs = base
+                    .get("libraries")
+                    .and_then(|v| v.as_array())
+                    .cloned()
+                    .unwrap_or_default();
+                if let Some(more) = value.as_array() {
+                    libs.extend(more.iter().cloned());
+                }
+                base.insert(key.clone(), Value::Array(libs));
+            }
+            "arguments" => {
+                let mut args = base
+                    .get("arguments")
+                    .and_then(|v| v.as_object())
+                    .cloned()
+                    .unwrap_or_default();
+                if let Some(more) = value.as_object() {
+                    for (k, v) in more {
+                        if let Some(arr) = v.as_array() {
+                            let mut list = args
+                                .get(k)
+                                .and_then(|x| x.as_array())
+                                .cloned()
+                                .unwrap_or_default();
+                            list.extend(arr.iter().cloned());
+                            args.insert(k.clone(), Value::Array(list));
+                        } else {
+                            args.insert(k.clone(), v.clone());
+                        }
+                    }
+                }
+                base.insert(key.clone(), Value::Object(args));
+            }
+            _ => {
+                base.insert(key.clone(), value.clone());
+            }
+        }
+    }
+}
+
+fn merged_version(root: &Path, id: &str, depth: u32) -> Result<Value, String> {
+    if depth > 8 {
+        return Err("Слишком длинная цепочка inheritsFrom в профиле версии".into());
+    }
+    let child = read_version_json(root, id)?;
+    if let Some(parent) = child.get("inheritsFrom").and_then(|v| v.as_str()) {
+        if parent != id {
+            let mut base = merged_version(root, parent, depth + 1)?;
+            merge_version(&mut base, child);
+            return Ok(base);
+        }
+    }
+    Ok(child)
+}
+
+fn os_matches(os: &Value) -> bool {
+    if let Some(name) = os.get("name").and_then(|v| v.as_str()) {
+        if name != "windows" {
+            return false;
+        }
+    }
+    if let Some(arch) = os.get("arch").and_then(|v| v.as_str()) {
+        if arch != "x86" && arch != "x86_64" {
+            return false;
+        }
+    }
+    true
+}
+
+fn rules_allow(item: &Value) -> bool {
+    let Some(rules) = item.get("rules").and_then(|v| v.as_array()) else {
+        return true;
+    };
+    let mut allowed = false;
+    for rule in rules {
+        let action = rule
+            .get("action")
+            .and_then(|v| v.as_str())
+            .unwrap_or("allow");
+        let mut matches = true;
+        if let Some(os) = rule.get("os") {
+            matches = os_matches(os);
+        }
+        if matches {
+            if let Some(features) = rule.get("features").and_then(|v| v.as_object()) {
+                if features.values().any(|v| v.as_bool().unwrap_or(false)) {
+                    matches = false;
+                }
+            }
+        }
+        if matches {
+            allowed = action == "allow";
+        }
+    }
+    allowed
+}
+
+fn maven_path(name: &str, classifier: Option<&str>) -> Option<String> {
+    let parts: Vec<&str> = name.split(':').collect();
+    if parts.len() < 3 {
+        return None;
+    }
+    let group = parts[0].replace('.', "/");
+    let artifact = parts[1];
+    let version = parts[2];
+    let ext = if parts.len() > 4 { parts[4] } else { "jar" };
+    let suffix = classifier
+        .map(|c| format!("-{c}"))
+        .or_else(|| parts.get(3).map(|c| format!("-{c}")))
+        .unwrap_or_default();
+    Some(format!(
+        "{group}/{artifact}/{version}/{artifact}-{version}{suffix}.{ext}"
+    ))
+}
+
+fn artifact_path(lib: &Value) -> Option<String> {
+    if let Some(path) = lib
+        .get("downloads")
+        .and_then(|d| d.get("artifact"))
+        .and_then(|a| a.get("path"))
+        .and_then(|v| v.as_str())
+    {
+        return Some(path.to_string());
+    }
+    maven_path(lib.get("name").and_then(|v| v.as_str())?, None)
+}
+
+fn native_artifact(lib: &Value) -> Option<String> {
+    let key = lib.get("natives")?.get("windows")?.as_str()?;
+    let arch = if cfg!(target_pointer_width = "64") {
+        "64"
+    } else {
+        "32"
+    };
+    let classifier = key.replace("${arch}", arch);
+    if let Some(path) = lib
+        .get("downloads")
+        .and_then(|d| d.get("classifiers"))
+        .and_then(|c| c.get(&classifier))
+        .and_then(|a| a.get("path"))
+        .and_then(|v| v.as_str())
+    {
+        return Some(path.to_string());
+    }
+    maven_path(lib.get("name").and_then(|v| v.as_str())?, Some(&classifier))
+}
+
+fn extract_natives(root: &Path, relative: &str, out: &Path) -> Result<(), String> {
+    let file = root
+        .join("libraries")
+        .join(relative.replace('/', std::path::MAIN_SEPARATOR_STR));
+    if !file.is_file() {
+        return Err(format!("Не хватает native-библиотеки: {}", file.display()));
+    }
+    fs::create_dir_all(out).map_err(|e| format!("Не удалось создать {}: {e}", out.display()))?;
+    let handle =
+        fs::File::open(&file).map_err(|e| format!("Не открыть {}: {e}", file.display()))?;
+    let mut archive = zip::ZipArchive::new(handle)
+        .map_err(|e| format!("Повреждён архив {}: {e}", file.display()))?;
+    for i in 0..archive.len() {
+        let mut entry = match archive.by_index(i) {
+            Ok(e) => e,
+            Err(_) => continue,
+        };
+        if entry.is_dir() {
+            continue;
+        }
+        let Some(name) = entry.enclosed_name() else {
+            continue;
+        };
+        if name.components().any(|c| {
+            c.as_os_str()
+                .to_string_lossy()
+                .eq_ignore_ascii_case("META-INF")
+        }) {
+            continue;
+        }
+        let dest = out.join(name);
+        if let Some(parent) = dest.parent() {
+            fs::create_dir_all(parent).ok();
+        }
+        if let Ok(mut writer) = fs::File::create(&dest) {
+            let _ = std::io::copy(&mut entry, &mut writer);
+        }
+    }
+    Ok(())
+}
+
+fn client_jar(root: &Path, id: &str) -> Option<PathBuf> {
+    let jar = root.join("versions").join(id).join(format!("{id}.jar"));
+    if jar.is_file() {
+        return Some(jar);
+    }
+    let json = read_version_json(root, id).ok()?;
+    let parent = json.get("inheritsFrom")?.as_str()?;
+    if parent == id {
+        None
+    } else {
+        client_jar(root, parent)
+    }
+}
+
+fn build_classpath(
+    root: &Path,
+    id: &str,
+    version: &Value,
+    natives: &Path,
+) -> Result<String, String> {
+    let libs = version
+        .get("libraries")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let mut entries = vec![];
+    let mut seen = HashSet::new();
+    for lib in libs {
+        if !rules_allow(&lib) {
+            continue;
+        }
+        let name = lib.get("name").and_then(|v| v.as_str()).unwrap_or("");
+        if !name.is_empty() && !seen.insert(name.to_string()) {
+            continue;
+        }
+        if let Some(rel) = artifact_path(&lib) {
+            let path = root
+                .join("libraries")
+                .join(rel.replace('/', std::path::MAIN_SEPARATOR_STR));
+            if !path.is_file() {
+                return Err(format!(
+                    "Не хватает библиотеки: {}\nПереустанови версию или проверь папку игры.",
+                    path.display()
+                ));
+            }
+            entries.push(path.to_string_lossy().to_string());
+        }
+        if let Some(rel) = native_artifact(&lib) {
+            extract_natives(root, &rel, natives)?;
+        }
+    }
+    let jar = client_jar(root, id)
+        .ok_or_else(|| format!("Не найден client.jar для версии {id}. Переустанови версию."))?;
+    entries.push(jar.to_string_lossy().to_string());
+    Ok(entries.join(";"))
+}
+
+fn fill(text: &str, ctx: &HashMap<&'static str, String>) -> String {
+    let mut value = text.to_string();
+    for (key, replacement) in ctx {
+        value = value.replace(&format!("${{{key}}}"), replacement);
+    }
+    value
+}
+
+fn collect_args(list: Option<&Vec<Value>>, ctx: &HashMap<&'static str, String>) -> Vec<String> {
+    let mut out = vec![];
+    let Some(items) = list else {
+        return out;
+    };
+    for item in items {
+        if let Some(text) = item.as_str() {
+            out.push(fill(text, ctx));
+            continue;
+        }
+        if !rules_allow(item) {
+            continue;
+        }
+        match item.get("value") {
+            Some(Value::String(text)) => out.push(fill(text, ctx)),
+            Some(Value::Array(values)) => {
+                for value in values {
+                    if let Some(text) = value.as_str() {
+                        out.push(fill(text, ctx));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+fn ensure_pair(args: &mut Vec<String>, flag: &str, value: &str) {
+    if !args.iter().any(|a| a == flag) {
+        args.push(flag.to_string());
+        args.push(value.to_string());
+    }
+}
+
+fn offline_uuid(nick: &str) -> String {
+    let mut hash = Md5::digest(format!("OfflinePlayer:{nick}").as_bytes());
+    hash[6] = (hash[6] & 0x0f) | 0x30;
+    hash[8] = (hash[8] & 0x3f) | 0x80;
+    let hex: String = hash.iter().map(|b| format!("{b:02x}")).collect();
+    format!(
+        "{}-{}-{}-{}-{}",
+        &hex[0..8],
+        &hex[8..12],
+        &hex[12..16],
+        &hex[16..20],
+        &hex[20..32]
+    )
+}
+
+fn find_executable(root: &Path, name: &str, depth: u32) -> Option<PathBuf> {
+    if depth > 6 || !root.is_dir() {
+        return None;
+    }
+    if let Ok(rd) = fs::read_dir(root) {
+        let entries: Vec<PathBuf> = rd.flatten().map(|e| e.path()).collect();
+        for path in &entries {
+            if path.is_file()
+                && path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().eq_ignore_ascii_case(name))
+                    .unwrap_or(false)
+            {
+                return Some(path.clone());
+            }
+        }
+        for path in entries {
+            if path.is_dir() {
+                if let Some(found) = find_executable(&path, name, depth + 1) {
+                    return Some(found);
+                }
+            }
+        }
+    }
+    None
+}
+
+fn which(name: &str) -> Option<PathBuf> {
+    let output = Command::new("where").arg(name).output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .map(PathBuf::from)
+}
+
+fn find_java(root: &Path) -> Option<PathBuf> {
+    if let Ok(path) = std::env::var("EPOCH_JAVA") {
+        let path = PathBuf::from(path);
+        if path.is_file() {
+            return Some(path);
+        }
+    }
+    // Java, выбранная в «Настройках → Файлы», важнее автоматического поиска.
+    if let Some(path) = read_config()
+        .get("defaultJava")
+        .and_then(|v| v.as_str())
+        .map(PathBuf::from)
+        .filter(|p| p.is_file())
+    {
+        return Some(path);
+    }
+    // Скачанные лаунчером рантаймы.
+    if let Some(found) = find_executable(&data_dir().join("java"), "java.exe", 0)
+        .or_else(|| find_executable(&data_dir().join("java"), "java", 0))
+    {
+        return Some(found);
+    }
+    if let Ok(home) = std::env::var("JAVA_HOME") {
+        for name in ["javaw.exe", "java.exe"] {
+            let path = PathBuf::from(&home).join("bin").join(name);
+            if path.is_file() {
+                return Some(path);
+            }
+        }
+    }
+    for name in ["javaw.exe", "java.exe"] {
+        if let Some(found) = find_executable(&root.join("runtime"), name, 0) {
+            return Some(found);
+        }
+        #[cfg(windows)]
+        if let Ok(appdata) = std::env::var("APPDATA") {
+            if let Some(found) = find_executable(
+                &PathBuf::from(appdata).join(".minecraft").join("runtime"),
+                name,
+                0,
+            ) {
+                return Some(found);
+            }
+        }
+    }
+    which("javaw.exe").or_else(|| which("java.exe"))
+}
+
+fn loader_of(id: &str, version: &Value) -> String {
+    let main = version
+        .get("mainClass")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let lower = id.to_lowercase();
+    if lower.contains("fabric") || main.contains("fabric") {
+        "fabric".into()
+    } else if lower.contains("neoforge") || main.contains("neoforge") {
+        "neoforge".into()
+    } else if lower.contains("forge") || main.contains("forge") {
+        "forge".into()
+    } else if lower.contains("quilt") || main.contains("quilt") {
+        "quilt".into()
+    } else {
+        "vanilla".into()
+    }
+}
+
+fn resolve_version_id(root: &Path, requested: &str) -> Result<String, String> {
+    let id = if requested == "latest" {
+        latest_installed(root).ok_or_else(|| {
+            "Minecraft не установлен: в папке игры нет ни одной версии.".to_string()
+        })?
+    } else {
+        requested.to_string()
+    };
+    let folder = root.join("versions").join(&id);
+    if folder.join(format!("{id}.json")).is_file() {
+        return Ok(id);
+    }
+    let stripped = requested
+        .strip_prefix("Minecraft ")
+        .unwrap_or(requested)
+        .trim();
+    if stripped != requested {
+        let folder = root.join("versions").join(stripped);
+        if folder.join(format!("{stripped}.json")).is_file() {
+            return Ok(stripped.to_string());
+        }
+    }
+    Err(format!(
+        "Версия «{requested}» не найдена в {}. Установи её или выбери другую.",
+        root.join("versions").display()
+    ))
+}
+
+fn pump_log<R: Read + Send + 'static>(reader: R, app: AppHandle) {
+    std::thread::spawn(move || {
+        for line in BufReader::new(reader).lines().map_while(Result::ok) {
+            let _ = app.emit("game-log", line);
+        }
+    });
+}
+
+fn launch_version(
+    app: &AppHandle,
+    requested: &str,
+    nick: &str,
+    ram_mb: u32,
+    auth: &Value,
+) -> Result<String, String> {
+    let root = game_root();
+    let id = resolve_version_id(&root, requested)?;
+    if slots().lock().map(|m| m.contains_key(&id)).unwrap_or(false) {
+        return Ok("running".into());
+    }
+
+    let progress = |stage: &str, pct: u32, msg: &str| {
+        let _ = app.emit(
+            "launch-progress",
+            json!({ "stage": stage, "pct": pct, "msg": msg }),
+        );
+    };
+    progress("prepare", 8, "Читаем профиль версии…");
+    let version = merged_version(&root, &id, 0)?;
+
+    let natives = root.join("versions").join(&id).join("natives");
+    let classpath = build_classpath(&root, &id, &version, &natives)?;
+    progress("java", 35, "Ищем Java…");
+    let java = find_java(&root).ok_or_else(|| {
+        "Java не найдена. Установи Java 21 или задай JAVA_HOME / EPOCH_JAVA.".to_string()
+    })?;
+
+    let asset_index = version
+        .get("assetIndex")
+        .and_then(|a| a.get("id"))
+        .and_then(|v| v.as_str())
+        .or_else(|| version.get("assets").and_then(|v| v.as_str()))
+        .unwrap_or("legacy")
+        .to_string();
+    let assets = root.join("assets");
+    let game_assets = {
+        let legacy = assets.join("virtual").join("legacy");
+        if legacy.is_dir() {
+            legacy
+        } else {
+            assets.clone()
+        }
+    };
+    let main_class = version
+        .get("mainClass")
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| "В профиле версии нет mainClass".to_string())?
+        .to_string();
+
+    let kind = auth
+        .get("kind")
+        .and_then(|v| v.as_str())
+        .unwrap_or("offline");
+    let access_token = if kind == "microsoft" {
+        let account_id = auth
+            .get("accountId")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| "Не указан аккаунт Microsoft".to_string())?;
+        auth::mc_token(account_id)
+            .ok_or_else(|| "Вход по лицензии Microsoft устарел — войди заново".to_string())?
+    } else {
+        "0".to_string()
+    };
+    let uuid = auth
+        .get("uuid")
+        .and_then(|v| v.as_str())
+        .filter(|v| !v.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| offline_uuid(nick));
+    let user_type = if kind == "offline" { "legacy" } else { "msa" };
+    let xuid = auth.get("xuid").and_then(|v| v.as_str()).unwrap_or("");
+    let version_type = version
+        .get("type")
+        .and_then(|v| v.as_str())
+        .unwrap_or("release");
+    let ram = ram_mb.max(512);
+
+    let mut ctx: HashMap<&'static str, String> = HashMap::new();
+    ctx.insert("auth_player_name", nick.to_string());
+    ctx.insert("auth_uuid", uuid);
+    ctx.insert("auth_access_token", access_token.clone());
+    ctx.insert("auth_session", access_token.clone());
+    ctx.insert("auth_xuid", xuid.to_string());
+    ctx.insert("clientid", String::new());
+    ctx.insert("user_type", user_type.into());
+    ctx.insert("user_properties", "{}".into());
+    ctx.insert("version_name", id.clone());
+    ctx.insert("version_type", version_type.into());
+    ctx.insert("game_directory", root.to_string_lossy().to_string());
+    ctx.insert("assets_root", assets.to_string_lossy().to_string());
+    ctx.insert("game_assets", game_assets.to_string_lossy().to_string());
+    ctx.insert("assets_index_name", asset_index.clone());
+    ctx.insert(
+        "library_directory",
+        root.join("libraries").to_string_lossy().to_string(),
+    );
+    ctx.insert("classpath", classpath.clone());
+    ctx.insert("classpath_separator", ";".into());
+    ctx.insert("natives_directory", natives.to_string_lossy().to_string());
+    ctx.insert("launcher_name", "Epoch Launcher".into());
+    ctx.insert("launcher_version", env!("CARGO_PKG_VERSION").to_string());
+    ctx.insert("resolution_width", "854".into());
+    ctx.insert("resolution_height", "480".into());
+    ctx.insert("quickPlayPath", String::new());
+
+    let jvm_list = version
+        .get("arguments")
+        .and_then(|a| a.get("jvm"))
+        .and_then(|v| v.as_array());
+    let mut jvm = vec![format!("-Xmx{ram}M"), "-Dfile.encoding=UTF-8".into()];
+    jvm.extend(collect_args(jvm_list, &ctx));
+    if !jvm.iter().any(|a| a == "-cp" || a == "-classpath") {
+        jvm.push("-cp".into());
+        jvm.push(classpath);
+    }
+    if !jvm.iter().any(|a| a.starts_with("-Djava.library.path")) {
+        jvm.push(format!("-Djava.library.path={}", natives.display()));
+    }
+
+    let mut game = if let Some(list) = version
+        .get("arguments")
+        .and_then(|a| a.get("game"))
+        .and_then(|v| v.as_array())
+    {
+        collect_args(Some(list), &ctx)
+    } else {
+        version
+            .get("minecraftArguments")
+            .and_then(|v| v.as_str())
+            .map(|s| s.split_whitespace().map(|a| fill(a, &ctx)).collect())
+            .unwrap_or_default()
+    };
+
+    let missing = || "В профиле версии нет аргументов запуска".to_string();
+    if game.is_empty() {
+        return Err(missing());
+    }
+    ensure_pair(&mut game, "--username", nick);
+    ensure_pair(
+        &mut game,
+        "--uuid",
+        ctx.get("auth_uuid").map(String::as_str).unwrap_or(""),
+    );
+    ensure_pair(&mut game, "--accessToken", &access_token);
+    ensure_pair(&mut game, "--userType", user_type);
+    ensure_pair(&mut game, "--version", &id);
+    ensure_pair(&mut game, "--gameDir", &root.to_string_lossy());
+    ensure_pair(&mut game, "--assetsDir", &assets.to_string_lossy());
+    ensure_pair(&mut game, "--assetIndex", &asset_index);
+    ensure_pair(&mut game, "--userProperties", "{}");
+
+    progress("launch", 75, "Запускаем Minecraft…");
+    let mut command = Command::new(&java);
+    command
+        .args(&jvm)
+        .arg(&main_class)
+        .args(&game)
+        .current_dir(&root)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x0800_0000);
+    }
+    let mut child = command.spawn().map_err(|e| {
+        format!(
+            "Не удалось запустить Java ({}): {e}\nПроверь, что Java 21 установлена.",
+            java.display()
+        )
+    })?;
+
+    if let Some(stdout) = child.stdout.take() {
+        pump_log(stdout, app.clone());
+    }
+    if let Some(stderr) = child.stderr.take() {
+        pump_log(stderr, app.clone());
+    }
+
+    let slot: Slot = Arc::new(Mutex::new(child));
+    slots()
+        .lock()
+        .map_err(|_| "Список запущенных игр занят".to_string())?
+        .insert(id.clone(), slot.clone());
+
+    let handle = app.clone();
+    let profile = id.clone();
+    std::thread::spawn(move || loop {
+        let finished = {
+            let mut child = slot.lock().unwrap_or_else(|e| e.into_inner());
+            match child.try_wait() {
+                Ok(Some(status)) => Some(status.code()),
+                Ok(None) => None,
+                Err(_) => Some(None),
+            }
+        };
+        if let Some(code) = finished {
+            let _ = slots().lock().map(|mut map| map.remove(&profile));
+            let _ = handle.emit("game-exit", profile.clone());
+            if code.unwrap_or(1) != 0 {
+                let _ = handle.emit(
+                    "launch-warning",
+                    "Игра завершилась с ошибкой. Подробности — в логе игры.",
+                );
+            }
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(500));
+    });
+
+    let _ = app.emit("game-log-start", id.clone());
+    progress("done", 100, "Игра запущена");
+    Ok("started".into())
+}
+
+#[tauri::command]
+fn app_version() -> String {
+    env!("CARGO_PKG_VERSION").into()
+}
+
+#[tauri::command]
+fn core_version() -> String {
+    env!("CARGO_PKG_VERSION").into()
+}
+
+#[tauri::command]
+fn frontend_ready() -> Value {
+    json!({ "emergency": false })
+}
+
+#[tauri::command]
+fn session_status(account_ids: Vec<String>) -> Result<Value, String> {
+    let keys: Vec<String> = account_ids.iter().map(|id| auth::token_key(id)).collect();
+    let present = secrets::present(&keys)?;
+    let accounts: serde_json::Map<String, Value> = account_ids
+        .into_iter()
+        .map(|id| {
+            let has = present.get(&auth::token_key(&id)).copied().unwrap_or(false);
+            (id, Value::Bool(has))
+        })
+        .collect();
+    Ok(json!({ "epoch": false, "accounts": accounts }))
+}
+
+fn prefs_path() -> PathBuf {
+    data_dir().join("ui-prefs.json")
+}
+
+fn read_prefs() -> serde_json::Map<String, Value> {
+    std::fs::read_to_string(prefs_path())
+        .ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        .and_then(|value| value.as_object().cloned())
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+fn ui_prefs() -> Value {
+    Value::Object(read_prefs())
+}
+
+#[tauri::command]
+fn set_ui_pref(key: String, value: String) -> Result<(), String> {
+    let mut prefs = read_prefs();
+    prefs.insert(key, Value::String(value));
+    let path = prefs_path();
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    fs::write(
+        &path,
+        serde_json::to_vec_pretty(&Value::Object(prefs)).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| format!("Не удалось сохранить настройки: {e}"))
+}
+
+#[tauri::command]
+fn list_profiles() -> Value {
+    let root = game_root();
+    let mut out = vec![];
+    for id in installed_versions(&root) {
+        let version = read_version_json(&root, &id).unwrap_or_else(|_| json!({}));
+        let loader = loader_of(&id, &version);
+        let game_version = version
+            .get("inheritsFrom")
+            .and_then(|v| v.as_str())
+            .unwrap_or(&id)
+            .to_string();
+        out.push(json!({
+            "name": id,
+            "version": game_version,
+            "fabric": loader == "fabric",
+            "loader": loader,
+            "icon": Value::Null
+        }));
+    }
+    Value::Array(out)
+}
+
+#[tauri::command]
+fn get_profile_groups() -> Value {
+    json!({})
+}
+
+#[tauri::command]
+fn protected_builds() -> Value {
+    json!([])
+}
+
+#[tauri::command]
+fn list_content(_profile: String, _kind: String) -> Value {
+    json!([])
+}
+
+#[tauri::command]
+fn get_play_stats() -> Value {
+    json!({
+        "total_seconds": 0,
+        "sessions": 0,
+        "builds": [],
+        "servers": [],
+        "last_build": "",
+        "last_server": "",
+        "last_server_name": "",
+        "last_at": 0
+    })
+}
+
+#[tauri::command]
+fn get_playtime(_profile: String) -> u64 {
+    0
+}
+
+#[tauri::command]
+fn load_profile_settings(_profile: String) -> Value {
+    json!({ "ramMb": 4096, "autoTune": true, "cds": false })
+}
+
+#[tauri::command]
+fn fps_boost_state(_profile: String) -> Value {
+    json!({ "enabled": false, "mods": [], "skipped": [], "flags": [], "video": false, "vanilla": true, "stale": false })
+}
+
+#[tauri::command]
+fn active_installs() -> Value {
+    json!([])
+}
+
+#[tauri::command]
+fn tray_available() -> bool {
+    true
+}
+
+#[tauri::command]
+fn autostart_state() -> bool {
+    false
+}
+
+#[tauri::command]
+fn device_specs() -> Value {
+    json!({
+        "os": "Windows",
+        "os_version": "",
+        "arch": std::env::consts::ARCH,
+        "cpu": "",
+        "cpu_cores": std::thread::available_parallelism().map(|n| n.get()).unwrap_or(0),
+        "cpu_threads": std::thread::available_parallelism().map(|n| n.get()).unwrap_or(0),
+        "ram_mb": 0,
+        "gpus": []
+    })
+}
+
+#[tauri::command]
+fn disk_kind() -> String {
+    "ssd".into()
+}
+
+#[tauri::command]
+fn take_webview_failure() -> Option<Value> {
+    None
+}
+
+#[tauri::command]
+fn read_crashes() -> Value {
+    json!([])
+}
+
+#[tauri::command]
+fn clear_crashes() -> Value {
+    Value::Null
+}
+
+#[tauri::command]
+fn remember_install_id(_id: String) -> Value {
+    Value::Null
+}
+
+#[tauri::command]
+fn minecraft_news() -> Value {
+    json!([])
+}
+
+#[tauri::command]
+async fn api_reachability() -> Value {
+    let started = now_ms();
+    let ok = reqwest::Client::new()
+        .get("https://api.minecraftservices.com")
+        .timeout(std::time::Duration::from_secs(6))
+        .send()
+        .await
+        .map(|response| response.status().as_u16() < 500)
+        .unwrap_or(false);
+    json!({ "ok": ok, "latency_ms": (now_ms().saturating_sub(started)) as u64 })
+}
+
+#[tauri::command]
+fn modpack_info(_profile: String) -> Option<Value> {
+    None
+}
+
+#[tauri::command]
+fn modpack_versions(_slug: String) -> Value {
+    json!([])
+}
+
+#[tauri::command]
+fn list_backups(_profile: String) -> Value {
+    json!([])
+}
+
+#[tauri::command]
+fn count_screenshots(_profile: String) -> u64 {
+    0
+}
+
+#[tauri::command]
+fn mc_textures(_query: String) -> Value {
+    json!({ "uuid": "", "nick": "", "skin": null, "cape": null, "slim": false })
+}
+
+#[tauri::command]
+fn head_avatar(nick: String, size: u32) -> String {
+    format!("https://mc-heads.net/avatar/{nick}/{size}")
+}
+
+#[tauri::command]
+fn ui_text_keys() -> Value {
+    json!([])
+}
+
+#[tauri::command]
+fn set_ui_texts(_texts: Value) -> u64 {
+    0
+}
+
+#[tauri::command]
+fn set_webview_low_memory(_on: bool) {}
+
+#[tauri::command]
+fn remember_beat(_path: String, _body: Option<Value>) {}
+
+#[tauri::command]
+fn set_game_telemetry(_on: bool) {}
+
+#[tauri::command]
+fn music_tracks() -> Value {
+    json!([])
+}
+
+#[tauri::command]
+fn open_music_folder() -> Result<(), String> {
+    let dir = data_dir().join("music");
+    fs::create_dir_all(&dir).ok();
+    #[cfg(windows)]
+    {
+        Command::new("explorer")
+            .arg(&dir)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(not(windows))]
+    {
+        Command::new("xdg-open")
+            .arg(&dir)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn music_add() -> Value {
+    json!({ "added": 0, "too_big": [] })
+}
+
+#[tauri::command]
+fn music_remove(_file: String) {}
+
+#[tauri::command]
+fn epoch_logout() -> Value {
+    Value::Null
+}
+
+#[tauri::command]
+fn ms_session_forget(account_id: String) -> Result<(), String> {
+    auth::forget(&account_id)
+}
+
+#[tauri::command]
+async fn ms_device_start() -> Result<Value, String> {
+    auth::ms_device_start().await
+}
+
+#[tauri::command]
+async fn ms_device_poll(device_code: String) -> Result<Value, String> {
+    auth::ms_login_poll(device_code).await
+}
+
+#[tauri::command]
+fn ms_session_commit(device_code: String, account_id: String) -> Result<(), String> {
+    auth::ms_login_commit(&device_code, &account_id)
+}
+
+#[tauri::command]
+async fn ms_session_refresh(account_id: String) -> Result<Value, String> {
+    auth::ms_session_refresh(&account_id).await
+}
+
+#[tauri::command]
+async fn ms_session_validate(account_id: String) -> Result<Value, String> {
+    auth::ms_session_validate(&account_id).await
+}
+
+#[tauri::command]
+fn open_url(url: String) -> Result<(), String> {
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return Err("Можно открывать только http(s)-ссылки".into());
+    }
+    #[cfg(windows)]
+    {
+        Command::new("rundll32")
+            .args(["url.dll,FileProtocolHandler", &url])
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        Command::new("open")
+            .arg(&url)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        Command::new("xdg-open")
+            .arg(&url)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn game_dir() -> String {
+    game_root().to_string_lossy().to_string()
+}
+
+#[tauri::command]
+fn open_game_folder() -> Result<(), String> {
+    let root = game_root();
+    fs::create_dir_all(&root).ok();
+    #[cfg(windows)]
+    {
+        Command::new("explorer")
+            .arg(&root)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        Command::new("open")
+            .arg(&root)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        Command::new("xdg-open")
+            .arg(&root)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn running_games() -> Vec<String> {
+    let mut map = match slots().lock() {
+        Ok(m) => m,
+        Err(_) => return vec![],
+    };
+    let mut alive = vec![];
+    let mut dead = vec![];
+    for (name, slot) in map.iter() {
+        let mut child = slot.lock().unwrap_or_else(|e| e.into_inner());
+        match child.try_wait() {
+            Ok(Some(_)) => dead.push(name.clone()),
+            Ok(None) => alive.push(name.clone()),
+            Err(_) => dead.push(name.clone()),
+        }
+    }
+    for name in dead {
+        map.remove(&name);
+    }
+    alive
+}
+
+#[tauri::command]
+fn raise_running(profile: String) -> Option<String> {
+    let map = slots().lock().ok()?;
+    let slot = map.get(&profile)?;
+    let mut child = slot.lock().unwrap_or_else(|e| e.into_inner());
+    match child.try_wait() {
+        Ok(None) => Some("running".into()),
+        _ => None,
+    }
+}
+
+#[tauri::command]
+fn stop_game(profile: Option<String>) -> Result<(), String> {
+    let map = match slots().lock() {
+        Ok(m) => m,
+        Err(_) => return Ok(()),
+    };
+    let targets: Vec<String> = match profile {
+        Some(name) => vec![name],
+        None => map.keys().cloned().collect(),
+    };
+    for name in targets {
+        if let Some(slot) = map.get(&name) {
+            let mut child = slot.lock().unwrap_or_else(|e| e.into_inner());
+            let _ = child.kill();
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn cancel_launch() -> Result<(), String> {
+    Ok(())
+}
+
+#[tauri::command]
+fn set_tray_last_build(_build: String) {}
+
+#[tauri::command]
+fn hide_to_tray(app: AppHandle) -> Result<(), String> {
+    let Some(window) = app.get_webview_window("main") else {
+        return Ok(());
+    };
+    window.hide().map_err(|e| e.to_string())?;
+    let _ = app.emit("window-visibility", false);
+    Ok(())
+}
+
+#[tauri::command]
+fn show_from_tray(app: AppHandle) -> Result<(), String> {
+    let Some(window) = app.get_webview_window("main") else {
+        return Ok(());
+    };
+    window.show().map_err(|e| e.to_string())?;
+    let _ = window.unminimize();
+    let _ = window.set_focus();
+    let _ = app.emit("window-visibility", true);
+    Ok(())
+}
+
+#[tauri::command]
+fn main_window_visible(app: AppHandle) -> bool {
+    app.get_webview_window("main")
+        .and_then(|w| w.is_visible().ok())
+        .unwrap_or(false)
+}
+
+#[tauri::command]
+fn unload_main_window(
+    app: AppHandle,
+    _reason: String,
+    _hold: Option<String>,
+    _screen: Option<String>,
+) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window("main") {
+        window.hide().map_err(|e| e.to_string())?;
+        let _ = app.emit("window-visibility", false);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn set_restore_on_exit(_on: bool) {}
+
+#[tauri::command]
+fn launch_profile(
+    app: AppHandle,
+    profile: String,
+    nick: String,
+    ram_mb: u32,
+    auth: Value,
+    _prep_ms: Option<u64>,
+) -> Result<String, String> {
+    launch_version(&app, &profile, &nick, ram_mb, &auth)
+}
+
+#[tauri::command]
+fn launch_game(
+    app: AppHandle,
+    version: String,
+    nick: String,
+    _fabric: bool,
+    ram_mb: u32,
+    auth: Value,
+    _prep_ms: Option<u64>,
+) -> Result<String, String> {
+    launch_version(&app, &version, &nick, ram_mb, &auth)
+}
+
+#[tauri::command]
+fn warm_launch(_profile: String, _auth: Option<Value>) -> Result<Value, String> {
+    Ok(json!({ "state": "skipped", "why": "launch only", "ms": 0, "missingDeps": 0 }))
+}
+
+fn empty_poll() -> Value {
+    json!({
+        "now": now_ms(),
+        "presence": [],
+        "requests": { "incoming": [], "outgoing": [] },
+        "messages": [],
+        "updates": [],
+        "reads": [],
+        "typing": [],
+        "roomMessages": [],
+        "roomUpdates": [],
+        "roomTyping": [],
+        "roomVoice": []
+    })
+}
+
+#[tauri::command]
+fn epoch_api(
+    path: String,
+    _method: String,
+    _body: Option<Value>,
+    _market: Option<String>,
+    _lang: Option<String>,
+    _tz: Option<String>,
+) -> Result<Value, String> {
+    let clean = path.split('?').next().unwrap_or("");
+    if clean == "/rubies/rules" {
+        return Ok(json!({
+            "now": chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
+        }));
+    }
+    if clean == "/users/me" || clean.starts_with("/users/me/") {
+        return Err("http 401".into());
+    }
+    let value = match clean {
+        "/friends/poll" => empty_poll(),
+        "/friends" => json!([]),
+        "/friends/requests" => json!({ "incoming": [], "outgoing": [] }),
+        "/launcher/newbie" => json!({ "eligible": false, "steps": [] }),
+        "/daily/status" => json!({ "streak": 0, "activeToday": false }),
+        _ if clean.contains("search") => json!({ "items": [], "total": 0 }),
+        _ => json!({}),
+    };
+    Ok(value)
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .setup(|app| {
+            let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/icon.png"))?;
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.set_icon(icon.clone());
+            }
+
+            let show = MenuItem::with_id(app, "show", "Открыть", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "Выход", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&show, &quit])?;
+
+            let _ = TrayIconBuilder::with_id("epoch")
+                .icon(icon)
+                .tooltip("Epoch Launcher")
+                .menu(&menu)
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, event| match event.id().as_ref() {
+                    "show" => {
+                        if let Some(window) = app.get_webview_window("main") {
+                            let _ = window.show();
+                            let _ = window.unminimize();
+                            let _ = window.set_focus();
+                        }
+                    }
+                    "quit" => app.exit(0),
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        let app = tray.app_handle();
+                        if let Some(window) = app.get_webview_window("main") {
+                            let _ = window.show();
+                            let _ = window.unminimize();
+                            let _ = window.set_focus();
+                        }
+                    }
+                })
+                .build(app);
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            app_version,
+            core_version,
+            frontend_ready,
+            session_status,
+            ui_prefs,
+            set_ui_pref,
+            list_profiles,
+            get_profile_groups,
+            protected_builds,
+            list_content,
+            get_play_stats,
+            get_playtime,
+            load_profile_settings,
+            files::default_java,
+            files::detect_java,
+            files::java_majors,
+            files::list_java_runtimes,
+            files::set_default_java,
+            files::pick_java_path,
+            files::test_java,
+            files::download_java_runtime,
+            files::remove_java_runtime,
+            fps_boost_state,
+            active_installs,
+            tray_available,
+            autostart_state,
+            device_specs,
+            disk_kind,
+            take_webview_failure,
+            read_crashes,
+            clear_crashes,
+            remember_install_id,
+            minecraft_news,
+            api_reachability,
+            modpack_info,
+            modpack_versions,
+            list_backups,
+            count_screenshots,
+            mc_textures,
+            head_avatar,
+            ui_text_keys,
+            set_ui_texts,
+            set_webview_low_memory,
+            remember_beat,
+            set_game_telemetry,
+            music_tracks,
+            open_music_folder,
+            music_add,
+            music_remove,
+            epoch_logout,
+            ms_session_forget,
+            ms_device_start,
+            ms_device_poll,
+            ms_session_commit,
+            ms_session_refresh,
+            ms_session_validate,
+            open_url,
+            game_dir,
+            files::set_game_dir,
+            files::pick_game_dir,
+            open_game_folder,
+            files::cache_size,
+            files::clear_cache,
+            files::disk_usage,
+            files::clean_old_logs,
+            files::dedupe_scan,
+            files::dedupe_run,
+            files::dedupe_gc,
+            files::backups_root_dir,
+            files::pick_backups_root,
+            files::reset_backups_root,
+            files::open_profile_folder,
+            running_games,
+            raise_running,
+            stop_game,
+            cancel_launch,
+            set_tray_last_build,
+            hide_to_tray,
+            show_from_tray,
+            main_window_visible,
+            unload_main_window,
+            set_restore_on_exit,
+            launch_profile,
+            launch_game,
+            warm_launch,
+            epoch_api
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Epoch Launcher");
+}

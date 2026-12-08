@@ -1,0 +1,203 @@
+/* ============================================================
+   EPOCH PALETTE
+   ------------------------------------------------------------
+   Тёмно-синяя основа, латунь как главный акцент, медь как второй,
+   андезит для рамок и приглушённые служебные цвета.
+   ============================================================ */
+
+:root {
+  /* Основа и панели */
+  --bg-deep: #0f131e;
+  --bg-main: #171e33;
+  --sidebar: #1e263d;
+  --panel: #2a3248;
+  --panel-hover: #363f59;
+  --slot: #121828;
+
+  /* Андезит: рамки и вторичные кнопки */
+  --andesite-light: #838ac9;
+  --andesite: #84889c;
+  --andesite-dark: #4a5167;
+
+  /* Латунь: главный акцент */
+  --brass-light: #ffdc8a;
+  --brass: #e8ae48;
+  --brass-dark: #96622a;
+
+  /* Медь: второй акцент */
+  --copper-light: #e59a74;
+  --copper: #c4794f;
+  --copper-dark: #82432f;
+
+  /* Служебные цвета */
+  --oxidized: #6d889d;
+  --blueprint: #2d3c74;
+  --success: #7fb24c;
+  --warning: #e69a35;
+  --danger: #c94f41;
+
+  /* Текст */
+  --text: #f4ecdd;
+  --text-muted: #b9bdd0;
+  --text-on-brass: #2a1d0c;
+
+  /* Подключение палитры к токенам лаунчера */
+  --m-bg: var(--bg-main);
+  --m-surface: var(--panel);
+  --m-surface-2: color-mix(in srgb, var(--panel) 82%, var(--slot));
+  --m-raised: var(--panel-hover);
+  --m-inset: var(--slot);
+
+  --m-fg: var(--text);
+  --m-fg-muted: var(--text-muted);
+  --m-fg-subtle: color-mix(in srgb, var(--text) 62%, var(--bg-main));
+  --m-fg-faint: color-mix(in srgb, var(--text) 42%, var(--bg-main));
+
+  --m-border: color-mix(in srgb, var(--andesite) 22%, transparent);
+  --m-border-strong: color-mix(in srgb, var(--andesite-light) 38%, transparent);
+
+  --m-accent: var(--brass);
+  --m-accent-hover: var(--brass-light);
+  --m-accent-fg: var(--text-on-brass);
+  --m-accent-base: var(--brass);
+  --m-accent-rgb: 232, 174, 72;
+  --m-accent-soft: rgba(232, 174, 72, 0.15);
+  --m-accent-glow: 0 6px 16px rgba(232, 174, 72, 0.24);
+  --m-grad: linear-gradient(45deg, var(--brass-dark) 0%, var(--brass) 100%);
+
+  /* Служебные состояния остаются в двух цветах палитры:
+     медь — внимание и ошибки, латунь — подтверждение и подсказки. */
+  --m-danger: var(--copper);
+  --m-danger-soft: rgba(196, 121, 79, 0.16);
+  --m-warning: var(--brass);
+  --m-warning-soft: rgba(232, 174, 72, 0.16);
+  --m-info: var(--copper-light);
+  --m-info-soft: rgba(196, 121, 79, 0.16);
+  --m-success: var(--brass-light);
+  --m-success-soft: rgba(232, 174, 72, 0.16);
+  --m-tick-read: var(--copper-light);
+
+  /* Рубины, алмазы и редкости — только латунь и медь. */
+  --m-ruby-hi: var(--brass-light);
+  --m-ruby: var(--brass);
+  --m-ruby-lo: var(--brass-dark);
+  --m-diamond: var(--copper-light);
+  --m-diamond-rgb: 229, 154, 116;
+  --m-rarity-common: var(--andesite);
+  --m-rarity-uncommon: var(--copper-light);
+  --m-rarity-rare: var(--copper);
+  --m-rarity-epic: var(--copper-light);
+  --m-rarity-legendary: var(--brass);
+
+  --m-gold: var(--brass);
+  --m-gold-ink: var(--text-on-brass);
+  --m-shade: rgba(5, 8, 16, 0.55);
+
+  --m-shadow-md: 0 8px 24px -8px rgba(2, 6, 16, 0.45);
+  --m-shadow-lg: 0 20px 48px -16px rgba(2, 6, 16, 0.62);
+
+  /* Пиксельные грани: андезит для вторичных кнопок, латунь для главной */
+  --px-on-accent: var(--text-on-brass);
+  --px-plate-t: rgba(131, 138, 201, 0.1);
+  --px-plate-b: rgba(5, 8, 16, 0.35);
+  --px-btn-ol: rgba(74, 81, 103, 0.75);
+  --px-btn-t: var(--andesite-light);
+  --px-btn-b: var(--andesite-dark);
+  --px-btn-l: color-mix(in srgb, var(--andesite-light) 65%, var(--andesite));
+  --px-btn-r: var(--andesite-dark);
+  --px-well-ol: rgba(131, 138, 201, 0.24);
+  --px-well-t: rgba(5, 8, 16, 0.35);
+}
+
+/* Главная кнопка — латунь с собственными гранями. */
+:root:root .btn.primary,
+:root:root .btn.stop {
+  --px-btn-t: var(--brass-light);
+  --px-btn-l: var(--brass-light);
+  --px-btn-b: var(--brass-dark);
+  --px-btn-r: var(--brass-dark);
+  --px-btn-ol: rgba(42, 29, 12, 0.4);
+}
+
+/* Новогодняя тема не забирает кнопки у палитры: снег и гирлянда остаются. */
+:root:root:root[data-festive] :is(.btn.primary, .tb-back) {
+  background-color: var(--brass);
+  color: var(--text-on-brass);
+}
+
+:root:root:root[data-festive] :is(.btn.primary, .tb-back) svg {
+  color: var(--text-on-brass);
+}
+
+/* Плашка «Сегодня играем» — тёмная основа палитры и латунный край. */
+:root:root .lobby-mode-card {
+  --mode-bg: color-mix(in srgb, var(--bg-main) 88%, var(--brass) 12%);
+  --mode-hi: color-mix(in srgb, var(--bg-main) 78%, var(--brass) 22%);
+  --mode-art: var(--slot);
+}
+
+:root:root .lobby-mode-card.kind-premium {
+  --mode-bg: color-mix(in srgb, var(--bg-main) 72%, var(--brass) 28%);
+  --mode-hi: color-mix(in srgb, var(--bg-main) 58%, var(--brass) 42%);
+  --mode-art: #2a2012;
+}
+
+:root:root .lobby-mode-card.kind-server {
+  --mode-bg: color-mix(in srgb, var(--bg-main) 76%, var(--copper) 24%);
+  --mode-hi: color-mix(in srgb, var(--bg-main) 62%, var(--copper) 38%);
+  --mode-art: #241a16;
+}
+
+:root:root .lobby-row {
+  background: rgba(9, 13, 24, 0.72);
+}
+
+:root:root .lobby-rec {
+  background: rgba(13, 19, 35, 0.82);
+}
+
+:root:root .lrec-lab {
+  color: var(--brass-light);
+}
+
+/* Медь — заголовки разделов и мелкие подписи. */
+:root:root .ch-bar-title,
+:root:root .page-head h1,
+:root:root .s2-title {
+  color: var(--copper-light);
+}
+
+/* Стандартная тема в настройках — латунная, как и весь лаунчер. */
+:root:root .pt-std {
+  background: var(--brass);
+}
+
+/* Глубокий фон окна и бокового меню. */
+:root:root .sidebar {
+  background: var(--sidebar);
+}
+
+/* Мягкий тёплый свет сверху, чтобы синяя основа не выглядела плоской. */
+:root:root .window {
+  background:
+    radial-gradient(ellipse 70% 320px at 50% -80px, rgba(232, 174, 72, 0.08), transparent 100%),
+    var(--m-bg);
+}
+
+/* Ссылки и мелкие служебные акценты — светлая медь. */
+:root:root .ch-search-x:hover,
+:root:root .link,
+:root:root a[href] {
+  color: var(--copper-light);
+}
+
+/* Выделение текста и каретка тоже в цветах палитры. */
+:root ::selection {
+  background: var(--m-accent);
+  color: var(--px-on-accent);
+}
+
+:root input,
+:root textarea {
+  caret-color: var(--m-accent);
+}
