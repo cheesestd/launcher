@@ -101,7 +101,6 @@ fn running_builds() -> HashSet<String> {
         .unwrap_or_default()
 }
 
-
 fn cache_dirs() -> Vec<PathBuf> {
     let mut out = vec![data_dir().join("tmp"), data_dir().join("cache")];
     let root = game_root();
@@ -128,7 +127,6 @@ pub fn clear_cache() -> u64 {
     }
     freed
 }
-
 
 fn copy_dir(from: &Path, to: &Path) -> Result<(), String> {
     fs::create_dir_all(to).map_err(|e| format!("Не удалось создать {}: {e}", to.display()))?;
@@ -249,7 +247,6 @@ pub fn pick_game_dir() -> Option<String> {
         .map(|p| p.to_string_lossy().into_owned())
 }
 
-
 fn backups_root_file() -> PathBuf {
     data_dir().join("backups-root.txt")
 }
@@ -295,7 +292,6 @@ pub fn reset_backups_root() -> Result<(), String> {
     }
 }
 
-
 #[tauri::command]
 pub fn open_profile_folder(name: String) -> Result<(), String> {
     let Some(name) = safe_name(&name) else {
@@ -313,7 +309,6 @@ pub fn open_profile_folder(name: String) -> Result<(), String> {
     };
     open_path(&dir)
 }
-
 
 #[derive(Default)]
 struct Seen {
@@ -547,7 +542,6 @@ pub async fn clean_old_logs(profile: Option<String>) -> Result<u64, String> {
         .map_err(|e| e.to_string())?
 }
 
-
 #[derive(Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DedupReport {
@@ -727,7 +721,6 @@ pub async fn dedupe_gc() -> Result<u64, String> {
         .await
         .map_err(|e| e.to_string())
 }
-
 
 fn managed_java_dir() -> PathBuf {
     data_dir().join("java")

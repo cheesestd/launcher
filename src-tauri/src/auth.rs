@@ -1,6 +1,5 @@
-// Microsoft device-code login for Minecraft: Microsoft -> Xbox Live -> XSTS -> Minecraft services.
-// The password is entered on Microsoft's page; the launcher only polls for the result.
-// Minecraft and refresh tokens stay in the vault and never go to the webview.
+// Microsoft login for Minecraft: Windows uses an embedded OAuth/PKCE window, other platforms use a device code.
+// Microsoft and Minecraft credentials stay in the vault and never go to the webview.
 use crate::secrets;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -41,6 +40,43 @@ fn refresh_key(account_id: &str) -> String {
     format!("msr:{account_id}")
 }
 
+#[cfg(windows)]
+fn wam_account_key(account_id: &str) -> String {
+    format!("wama:{account_id}")
+}
+
+#[cfg(windows)]
+fn wam_provider_key(account_id: &str) -> String {
+    format!("wamp:{account_id}")
+}
+
+#[cfg(windows)]
+const WEBVIEW_LOGIN_PREFIX: &str = "webview:";
+
+#[cfg(windows)]
+fn native_browser_block() -> &'static Mutex<Option<Instant>> {
+    static BLOCK: OnceLock<Mutex<Option<Instant>>> = OnceLock::new();
+    BLOCK.get_or_init(|| Mutex::new(None))
+}
+
+#[cfg(windows)]
+pub fn suppress_native_verification(url: &str) -> bool {
+    if !matches!(
+        url.trim().trim_end_matches('/'),
+        "https://www.microsoft.com/link" | "https://microsoft.com/link"
+    ) {
+        return false;
+    }
+    let mut block = native_browser_block()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    if block.is_some_and(|at| at.elapsed() < Duration::from_secs(20 * 60)) {
+        return true;
+    }
+    *block = None;
+    false
+}
+
 pub fn mc_token(account_id: &str) -> Option<String> {
     secrets::get(&token_key(account_id))
 }
@@ -51,7 +87,13 @@ pub fn forget(account_id: &str) -> Result<(), String> {
         return Err("не указан аккаунт".into());
     }
     secrets::delete(&token_key(id))?;
-    secrets::delete(&refresh_key(id))
+    secrets::delete(&refresh_key(id))?;
+    #[cfg(windows)]
+    {
+        secrets::delete(&wam_account_key(id))?;
+        secrets::delete(&wam_provider_key(id))?;
+    }
+    Ok(())
 }
 
 fn valid_id(raw: &str) -> Result<&str, String> {
@@ -78,6 +120,8 @@ struct Pending {
     token: String,
     refresh: String,
     at: Instant,
+    #[cfg(windows)]
+    result: Option<Value>,
 }
 
 fn pending() -> &'static Mutex<HashMap<String, Pending>> {
@@ -85,6 +129,7 @@ fn pending() -> &'static Mutex<HashMap<String, Pending>> {
     P.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+#[cfg(not(windows))]
 pub async fn ms_device_start() -> Result<Value, String> {
     let response = http()
         .post("https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode")
@@ -108,6 +153,75 @@ pub async fn ms_device_start() -> Result<Value, String> {
         return Err("Microsoft не выдал код устройства".into());
     }
     Ok(value)
+}
+
+#[cfg(windows)]
+async fn redeem_authorization_code(code: &str, verifier: &str) -> Result<(String, String), String> {
+    let response = http()
+        .post("https://login.microsoftonline.com/consumers/oauth2/v2.0/token")
+        .form(&[
+            ("client_id", MS_CLIENT_ID),
+            ("grant_type", "authorization_code"),
+            ("code", code),
+            ("redirect_uri", "https://login.live.com/oauth20_desktop.srf"),
+            ("code_verifier", verifier),
+        ])
+        .send()
+        .await
+        .map_err(|e| net_err(&e))?;
+    let value: Value = response.json().await.map_err(|e| e.to_string())?;
+    let Some(access) = value["access_token"].as_str().filter(|t| !t.is_empty()) else {
+        return Err(refusal(&value));
+    };
+    let refresh = value["refresh_token"].as_str().unwrap_or_default();
+    if refresh.is_empty() {
+        return Err("Microsoft не выдала refresh token".into());
+    }
+    Ok((access.into(), refresh.into()))
+}
+
+#[cfg(windows)]
+pub async fn ms_webview_login(app: tauri::AppHandle) -> Result<Value, String> {
+    let grant = crate::oauth_window::authorize(app, MS_CLIENT_ID).await?;
+    let (access, refresh) = redeem_authorization_code(&grant.code, &grant.verifier).await?;
+    let value = xbox_chain(&access).await?;
+    let token = value["token"].as_str().unwrap_or_default().to_string();
+    if token.is_empty() {
+        return Err("Minecraft не выдал токен".into());
+    }
+    let device_code = format!(
+        "{WEBVIEW_LOGIN_PREFIX}{}:{}",
+        std::process::id(),
+        crate::now_ms()
+    );
+    let result = serde_json::json!({
+        "status": "ok",
+        "nick": value["nick"].as_str().unwrap_or_default(),
+        "uuid": value["uuid"].as_str().unwrap_or_default(),
+        "xuid": value["xuid"].as_str().unwrap_or_default(),
+        "expires_in": value["expires_in"].as_i64().unwrap_or(86400),
+    });
+    let mut waiting = pending().lock().unwrap_or_else(|e| e.into_inner());
+    waiting.retain(|_, p| p.at.elapsed() < PENDING_TTL);
+    waiting.insert(
+        device_code.clone(),
+        Pending {
+            token,
+            refresh,
+            at: Instant::now(),
+            result: Some(result),
+        },
+    );
+    drop(waiting);
+    *native_browser_block()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+    Ok(serde_json::json!({
+        "device_code": device_code,
+        "user_code": "",
+        "verification_uri": "https://www.microsoft.com/link",
+        "interval": 0,
+    }))
 }
 
 pub async fn ms_device_poll(device_code: String) -> Result<Value, String> {
@@ -449,6 +563,8 @@ fn stash(device_code: String, token: String, refresh: String) {
             token,
             refresh,
             at: Instant::now(),
+            #[cfg(windows)]
+            result: None,
         },
     );
 }
@@ -478,6 +594,19 @@ fn keep_tokens(device_code: String, mut value: Value) -> Value {
 }
 
 pub async fn ms_login_poll(device_code: String) -> Result<Value, String> {
+    #[cfg(windows)]
+    if device_code.starts_with(WEBVIEW_LOGIN_PREFIX) {
+        let result = pending()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&device_code)
+            .and_then(|p| p.result.clone())
+            .ok_or("вход Microsoft не найден — начни заново")?;
+        *native_browser_block()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = None;
+        return Ok(result);
+    }
     let value = ms_device_poll(device_code.clone()).await?;
     Ok(keep_tokens(device_code, value))
 }
@@ -488,6 +617,12 @@ pub fn ms_login_commit(device_code: &str, account_id: &str) -> Result<(), String
     let mut pairs = vec![(token_key(id), pending.token)];
     if !pending.refresh.is_empty() {
         pairs.push((refresh_key(id), pending.refresh));
+    }
+    #[cfg(windows)]
+    {
+        *native_browser_block()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = None;
     }
     secrets::set_many(pairs)
 }

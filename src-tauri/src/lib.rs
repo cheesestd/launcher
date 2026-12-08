@@ -14,6 +14,8 @@ use tauri::{AppHandle, Emitter, Manager};
 
 mod auth;
 mod files;
+#[cfg(windows)]
+mod oauth_window;
 mod secrets;
 
 type Slot = Arc<Mutex<Child>>;
@@ -1096,8 +1098,15 @@ fn ms_session_forget(account_id: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn ms_device_start() -> Result<Value, String> {
-    auth::ms_device_start().await
+async fn ms_device_start(_app: AppHandle) -> Result<Value, String> {
+    #[cfg(windows)]
+    {
+        auth::ms_webview_login(_app).await
+    }
+    #[cfg(not(windows))]
+    {
+        auth::ms_device_start().await
+    }
 }
 
 #[tauri::command]
@@ -1129,6 +1138,10 @@ async fn ms_profile(account_id: String) -> Result<Value, String> {
 fn open_url(url: String) -> Result<(), String> {
     if !(url.starts_with("https://") || url.starts_with("http://")) {
         return Err("Можно открывать только http(s)-ссылки".into());
+    }
+    #[cfg(windows)]
+    if auth::suppress_native_verification(&url) {
+        return Ok(());
     }
     #[cfg(windows)]
     {
