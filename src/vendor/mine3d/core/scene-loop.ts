@@ -73,6 +73,7 @@ import {
 } from "./skin-uv-inset";
 import { applyStockLegPose } from "./skin-leg-stock";
 import { OuterVoxelLayers } from "./skin-outer-voxel";
+import { CapeRig } from "./cape-rig";
 import {
   animationControlsLegs,
   applyPose,
@@ -122,7 +123,7 @@ export { DEFAULT_SKIN_DEBUG_OPTIONS };
 
 export const ENGINE_DISPLAY_NAME = "Mine3D Embedded";
 
-export const ENGINE_VERSION = "0.3.2";
+export const ENGINE_VERSION = "0.3.4";
 
 const MAX_PIXEL_RATIO = 2;
 
@@ -228,6 +229,7 @@ export class SkinViewEngine {
   private readonly camera: PerspectiveCamera;
   private readonly renderer: WebGLRenderer;
   private readonly playerObject: PlayerObject;
+  private readonly capeRig: CapeRig;
   private _cosmetics: { part: Object3D; object: Object3D }[] = [];
   
   private _swaying: Object3D[] = [];
@@ -412,6 +414,7 @@ export class SkinViewEngine {
 
     
     this.playerObject = new PlayerObject();
+    this.capeRig = new CapeRig(this.playerObject.cape);
     this.playerObject.name = "player";
     this.playerObject.skin.visible = false;
     this.playerObject.cape.visible = false;
@@ -1723,6 +1726,7 @@ export class SkinViewEngine {
       this._updateDressEffect(deltaTime);
     }
     this._swayCosmetics();
+    this.capeRig.update(animDt, this.clock.elapsedTime, this.playerObject);
     this._syncIdleFx(deltaTime);
     this._atmosphere.update(deltaTime);
     if (this._particlesEnabled && (!this._debugEnabled || this._debugOpts.particles)) {
