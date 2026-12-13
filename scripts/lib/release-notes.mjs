@@ -17,19 +17,19 @@ const VERSION_FILES = [
   { key: 'linux-x86_64-rpm', label: 'Linux, rpm' },
 ]
 
-// Old public commits say "Собрано из <hash>." (kept for parsing only); new ones carry a Source-Commit trailer.
+                                                                                                               
 export const sourceCommitOf = (message) =>
   /^Source-Commit: ([0-9a-f]{7,40})$/m.exec(message || '')?.[1] ?? /Собрано из ([0-9a-f]{7,40})\./.exec(message || '')?.[1] ?? null
 
-/** Public commit body: what changed in plain lines, not a bare hash. */
+                                                                        
 export function publicCommitBody({ changes = [], source }) {
   const shown = changes.slice(0, MAX_CHANGES).map((line) => `- ${line}`)
   if (changes.length > MAX_CHANGES) shown.push(`- and ${changes.length - MAX_CHANGES} more`)
   return [shown.length ? shown.join('\n') : 'Internal changes, nothing new for players.', `Source-Commit: ${source}`].join('\n\n')
 }
 
-// Everything that reaches GitHub must be English. A subject with Cyrillic is never published as is;
-// the author gives the public wording in a `Changelog: <English text>` trailer of the commit body.
+                                                                                                    
+                                                                                                   
 const CYRILLIC = /[\u0400-\u04FF]/
 const CHANGELOG_TRAILER = /^Changelog:\s*(.+)$/im
 

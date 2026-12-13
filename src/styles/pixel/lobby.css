@@ -627,9 +627,9 @@
 
 :root .lobby-row #playBtn.stop { font-size: 24px; padding: 0 14px 3px; }
 :root .lobby-row #playBtn.stop svg { width: 26px; height: 26px; }
-:root .lobby-row .lobby-mode-card { grid-template-columns: 128px minmax(0, 1fr); min-height: 116px; gap: 14px; }
-:root .lobby-row .lobby-mode-card .lobby-mode-art { width: 128px; height: 96px; }
-:root .lobby-row .lobby-mode-card .lobby-mode-body b { font-size: 30px; }
+:root .lobby-row .lobby-mode-card { grid-template-columns: 200px minmax(0, 1fr); min-height: 116px; gap: 14px; }
+:root .lobby-row .lobby-mode-card .lobby-mode-art { width: 200px; height: 96px; }
+:root .lobby-row .lobby-mode-card .lobby-mode-body b { font-size: 24px; white-space: normal; line-height: 1.08; }
 :root .lobby-row .lobby-mode-card.empty .lobby-mode-body b { font-size: 31px; }
 :root .lobby-row .lobby-mode-card .lobby-mode-lab { font-size: 14px; }
 
@@ -642,9 +642,9 @@
   :root .lobby-row .lobby-mode { flex-basis: 400px; width: 400px; }
   :root .lobby-row #playBtn { flex-basis: 230px; width: 230px; min-width: 230px; font-size: 28px; }
   :root .lobby-row #playBtn.stop { font-size: 20px; }
-  :root .lobby-row .lobby-mode-card { grid-template-columns: 102px minmax(0, 1fr); }
-  :root .lobby-row .lobby-mode-card .lobby-mode-art { width: 102px; height: 76px; }
-  :root .lobby-row .lobby-mode-card .lobby-mode-body b { font-size: 24px; }
+  :root .lobby-row .lobby-mode-card { grid-template-columns: 160px minmax(0, 1fr); }
+  :root .lobby-row .lobby-mode-card .lobby-mode-art { width: 160px; height: 76px; }
+  :root .lobby-row .lobby-mode-card .lobby-mode-body b { font-size: 20px; }
 }
 
 

@@ -32,7 +32,6 @@ import { SharedStore } from '../components/SharedStore'
 import { DiskUsage } from '../components/DiskUsage'
 import { BackupsFolderRow } from '../components/BackupsFolderRow'
 import { AmbienceRows } from '../components/lobby/AmbienceRows'
-import { openMcNews } from '../components/mcNewsStore'
 import { A11yRows } from '../components/A11yRows'
 import { uiChoice, uiConfirm } from '../state/confirm'
 import { GlobalPresetPicker } from '../components/GfxPresets'
@@ -181,6 +180,7 @@ export function Settings({ on }: { on: boolean }) {
   const [target, setTarget] = useState<SkinTarget>(skinTarget)
   const charAnim = useViewPrefs((s) => s.charAnim)
   const bgAnim = useViewPrefs((s) => s.bgAnim)
+  const msCape = useViewPrefs((s) => s.msCape)
   const tabMs = useViewPrefs((s) => s.tabMs)
   const perf = useViewPrefs((s) => s.perf)
   useAccounts()
@@ -601,6 +601,11 @@ export function Settings({ on }: { on: boolean }) {
             />
           </Row>
         ) : null}
+        {hasTauri() && acc?.kind === 'microsoft' ? (
+          <Row title={t('Плащ Microsoft в лобби')} keys="плащ cape microsoft лицензия лобби показывать">
+            <Toggle label={t('Показывать плащ')} on={msCape} onChange={() => useViewPrefs.getState().setMsCape(!msCape)} />
+          </Row>
+        ) : null}
       </Group>
 
       <Group title={t('Во время игры')}>
@@ -920,11 +925,6 @@ export function Settings({ on }: { on: boolean }) {
             className="btn md secondary"
             onClick={() => void openUrl('https://github.com/cheesestd/launcher').catch(() => {})}
           >
-            {t('Открыть')}
-          </button>
-        </Row>
-        <Row title={t('Новости Minecraft')} keys="новости minecraft mojang обновления игры снапшоты">
-          <button className="btn md secondary" onClick={openMcNews}>
             {t('Открыть')}
           </button>
         </Row>

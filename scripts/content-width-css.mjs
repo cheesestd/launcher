@@ -1,19 +1,19 @@
-// Build-time CSS step: every `@media (max-width: N)` rule gets a twin that follows the width of the screen area.
-// No network, no disk, it only adds rules to our own stylesheets.
-//
-// With a bigger interface size the webview zooms like Ctrl+ in a browser, but the window is never narrower than 980
-// CSS px, and the side panel of the old layout is not in that number at all: the layout stayed as it was and only
-// grew. src/lib/uiZoom.ts measures the screen area and writes the steps it is below into html[data-cw], only while
-// the interface is enlarged: at 100% the attribute is absent and the twins never match.
-// :where() keeps the twin at the weight of its original, so it wins and loses to the same rules. An engine without
-// :where() drops the twin and keeps the old behaviour.
+                                                                                                                 
+                                                                  
+  
+                                                                                                                    
+                                                                                                                  
+                                                                                                                   
+                                                                                        
+                                                                                                                   
+                                                       
 import postcss from 'postcss'
 
 export const CW_STEP = 20
 export const cwToken = (px) => Math.round(px / CW_STEP) * CW_STEP
 
 const ONLY_MAX_WIDTH = /^\(\s*max-width\s*:\s*(\d+(?:\.\d+)?)px\s*\)$/
-/** Drawn over the whole window, not inside the screen area: the window width is the right measure for them. */
+                                                                                                               
 const WINDOW_BOUND = /\.modal|#pjModal|\.topbar|\.lobby|\.lg2|\.login|\.pty/
 
 export function twinSelector(selector, token) {

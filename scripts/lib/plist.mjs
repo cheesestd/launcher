@@ -1,9 +1,9 @@
-/**
- * Apple XML plist read and write, shared by the macOS cross bundler and its
- * test. Text plists only — the bundler never emits a binary one.
- */
+   
+                                                                            
+                                                                 
+   
 
-/** Apple XML plist, matching what Tauri emits — not a binary plist. */
+                                                                       
 export function plistValue(value, indent) {
   const pad = '\t'.repeat(indent)
   if (Array.isArray(value)) {
@@ -37,12 +37,12 @@ function unescapeXml(text) {
     .replace(/&amp;/g, '&')
 }
 
-/**
- * Reads an Apple XML plist into a plain object. tauri-bundler merges the hand
- * written `Info.plist` into the generated one; keys that live only there (the
- * microphone usage description, without which macOS denies capture instead of
- * prompting) must survive the cross build too.
- */
+   
+                                                                              
+                                                                              
+                                                                              
+                                               
+   
 export function parsePlistXml(xml, source) {
   const text = xml
     .replace(/<\?xml[\s\S]*?\?>/g, '')

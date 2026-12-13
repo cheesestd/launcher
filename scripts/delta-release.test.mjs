@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { MAX_PATCH_SHARE, buildOffer, companions, mergeOffer, sameCompanions, sha256 } from './delta-release.mjs'
 
-// Читает предложение так же строго, как ядро (selfdelta.rs parse_offer): хеши — 64 строчные hex-цифры, ссылки https.
+                                                                                                                     
 const hex = (s) => /^[0-9a-f]{64}$/.test(s)
 
 test('предложение для манифеста: то, что ядро согласится прочитать', () => {

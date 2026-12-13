@@ -37,6 +37,7 @@ const DURABLE = [
   'm-remote-ui-off',
   'm-anim-char',
   'm-anim-bg',
+  'm-ms-cape',
   'm-tab-ms',
   'm-perf-mode',
   'm-ptheme',

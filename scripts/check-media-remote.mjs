@@ -1,24 +1,24 @@
 #!/usr/bin/env bun
-// Release gate for MEDIA_REMOTE=1 (docs/MEDIA.md, docs/DELTA-UPDATE.md "Media on the CDN").
-//
-// A build with MEDIA_REMOTE=1 leaves the music, the wallpaper clips and the Arcania page out of the installer, and the
-// core downloads each object by its hash. If an object is missing from the CDN every player is left without radio,
-// wallpapers and Arcania art, so the release must fail instead of shipping that.
-//
-//   bun scripts/check-media-remote.mjs               every object answers 200 on the CDN with the right bytes
-//   bun scripts/check-media-remote.mjs --quick       only HEAD: 200 and the right Content-Length (no download)
-//   bun scripts/check-media-remote.mjs --mirror      the second address (GitHub release) is required too
-//   bun scripts/check-media-remote.mjs --base <url>  check this address only (a staging bucket)
-//
-// Exit code 0 only when every object is found at the first address (the CDN). The mirror is reported but does not fail
-// the release unless --mirror is given.
+                                                                                            
+  
+                                                                                                                       
+                                                                                                                   
+                                                                                 
+  
+                                                                                                              
+                                                                                                               
+                                                                                                         
+                                                                                                
+  
+                                                                                                                       
+                                        
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { MANIFEST, objectsOf } from './media.mjs'
 
 const TIMEOUT_MS = 60_000
 
-/// One object at one address. Never throws: the answer says what was wrong.
+                                                                            
 export async function checkObject(base, obj, { deep = true, fetchImpl = fetch } = {}) {
   const url = base + obj.key
   try {
@@ -38,7 +38,7 @@ export async function checkObject(base, obj, { deep = true, fetchImpl = fetch } 
   }
 }
 
-/// Every object at every address, in order. `results[i]` is the list for `bases[i]`.
+                                                                                     
 export async function checkAll(manifest, bases, opts = {}) {
   const objects = objectsOf(manifest)
   const results = []
@@ -50,7 +50,7 @@ export async function checkAll(manifest, bases, opts = {}) {
   return { objects, results }
 }
 
-/// The verdict of a run: failures at the first address always fail; at the others only when `needAll`.
+                                                                                                       
 export function verdict(results, needAll) {
   return results.flatMap((r, i) => (i === 0 || needAll ? r.rows.filter((row) => !row.ok).map((row) => ({ base: r.base, ...row })) : []))
 }

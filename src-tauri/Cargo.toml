@@ -1,6 +1,6 @@
 [package]
 name = "epoch-launcher"
-version = "0.3.4"
+version = "0.5.1"
 description = "Epoch Launcher"
 authors = ["Epoch"]
 edition = "2021"
@@ -22,9 +22,12 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls-webpki-roots"] }
 tokio = { version = "1", features = ["sync", "time"] }
 rfd = "0.15"
-
-[target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_Storage_FileSystem"] }
 base64 = "0.22"
 sha2 = "0.11"
 getrandom = "0.4"
+aes-gcm = "0.11"
+hkdf = "0.13"
+hex = "0.4"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_Storage_FileSystem"] }

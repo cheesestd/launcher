@@ -1,20 +1,20 @@
-// Where the installer gets the version list, and which URLs it counts as its own.
-// Every URL from the manifest is checked against a host allow-list. Other hosts are rejected.
-// The file itself is checked once more by signature in install.rs.
+                                                                                  
+                                                                                              
+                                                                   
 use url::{Host, Url};
 
-/// Same key as the updater plugin in tauri.conf.json: the stub must not become a
-/// second, weaker way to run code that the launcher itself would refuse.
-// Public part of the signing key in base64 (minisign), the same as in tauri.conf.json. The private part is not here.
+                                                                                 
+                                                                         
+                                                                                                                     
 pub const PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI5MzUwRDVGRUE4NUI5NzcKUldSM3VZWHFYdzAxS1VyamhaeUdwQkRTNzZwN3U2WXRjaDFpWDZ6b3FvLzN0bkFvY3JwWEFQeCsK";
 
-/// epoch.net is a multi-tenant site where users upload files, so only the
-/// launcher folder counts as ours; the storage domain serves nothing else.
-///
-/// GitHub counts only for the public release repository, and its asset hosts
-/// only as the places github.com redirects a release download to. Whatever the
-/// host, the file still has to pass the signature check below.
-// Allow-list: host plus the required start of the path. The installer downloads nothing else.
+                                                                          
+                                                                           
+   
+                                                                             
+                                                                               
+                                                               
+                                                                                              
 const ALLOWED: &[(&str, &str)] = &[
     ("launcher-storage.epoch.net", "/"),
     ("epoch.net", "/launcher/"),
@@ -24,24 +24,24 @@ const ALLOWED: &[(&str, &str)] = &[
     ("objects.githubusercontent.com", "/github-production-release-asset"),
 ];
 
-/// install.json is the first-install manifest and can be pinned to an older
-/// build by hand; latest.json is the auto-update one and only serves as a
-/// fallback, so a missing install.json never blocks new installs. Both live
-/// under v2/: the manifests at the root serve only very old launchers, carry a
-/// different key, and a fresh install never reads them.
-/// v2/gh/latest.json is the same release with files on GitHub and the CDN as
-/// a mirror; it goes first so a fresh install comes straight from the public
-/// release.
-///
-/// The query is there for the edge in front of the CDN: a bare manifest URL it
-/// serves from its own copy, which on 11.10.2026 was a day stale and kept half
-/// of the players on an old version. A URL with a query goes to the origin.
-///
-/// The first source is the manifest attached to the newest release on GitHub
-/// itself (the public Manifest workflow puts it there once the files are
-/// signed): a fresh install then takes the list of versions, the installer and
-/// its checksum from GitHub alone, and our storage is only the mirror for the
-/// minutes after a release and for networks where GitHub does not answer.
+                                                                            
+                                                                          
+                                                                            
+                                                                               
+                                                        
+                                                                             
+                                                                             
+            
+   
+                                                                               
+                                                                               
+                                                                            
+   
+                                                                             
+                                                                         
+                                                                               
+                                                                              
+                                                                          
 pub const GITHUB_MANIFEST_URL: &str = "https://github.com/cheesestd/launcher/releases/latest/download/latest.json";
 
 pub const MANIFEST_URLS: &[&str] = &[
@@ -52,8 +52,8 @@ pub const MANIFEST_URLS: &[&str] = &[
     "https://epoch.net/launcher/v2/install.json?from=setup",
 ];
 
-/// The keys of latest.json, which the release pipeline fills per target. A stub
-/// built for a target with no key would install someone else's build.
+                                                                                
+                                                                      
 #[cfg(all(windows, target_arch = "x86_64"))]
 pub const PLATFORM_KEY: &str = "windows-x86_64";
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
@@ -77,7 +77,7 @@ pub struct Build {
     pub version: String,
     pub url: String,
     pub signature: String,
-    /// The same bytes elsewhere (our CDN when `url` is on GitHub).
+                                                                   
     pub mirror: Option<String>,
 }
 
@@ -127,8 +127,8 @@ pub fn parse(doc: &str) -> Result<Build, String> {
 mod tests {
     use super::*;
 
-    /// The stub must never install a build meant for another platform: the
-    /// manifest is one document with an entry per key.
+                                                                           
+                                                       
     #[test]
     fn parse_ignores_other_platforms() {
         let other = if PLATFORM_KEY == "linux-x86_64" { "windows-x86_64" } else { "linux-x86_64" };
@@ -142,12 +142,12 @@ mod tests {
         );
     }
 
-    /// The root manifests are still served for launchers 1.0.89 and older and
-    /// carry a different key: the stub reads only the channel of its own key.
+                                                                              
+                                                                              
     #[test]
     fn manifests_come_from_the_v2_channel() {
-        // A release asset on GitHub is written by the release pipeline with the
-        // current key.
+                                                                                
+                       
         for url in MANIFEST_URLS.iter().filter(|u| **u != GITHUB_MANIFEST_URL) {
             assert!(
                 url.contains("/v2/"),
@@ -157,8 +157,8 @@ mod tests {
         }
     }
 
-    /// The key is baked into the stub and never updated. Drift from
-    /// tauri.conf.json and the stub installs nothing, with no way to ship a fix.
+                                                                    
+                                                                                 
     #[test]
     fn pubkey_matches_launcher_config() {
         let config = include_str!("../../src-tauri/tauri.conf.json");

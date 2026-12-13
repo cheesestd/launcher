@@ -16,13 +16,100 @@ import {
 import { headLook } from '../../lib/headLook'
 import { onRenderGate, renderLive } from '../../lib/renderGate'
 import { textureSource } from '../../lib/textureSource'
-import type { SkinViewEngine } from '../../vendor/mine3d'
+import { loadCosmeticModel, modelBody } from '../../lib/wardrobeCatalog'
+import { cosmeticAssetUrl } from '../../lib/cosmeticsAssets'
+import { maskedSkinUrl } from '../../lib/skinMask'
+import { readAnimations } from '../../lib/cosmeticAnimation'
+import { buildCosmetic, type CosmeticPiece } from '../../lib/cosmeticModel'
+import { CosmeticEmote, emoteClip } from '../../lib/cosmeticEmote'
+import { emoteSequence } from '../../lib/emoteSequence'
+import { emoteShowMs } from '../../lib/lobbyShow'
+import { hasParticles, particlesOf, particlesStill } from '../../lib/cosmeticParticleData'
+import { wearParticles, type ParticleShow } from '../../lib/cosmeticParticles'
+import { duoPair, showPartner } from '../../lib/duoPreview'
+import { withDuoClips } from '../../lib/duoModel'
+import { liteOn } from '../../lib/liteMode'
+import type { PieceCover } from '../../lib/cosmeticCover'
+import type { CosmeticAnchorName, SkinAnimation, SkinViewEngine } from '../../vendor/mine3d'
 import { FlatFigure } from './FlatFigure'
 import { useT } from '../../i18n'
 import { showToast } from '../../state/ui'
 
+export interface StageCosmetic {
+  key: string
+  slot: string
+  model?: string | null
+  modelFile: string
+  modelAsset?: string | null
+  textureUrl: string
+  textureAsset?: string | null
+  glowUrl?: string
+  glowAsset?: string | null
+  animation?: string | null
+  cover?: PieceCover
+}
 
-export function SkinStage3D({ texture, slim, on }: { texture: string; slim: boolean; on: boolean }) {
+export interface StageEmote {
+  nonce: number
+  id: string
+  modelFile: string
+  modelAsset?: string | null
+  textureUrl: string
+  textureAsset?: string | null
+  glowUrl?: string
+  glowAsset?: string | null
+  maskUrl?: string
+  animation?: string | null
+}
+
+const NO_COSMETICS: StageCosmetic[] = []
+const NO_MASKS: string[] = []
+
+function pinned<A extends { update(player: unknown, dt: number): void }>(anim: A): A {
+  const step = anim.update.bind(anim)
+  anim.update = (player: unknown, dt: number) => {
+    step(player, dt)
+    const root = player as { position?: { x: number; z: number } }
+    if (root.position) {
+      root.position.x = 0
+      root.position.z = 0
+    }
+  }
+  return anim
+}
+
+function dropPieces(engine: SkinViewEngine, pieces: CosmeticPiece[]): void {
+  if (!pieces.length) return
+  const bag = engine as unknown as { _cosmetics?: { object: unknown }[] }
+  for (const piece of pieces) {
+    piece.object.parent?.remove(piece.object)
+    piece.object.traverse((node: unknown) => {
+      const geometry = (node as { geometry?: { dispose(): void } }).geometry
+      geometry?.dispose()
+    })
+  }
+  if (Array.isArray(bag._cosmetics)) {
+    const gone = new Set<unknown>(pieces.map((piece) => piece.object))
+    bag._cosmetics = bag._cosmetics.filter((worn) => !gone.has(worn.object))
+  }
+  pieces.length = 0
+}
+
+export function SkinStage3D({
+  texture,
+  slim,
+  on,
+  cosmetics = NO_COSMETICS,
+  emote = null,
+  skinMasks = NO_MASKS,
+}: {
+  texture: string
+  slim: boolean
+  on: boolean
+  cosmetics?: StageCosmetic[]
+  emote?: StageEmote | null
+  skinMasks?: string[]
+}) {
   const t = useT()
   const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -32,6 +119,7 @@ export function SkinStage3D({ texture, slim, on }: { texture: string; slim: bool
   const [engineReady, setEngineReady] = useState(0)
   const [modelShown, setModelShown] = useState(false)
   const [viewerAwake, setViewerAwake] = useState(false)
+  const [emotePlaying, setEmotePlaying] = useState(false)
   const [fallback, setFallback] = useState(false)
 
   const fitViewer = () => {
@@ -103,20 +191,30 @@ export function SkinStage3D({ texture, slim, on }: { texture: string; slim: bool
     setFallback(false)
     fitViewer()
     engine.start()
+    if (import.meta.env.DEV) (window as unknown as { __skinStageEngine?: SkinViewEngine }).__skinStageEngine = engine
     return () => {
       canvas.removeEventListener('webglcontextlost', onLost)
       viewerRef.current = null
+      if (import.meta.env.DEV) {
+        const shared = window as unknown as { __skinStageEngine?: SkinViewEngine }
+        if (shared.__skinStageEngine === engine) delete shared.__skinStageEngine
+      }
       setEngineReady(0)
       releaseEngine(engine)
     }
   }, [m3d, glEpoch])
+
+  const emoteMask = emotePlaying && emote?.maskUrl ? [emote.maskUrl] : []
+  const activeMasks = emoteMask.length ? [...skinMasks, ...emoteMask] : skinMasks
+  const maskKey = activeMasks.join('|')
 
   useEffect(() => {
     const engine = viewerRef.current
     if (!engine) return
     let alive = true
     setFallback(false)
-    void textureSource(texture)
+    void maskedSkinUrl(texture, activeMasks, slim)
+      .then((url) => textureSource(url))
       .then((src) => engine.setSkin(src))
       .then(() => {
         if (!alive) return
@@ -132,7 +230,8 @@ export function SkinStage3D({ texture, slim, on }: { texture: string; slim: bool
     return () => {
       alive = false
     }
-  }, [texture, engineReady])
+                                                           
+  }, [texture, engineReady, maskKey, slim, emotePlaying])
 
   useEffect(() => {
     const engine = viewerRef.current
@@ -140,6 +239,167 @@ export function SkinStage3D({ texture, slim, on }: { texture: string; slim: bool
     engine.setModelType(slim ? m3d.SkinModelType.Slim : m3d.SkinModelType.Classic)
     fitViewer()
   }, [slim, m3d, engineReady])
+
+  
+  const cosmeticKey = cosmetics
+    .map(
+      (item) =>
+        item.key +
+        ':' +
+        item.slot +
+        ':' +
+        (item.modelAsset || item.modelFile) +
+        ':' +
+        (item.textureAsset || item.textureUrl) +
+        ':' +
+        (item.glowAsset || item.glowUrl || '') +
+        ':' +
+        (item.animation || ''),
+    )
+    .join('|')
+
+  useEffect(() => {
+    const engine = viewerRef.current
+    if (!engine || !m3d || !engineReady) return
+    let alive = true
+    const built: CosmeticPiece[] = []
+    const shows: ParticleShow[] = []
+    const still = particlesStill(liteOn())
+    const attach = engine as unknown as { attachCosmetic(anchor: CosmeticAnchorName, object: unknown): void }
+    engine.clearCosmetics()
+    for (const item of cosmetics) {
+      void loadCosmeticModel(item.modelFile, item.modelAsset).then(async (file) => {
+        if (!alive) return
+        const body = modelBody(file, slim)
+        if (!body) return
+        const [assetTexture, assetGlow] = await Promise.all([
+          item.textureAsset ? cosmeticAssetUrl(item.textureAsset) : Promise.resolve(null),
+          item.glowAsset ? cosmeticAssetUrl(item.glowAsset) : Promise.resolve(null),
+        ])
+        if (!alive) return
+        const textureUrl = assetTexture || item.textureUrl
+        const glowUrl = assetGlow || item.glowUrl
+        try {
+          const pieces = buildCosmetic(
+            body,
+            textureUrl,
+            item.slot,
+            file?.animations,
+            item.animation || undefined,
+            undefined,
+            item.cover,
+            glowUrl,
+          )
+          for (const piece of pieces) {
+            attach.attachCosmetic(piece.anchor as unknown as CosmeticAnchorName, piece.object)
+            built.push(piece)
+          }
+        } catch {
+                                                                  
+        }
+        if (!hasParticles(item.slot) || !item.model) return
+        void particlesOf(item.model).then((raw) => {
+          if (!alive || !raw) return
+          const show = wearParticles(
+            raw,
+            body,
+            textureUrl,
+            item.animation || undefined,
+            { still },
+            (anchor, object) => attach.attachCosmetic(anchor as unknown as CosmeticAnchorName, object),
+          )
+          if (show) shows.push(show)
+        })
+      })
+    }
+    return () => {
+      alive = false
+      for (const show of shows) show.dispose()
+      try {
+        engine.clearCosmetics()
+      } catch {}
+    }
+                                                           
+  }, [m3d, engineReady, cosmeticKey, slim])
+
+  useEffect(() => {
+    const engine = viewerRef.current
+    if (!engine || !m3d || !engineReady || !emote) return
+    let alive = true
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const props: CosmeticPiece[] = []
+    const attach = engine as unknown as { attachCosmetic(anchor: CosmeticAnchorName, object: unknown): void }
+    setEmotePlaying(true)
+    const stop = () => {
+      dropPieces(engine, props)
+    }
+    void loadCosmeticModel(emote.modelFile, emote.modelAsset).then(async (file) => {
+      if (!alive) return
+      const body = modelBody(file, slim)
+      const merged = withDuoClips(file)
+      const animations = readAnimations(merged.animations)
+      const chosen = emoteClip(animations, emote.animation || undefined)
+      const pair = duoPair(emote.id, animations, chosen)
+      const sequence = pair ? pair.sequence : chosen ? emoteSequence(animations, chosen) : null
+      if (!sequence || (!pair && !body)) {
+        setEmotePlaying(false)
+        return
+      }
+      const [assetTexture, assetGlow] = await Promise.all([
+        emote.textureAsset ? cosmeticAssetUrl(emote.textureAsset) : Promise.resolve(null),
+        emote.glowAsset ? cosmeticAssetUrl(emote.glowAsset) : Promise.resolve(null),
+      ])
+      if (!alive) return
+      const textureUrl = assetTexture || emote.textureUrl
+      const glowUrl = assetGlow || emote.glowUrl
+      try {
+        const playing = pair ? pair.playing : pinned(new CosmeticEmote(sequence, body))
+        engine.setAnimation(playing as unknown as SkinAnimation)
+        if (textureUrl) {
+          const built = buildCosmetic(
+            body,
+            textureUrl,
+            'EMOTE',
+            merged.animations,
+            emote.animation || undefined,
+            { sequence, clock: () => playing.progress },
+            undefined,
+            glowUrl,
+          )
+          for (const piece of built) {
+            attach.attachCosmetic(piece.anchor as unknown as CosmeticAnchorName, piece.object)
+            props.push(piece)
+          }
+        }
+        if (pair) {
+          void showPartner(engine, pair, () => alive)
+            .then(() => {
+              if (alive) fitViewer()
+            })
+            .catch(() => {
+              if (alive) showToast(t('Второй участник эмоции не загрузился — видна только твоя половина'), 'error')
+            })
+        }
+        timer = setTimeout(() => {
+          if (!alive) return
+          stop()
+          void engine.setPartner(null).catch(() => undefined)
+          setEmotePlaying(false)
+        }, emoteShowMs(sequence.intro?.length ?? 0, sequence.main.length))
+      } catch {
+        setEmotePlaying(false)
+      }
+    })
+    return () => {
+      alive = false
+      if (timer) clearTimeout(timer)
+      void engine.setPartner(null).catch(() => undefined)
+      try {
+        stop()
+      } catch {}
+    }
+                                                           
+  }, [emote?.nonce, m3d, engineReady])
 
   
   useEffect(() => {
@@ -151,7 +411,7 @@ export function SkinStage3D({ texture, slim, on }: { texture: string; slim: bool
     }
     engine.setPresentationMode('full')
     rest()
-    if (!viewerAwake) return
+    if (!viewerAwake || emotePlaying) return
     if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return
     let timer: ReturnType<typeof setTimeout> | undefined
     let bag: number[] = []
@@ -188,7 +448,7 @@ export function SkinStage3D({ texture, slim, on }: { texture: string; slim: bool
     }
     timer = setTimeout(toShow, between(IDLE_SHOW_FIRST_MIN, IDLE_SHOW_FIRST_MAX))
     return () => clearTimeout(timer)
-  }, [m3d, engineReady, viewerAwake])
+  }, [m3d, engineReady, viewerAwake, emotePlaying])
 
   useEffect(() => {
     if (!engineReady) return

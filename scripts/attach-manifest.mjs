@@ -1,17 +1,17 @@
 #!/usr/bin/env node
-/*
- * Прикладывает к свежему релизу на GitHub список версий latest.json — тот же,
- * по которому ставится и обновляется лаунчер. После этого установщик берёт с
- * GitHub всё: список версий, сам файл и его сумму; хранилище Epoch остаётся
- * зеркалом.
- *
- * Список приходит с хранилища (подпись обновления ставится нашим ключом уже
- * после сборки), но на GitHub попадает только после сверки: версия равна
- * версии релиза, каждый адрес ведёт на файл этого же релиза, каждая сумма
- * равна строке SHA256SUMS, у каждого файла есть подпись.
- *
- *     GH_TOKEN=… node scripts/attach-manifest.mjs [vX.Y.Z]
- */
+  
+                                                                              
+                                                                             
+                                                                            
+            
+  
+                                                                            
+                                                                         
+                                                                          
+                                                         
+  
+                                                           
+   
 import { execFileSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
@@ -41,7 +41,7 @@ export function parseSums(text) {
   return out
 }
 
-/** Что в списке не сходится с релизом; пустой массив — список можно прикладывать. */
+                                                                                     
 export function manifestProblems(manifest, version, sums, repo = REPO) {
   const problems = []
   if (manifest?.version !== version) problems.push(`list version ${manifest?.version}, release ${version}`)
@@ -67,7 +67,7 @@ async function main() {
   const tag = process.argv[2] || gh('release', 'view', '--repo', REPO, '--json', 'tagName', '--jq', '.tagName')
   const version = tag.replace(/^v/, '')
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`'${tag}' is not a launcher release`)
-  // The installer reads latest.json of the release GitHub marks latest, and a beta never is.
+                                                                                             
   if (gh('release', 'view', tag, '--repo', REPO, '--json', 'isPrerelease', '--jq', '.isPrerelease') === 'true') {
     console.log(`::notice::${tag} is a beta: the installer never reads its list, nothing to attach`)
     return
@@ -92,13 +92,13 @@ async function main() {
         problems = [`the list could not be parsed: ${e.message}`]
       }
       if (!problems.length) break
-      // A newer release already took the list over: waiting would only burn the timeout.
+                                                                                         
       if (listed && compareVersions(listed, version) > 0) {
         console.log(`::notice::the list already serves ${listed}, newer than ${tag}: nothing to attach`)
         return
       }
     } else problems = [`the list was not served: HTTP ${res?.status ?? 'no connection'}`]
-    // Файлы ещё подписываются и заливаются: версия в списке сменится через несколько минут.
+                                                                                            
     if (Date.now() > until) throw new Error(`the list does not match release v${version}: ${problems.join('; ')}`)
     console.log(`waiting for the list of v${version}: ${problems[0]}`)
     await sleep(STEP_MS)

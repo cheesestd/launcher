@@ -31,6 +31,22 @@ import { readAnimations, type AnimationClip } from '../../lib/cosmeticAnimation'
 import { emoteSequence } from '../../lib/emoteSequence'
 import { CosmeticEmote } from '../../lib/cosmeticEmote'
 import { buildCosmetic } from '../../lib/cosmeticModel'
+import { pieceCover } from '../../lib/cosmeticCover'
+import { maskedSkinUrl } from '../../lib/skinMask'
+import {
+  loadCosmeticModel,
+  loadWardrobeCatalog,
+  modelBody,
+  resolveItemAssets,
+  resolveMaskUrls,
+  type WardrobeItem,
+} from '../../lib/wardrobeCatalog'
+import { hasParticles, particlesOf, particlesStill } from '../../lib/cosmeticParticleData'
+import { wearParticles, type ParticleShow } from '../../lib/cosmeticParticles'
+import { duoPair, showPartner } from '../../lib/duoPreview'
+import { withDuoClips } from '../../lib/duoModel'
+import { liteOn } from '../../lib/liteMode'
+import { loadWorn, WARDROBE_EVENT, type WornCosmetic } from '../../state/outfits'
 import { emoteShowMs, showPicker } from '../../lib/lobbyShow'
 import { Nametag, nametagSpot } from '../character/Nametag'
 import { useT } from '../../i18n'
@@ -107,8 +123,9 @@ function loadEmote(file: string): Promise<EmoteModel | null> {
     .then((r) => (r.ok ? r.json() : null))
     .then((j) => {
       if (!j || !j.geometry) return null
-      const animations = readAnimations(j.animations)
-      return { geometry: j.geometry, rawAnimations: j.animations, animations } satisfies EmoteModel
+      const merged = withDuoClips({ geometry: j.geometry, animations: j.animations })
+      const animations = readAnimations(merged.animations)
+      return { geometry: j.geometry, rawAnimations: merged.animations, animations } satisfies EmoteModel
     })
     .catch(() => {
       emoteModels.delete(file)
@@ -158,12 +175,14 @@ export function LobbyCharacter({
   const activeId = useAccounts((s) => s.active)
   const signedIn = useHasEpoch()
   const charAnim = useViewPrefs((s) => s.charAnim)
+  const msCape = useViewPrefs((s) => s.msCape)
   const [m3d, setM3d] = useState<Mine3dModule | null>(null)
   const [look, setLook] = useState<Look | null>(null)
   const [ready, setReady] = useState(0)
   const [glEpoch, setGlEpoch] = useState(0)
   const [visible, setVisible] = useState(false)
   const [awake, setAwake] = useState(false)
+  const [wardrobeTick, setWardrobeTick] = useState(0)
   const [tag, setTag] = useState<{ x: number; y: number } | null>(null)
   const tagRef = useRef<{ x: number; y: number } | null>(null)
   const drag = useRef<{ x: number; yaw: number } | null>(null)
@@ -303,10 +322,103 @@ export function LobbyCharacter({
   }, [look, ready, m3d, nick])
 
   useEffect(() => {
+    const ping = () => setWardrobeTick((n) => n + 1)
+    window.addEventListener(WARDROBE_EVENT, ping)
+    return () => window.removeEventListener(WARDROBE_EVENT, ping)
+  }, [])
+
+  
+  useEffect(() => {
+    const engine = viewerRef.current
+    if (!engine || !m3d || !ready || !visible) return
+    let alive = true
+    let token = 0
+    const shows: ParticleShow[] = []
+    const apply = async () => {
+      const mine = ++token
+      const worn = loadWorn(activeId || '')
+      if (!worn.length) {
+        if (!alive || mine !== token) return
+        engine.clearCosmetics()
+        if (look?.skin) void engine.setSkin(look.skin).catch(() => undefined)
+        return
+      }
+      const catalog = await loadWardrobeCatalog().catch(() => [] as WardrobeItem[])
+      if (!alive || mine !== token) return
+      const byId = new Map(catalog.map((item) => [item.id, item]))
+      const resolved = worn
+        .map((entry) => ({ worn: entry, item: byId.get(entry.id) }))
+        .filter((entry): entry is { worn: WornCosmetic; item: WardrobeItem } => !!entry.item)
+      engine.clearCosmetics()
+      if (!resolved.length) {
+        if (look?.skin) void engine.setSkin(look.skin).catch(() => undefined)
+        return
+      }
+      const attach = engine as unknown as { attachCosmetic(anchor: CosmeticAnchorName, object: unknown): void }
+      const outfit = resolved.map((entry) => entry.item)
+      if (look?.skin) {
+        const skin = look.skin
+        const slimSkin = look.slim
+        void (async () => {
+          const masks = await resolveMaskUrls(outfit, slimSkin)
+          const url = await maskedSkinUrl(skin, masks, slimSkin)
+          if (!alive || mine !== token) return
+          await engine.setSkin(url).catch(() => undefined)
+        })()
+      }
+      for (const { worn: entry, item } of resolved) {
+        const file = await loadCosmeticModel(item.modelFile, item.modelAsset)
+        if (!alive || mine !== token) return
+        const body = modelBody(file, look?.slim ?? false)
+        if (!body) continue
+        const { textureUrl, glowUrl } = await resolveItemAssets(item, entry.variant)
+        if (!alive || mine !== token) return
+        try {
+          const pieces = buildCosmetic(
+            body,
+            textureUrl,
+            item.slot,
+            file?.animations,
+            item.animation || undefined,
+            undefined,
+            pieceCover(outfit, item),
+            glowUrl,
+          )
+          for (const piece of pieces) attach.attachCosmetic(piece.anchor as unknown as CosmeticAnchorName, piece.object)
+        } catch {
+                                                                           
+        }
+        if (hasParticles(item.slot) && item.model) {
+          void particlesOf(item.model).then((raw) => {
+            if (!alive || !raw) return
+            const show = wearParticles(
+              raw,
+              body,
+              textureUrl,
+              item.animation || undefined,
+              { still: particlesStill(liteOn()) },
+              (anchor, object) => attach.attachCosmetic(anchor as unknown as CosmeticAnchorName, object),
+            )
+            if (show) shows.push(show)
+          })
+        }
+      }
+    }
+    void apply()
+    return () => {
+      alive = false
+      for (const show of shows) show.dispose()
+      try {
+        engine.clearCosmetics()
+      } catch {}
+    }
+  }, [m3d, ready, visible, activeId, look?.skin, look?.slim, wardrobeTick])
+
+  useEffect(() => {
     const engine = viewerRef.current
     if (!engine || !ready || !visible) return
     const acc = getAccount()
-    if (!acc || acc.kind !== 'microsoft' || !hasTauri()) {
+    if (!acc || acc.kind !== 'microsoft' || !hasTauri() || !msCape) {
       engine.clearCape()
       return
     }
@@ -334,7 +446,7 @@ export function LobbyCharacter({
     return () => {
       alive = false
     }
-  }, [ready, visible, activeId, nick, look])
+  }, [ready, visible, activeId, nick, look, wardrobeTick, msCape])
 
   useEffect(() => {
     const engine = viewerRef.current
@@ -349,7 +461,9 @@ export function LobbyCharacter({
     let props: ReturnType<typeof buildCosmetic> = []
     const next = showPicker(LOBBY_EMOTES, null)
     const dropProps = () => {
-      const e = viewerRef.current as unknown as { _cosmetics?: { object: unknown }[] } | null
+      const e = viewerRef.current
+      void e?.setPartner(null).catch(() => undefined)
+      const bag = viewerRef.current as unknown as { _cosmetics?: { object: unknown }[] } | null
       for (const piece of props) {
         piece.object.parent?.remove(piece.object)
         piece.object.traverse((node: unknown) => {
@@ -357,9 +471,9 @@ export function LobbyCharacter({
           geometry?.dispose()
         })
       }
-      if (e && Array.isArray(e._cosmetics)) {
+      if (bag && Array.isArray(bag._cosmetics)) {
         const gone = new Set<unknown>(props.map((piece) => piece.object))
-        e._cosmetics = e._cosmetics.filter((worn) => !gone.has(worn.object))
+        bag._cosmetics = bag._cosmetics.filter((worn) => !gone.has(worn.object))
       }
       props = []
     }
@@ -388,11 +502,12 @@ export function LobbyCharacter({
       const model = await loadEmote(item.file)
       if (!alive) return
       const chosen = model?.animations[item.animation] || null
-      const sequence = model ? emoteSequence(model.animations, chosen) : null
+      const pair = model ? duoPair(item.id, model.animations, chosen) : null
+      const sequence = pair ? pair.sequence : model ? emoteSequence(model.animations, chosen) : null
       if (!model || !sequence) return builtin()
       announce(emoteMood(item.name, item.id))
       try {
-        const playing = pinned(new CosmeticEmote(sequence, model.geometry))
+        const playing = pair ? pair.playing : pinned(new CosmeticEmote(sequence, model.geometry))
         e.setAnimation(playing as unknown as SkinAnimation)
         if (item.texture) {
           const built = buildCosmetic(model.geometry, item.texture, 'EMOTE', model.rawAnimations, item.animation, {
@@ -405,6 +520,7 @@ export function LobbyCharacter({
             props.push(piece)
           }
         }
+        if (pair) void showPartner(e, pair, () => alive).catch(() => undefined)
       } catch {
         dropProps()
         return builtin()

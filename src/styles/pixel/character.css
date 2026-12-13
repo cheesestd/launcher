@@ -95,8 +95,8 @@
   font-variant-numeric: tabular-nums;
 }
 .ch-set-price.plus { color: var(--m-rarity-legendary) }
-.ch-fit-tones { display: inline-flex; gap: 4px }
-.ch-tone { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35) }
+.ch-fit-tones { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 60px }
+.ch-tone { flex: none; width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35) }
 .ch-tone.on { box-shadow: 0 0 0 2px var(--m-accent) }
 .ch-fit-buy { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
 .ch-fit-buy .btn { flex: 1 1 auto }
@@ -109,73 +109,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-
-
-.ch-worn {
-  flex: none;
-  display: grid;
-  gap: 8px;
-  padding: 10px;
-  background: var(--m-surface-2);
-}
-.ch-worn-head { display: flex; align-items: center; gap: 8px; min-height: 30px }
-.ch-worn-head b { font-size: 13px }
-.ch-worn-head small { font-size: 11px; color: var(--m-fg-faint); font-variant-numeric: tabular-nums }
-.ch-worn-head .btn { margin-inline-start: auto }
-.ch-worn-saved {
-  margin-inline-start: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  max-width: 60%;
-  font-size: 12px;
-  color: var(--m-accent);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.ch-worn-saved svg { width: 13px; height: 13px; flex: none }
-.ch-worn-row {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: thin;
-  padding-bottom: 2px;
-}
-.ch-worn-item {
-  flex: none;
-  position: relative;
-  width: 56px;
-  height: 56px;
-  background: var(--m-inset);
-}
-.ch-worn-item.busy { opacity: 0.5 }
-.ch-worn-hit {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-}
-.ch-worn-hit img,
-.ch-worn-hit canvas { max-width: 44px; max-height: 44px; image-rendering: pixelated }
-.ch-worn-item:hover { background: var(--m-surface-3, var(--m-surface)) }
-.ch-worn-off {
-  position: absolute;
-  right: 2px;
-  top: 2px;
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  color: #fff;
-  background: var(--m-danger);
-  opacity: 0;
-  transition: opacity var(--m-t-fast, 120ms);
-}
-.ch-worn-off svg { width: 11px; height: 11px }
-.ch-worn-item:hover .ch-worn-off,
-.ch-worn-off:focus-visible { opacity: 1 }
 
 
 .ch-panel {
@@ -473,7 +406,7 @@
   width: 30px;
   height: 30px;
   clip-path: var(--px-4);
-  color: var(--px-on-accent, #2A1D0C);
+  color: var(--px-on-accent, #06200e);
   background: var(--m-accent);
 }
 .ch-action-plus svg { width: 16px; height: 16px }
@@ -498,9 +431,6 @@
   .ch-slot-art { width: 36px; height: 36px }
   .ch-slot-name { font-size: 11.5px }
   .ch-search { width: 160px }
-  .ch-worn-item { width: 48px; height: 48px }
-  .ch-worn-hit img,
-  .ch-worn-hit canvas { max-width: 38px; max-height: 38px }
 }
 @media (max-width: 899px) {
   .ch-grid { grid-template-columns: 1fr }
@@ -518,7 +448,6 @@
 :root:root .ch-look-item,
 :root:root .ch-look-art,
 :root:root .ch-warn,
-:root:root .ch-worn-item,
 :root:root .ch-tile-tools button,
 :root:root .ch-action-plus,
 :root:root .ch-look-input { --px-n: 5px; clip-path: var(--px-5) }
@@ -527,7 +456,6 @@
 :root:root .ch-tile-lock,
 :root:root .ch-tile-mark,
 :root:root .ch-tile-del,
-:root:root .ch-worn-off,
 :root:root .ch-set-off { --px-n: 4px; clip-path: var(--px-4) }
 
 :root:root .ch-stage,
@@ -551,6 +479,15 @@
 .ch-off { display: inline-flex; gap: 6px; margin-inline-start: auto; }
 
 
+#s-skins {
+  --m-rarity-common: hsl(200 6% 62%);
+  --m-rarity-uncommon: hsl(110 52% 52%);
+  --m-rarity-rare: hsl(212 78% 60%);
+  --m-rarity-epic: hsl(280 62% 63%);
+  --m-rarity-legendary: hsl(42 88% 58%);
+  --m-rarity-mythic: hsl(352 86% 60%);
+  --m-rarity-relic: hsl(240 20% 94%);
+}
 #s-skins .ch-center { position: relative; }
 #s-skins .ch-stage-bg { position: absolute; left: 0; right: 0; top: var(--stage-top, 0); height: var(--stage-h, 60%); z-index: 0; pointer-events: none; overflow: hidden; clip-path: var(--px-10); }
 #s-skins .ch-stage-bg > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }

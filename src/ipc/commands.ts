@@ -935,6 +935,19 @@ export type ApiMarket = 'RU' | 'EN'
 export const epochApi = <T = unknown>(path: string, method: string, body?: unknown, market?: ApiMarket, lang?: string, tz?: string) =>
   invoke<T>('epoch_api', { path, method, body: body === undefined ? null : body, market: market ?? null, lang: lang ?? null, tz: tz ?? null })
 
+export interface CosmeticsAssetPayload {
+  mime: string
+  base64: string
+}
+
+export const cosmeticsAsset = (assetId: string) =>
+  invoke<CosmeticsAssetPayload>('cosmetics_asset', { assetId })
+
+export const cosmeticsStoreToken = (token: string, expiresAt: string | null) =>
+  invoke<void>('cosmetics_store_token', { token, expiresAt })
+
+export const cosmeticsClearToken = () => invoke<void>('cosmetics_clear_token')
+
 
 
 export const epochUploadRaw = (path: string, method: string, id: string, bytes: Uint8Array) => {

@@ -1,15 +1,15 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
-// The core reinstalls the launcher until the frontend calls `frontend_ready`,
-// so a build missing that call would reinstall itself on every start.
+                                                                              
+                                                                      
 const MARKER = 'frontend_ready'
-// The x64 bundle starts on macOS 10.13, where WKWebView can be Safari 13: a regex
-// lookbehind (Safari 16.4) or a logical assignment (Safari 14) is a parse error
-// there, the chunk never runs and `frontend_ready` never fires.
+                                                                                  
+                                                                                
+                                                                
 const OLD_WEBKIT_BREAKERS = ['(?<=', '(?<!', '??=', '||=', '&&=']
-// The splash lives in index.html, which the CSS pipeline does not lower: `inset`
-// (Safari 14.1) is dropped there and the logo sticks to the top-left corner.
+                                                                                 
+                                                                             
 const OLD_WEBKIT_HTML_BREAKERS = ['inset:']
 const root = join(process.cwd(), 'dist')
 const dir = join(root, 'assets')
@@ -39,8 +39,8 @@ if (broken.length > 0) {
   )
 }
 
-// The bundler can emit a chunk that does not parse (an await it moved into a plain arrow): every
-// screen importing it shows "Unexpected reserved word" instead of opening.
+                                                                                                 
+                                                                           
 const transpiler = new Bun.Transpiler({ loader: 'js' })
 const unparsable = sources.filter((c) => {
   try {
@@ -66,9 +66,9 @@ if (htmlBroken.length > 0) {
   )
 }
 
-// Откуда берутся музыка, ролики-обои и страница Arcania, решает одна переключалка, MEDIA_REMOTE (docs/MEDIA.md).
-// Сборка, которая с ней не согласна, либо тащит в установщик лишние ~34 МиБ, либо оставляет игрока без медиа:
-// ядро (media.rs) читает ту же переменную и в такой сборке файлов не качает.
+                                                                                                                 
+                                                                                                              
+                                                                             
 const remote = process.env.MEDIA_REMOTE === '1'
 const mediaDist = join(root, 'media')
 const manifestFile = join(process.cwd(), 'media', 'manifest.json')

@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MANIFEST, MEDIA, bundleOf, build, crc32, render, storedZip } from './media.mjs'
 
-// Читает zip, который мы сами написали: оглавление, имена и контрольные суммы. Если бы писатель ошибся,
-// лаунчер получил бы пакет, который не распаковывается, а хеш в манифесте всё равно бы сошёлся.
+                                                                                                        
+                                                                                                
 function readStoredZip(buf) {
   const eocd = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]))
   const count = buf.readUInt16LE(eocd + 10)
@@ -84,7 +84,7 @@ import { objectsOf } from './media.mjs'
 
 const hex = (buf) => createHash('sha256').update(buf).digest('hex')
 
-// A CDN in a function: path -> bytes, everything else 404.
+                                                           
 const cdn = (files, { lie = {} } = {}) => async (url, init = {}) => {
   const path = new URL(url).pathname.split('/').pop()
   const body = files[path]
@@ -113,7 +113,7 @@ test('проверка релиза: объект на месте и с теми
   const short = await checkObject(base, { ...obj, size: 99 }, { fetchImpl: cdn({ [obj.key]: good }) })
   expect(short.ok).toBe(false)
   expect(short.why).toContain('size')
-  // тот же размер, другие байты: HEAD этого не видит, глубокая проверка видит
+                                                                              
   const swapped = Buffer.from('MUSIC BYTES')
   const fake = cdn({ [obj.key]: good }, { lie: { [obj.key]: swapped } })
   expect((await checkObject(base, obj, { fetchImpl: fake, deep: false })).ok, 'быстрая проверка по HEAD доверяет длине').toBe(true)

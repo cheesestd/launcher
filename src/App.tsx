@@ -23,7 +23,7 @@ import {
   WallpaperLibrary,
 } from './components/hosts'
 import { syncNativeTexts } from './lib/nativeTexts'
-import { getAccount, getEpochAccount, hasLicenseSession, isGameAccountKind, restoreAccounts, useAccounts } from './state/accounts'
+import { getAccount, getEpochAccount, restoreAccounts, useAccounts } from './state/accounts'
 import { markEpochEver, epochEver, useOnboarding } from './state/onboarding'
 import { useEverTrue } from './lib/everTrue'
 import { initAccent } from './lib/accent'
@@ -224,13 +224,9 @@ export function App() {
       const acc = getAccount()
       const epochAccount = getEpochAccount()
       const epoch = !!epochAccount && hasEpochSession()
-      const gameReady =
-        !!acc &&
-        isGameAccountKind(acc.kind) &&
-        (acc.kind === 'offline' || hasLicenseSession(acc))
       if (epochAccount) markEpochEver()
-      
-      if (!preview && acc && check === 'failed') {
+
+      if (!preview && epoch && acc && check === 'failed') {
         if (!entered) {
           entered = true
           enterApp()
@@ -246,14 +242,14 @@ export function App() {
         showLogin('start-no-session')
         showToast(t('Сессия истекла — войди заново'), 'error')
         void checkOfflineEntry()
-      } else if (!epoch && !gameReady && !preview) {
+      } else if (!epoch && !preview) {
         showLogin(noAccountReason(epochEver()))
-        if (acc) showToast(t('Войди в аккаунт Microsoft — это нужно один раз'), 'error')
+        if (acc) showToast(t('Сначала войди в аккаунт Epoch — это нужно один раз'), 'error')
         void checkOfflineEntry()
-      } else if (acc && gameStepPending() && !hasGameAccount()) {
+      } else if (epoch && gameStepPending() && !hasGameAccount()) {
         useUi.getState().setLogged(false)
         useFirstRun.setState({ open: true })
-      } else if (acc && (epoch || gameReady || preview)) {
+      } else if (epoch || preview) {
         enterApp(entered)
         entered = true
       } else showLogin(noAccountReason(epochEver()))

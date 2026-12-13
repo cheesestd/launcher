@@ -1,19 +1,19 @@
 #!/usr/bin/env node
-/*
- * Сверяет то, что реально раздаётся игрокам, с тем, что собрал GitHub.
- *
- *  1. Каждый файл из манифеста обновлений (v2/latest.json) скачивается с
- *     хранилища, и его SHA-256 сравнивается со строкой SHA256SUMS релиза этой
- *     версии в github.com/cheesestd/launcher. Заодно сверяется сумма, записанная
- *     в самом манифесте.
- *  2. Установщики с кнопки «Скачать» (setup/) сверяются со списком
- *     installer/site-files.json; у exe дополнительно проверяется, что подпись
- *     Authenticode на месте.
- *
- * Любое расхождение — код выхода 1: прогон по расписанию краснеет у всех на виду.
- *
- *     node scripts/verify-downloads.mjs
- */
+  
+                                                                       
+  
+                                                                         
+                                                                              
+                                                                                 
+                         
+                                                                   
+                                                                              
+                             
+  
+                                                                                  
+  
+                                        
+   
 import { createHash } from 'node:crypto'
 import { appendFileSync, readFileSync } from 'node:fs'
 
@@ -31,7 +31,7 @@ async function get(url) {
   return res
 }
 
-/** SHA-256 файла по адресу и его первые байты (для разбора заголовка exe). */
+                                                                              
 async function digest(url) {
   const res = await get(url)
   const hash = createHash('sha256')
@@ -45,7 +45,7 @@ async function digest(url) {
   return { sha256: hash.digest('hex'), size, head: Buffer.concat(head) }
 }
 
-/** Есть ли у PE-файла таблица сертификатов (подпись Authenticode). */
+                                                                      
 export function hasAuthenticode(head) {
   if (head.length < 0x40 || head.readUInt16LE(0) !== 0x5a4d) return false
   const pe = head.readUInt32LE(0x3c)

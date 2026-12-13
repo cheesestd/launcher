@@ -1,4 +1,4 @@
-// Минимальный разбор стандартного MIDI-файла (формат 0/1): ноты с тиками, темп, размер. Без зависимостей.
+                                                                                                          
 import { readFileSync } from 'node:fs'
 
 export function parseMidi(path) {

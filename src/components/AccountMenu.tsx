@@ -4,7 +4,7 @@ import type { RefObject } from 'react'
 import { Icon } from './Icon'
 import { Head } from './Head'
 import { accKindLabel } from '../lib/format'
-import { hasLicenseSession, msTokenExpired, useAccounts } from '../state/accounts'
+import { hasLicenseSession, isEpochKind, msTokenExpired, useAccounts } from '../state/accounts'
 import type { Account } from '../state/accounts'
 import { SECRETS_CHANGED_EVENT } from '../lib/secure'
 import { refreshMsAccounts, startMsLogin } from '../state/msLogin'
@@ -129,6 +129,11 @@ export function AccountMenu({
                   
                   
                   if (await uiConfirm(t('Выйти из аккаунта «{nick}»?', { nick: a.nick }), { confirmLabel: t('Выйти') })) {
+                    if (isEpochKind(a.kind)) {
+                      onClose()
+                      signOut()
+                      return
+                    }
                     remove(a.id)
                     if (!useAccounts.getState().list.length) signOut()
                   }

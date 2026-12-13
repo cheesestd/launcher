@@ -1,9 +1,9 @@
-// Рендер новогодней 8-bit музыки лобби из MIDI общественного достояния (CC0, Wikimedia Commons):
-//   Jingle Bells.mid (припев и куплет Пьерпонта, 1857), We Wish You A Merry Christmas.mid (традиционная).
-// Лидер pulse 25 %, вторая партия pulse 12,5 %, бас triangle, ударные noise, бубенцы саней на каждую долю,
-// глокеншпиль на акцентах. Порядок: припев Jingle Bells -> We Wish You a Merry Christmas -> припев Jingle Bells (петля).
-// Запуск: node scripts/render-festive-chip.mjs out.wav [--check]
-//   ffmpeg -i out.wav -af loudnorm=I=-22:TP=-2,aresample=44100 -ac 1 -c:a libvorbis -q:a 3 public/music/chip-christmas.ogg
+                                                                                                 
+                                                                                                          
+                                                                                                           
+                                                                                                                         
+                                                                 
+                                                                                                                           
 import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
@@ -18,16 +18,16 @@ const hz = (m) => 440 * Math.pow(2, (m - 69) / 12)
 const jb = parseMidi(join(dir, 'Jingle_Bells.mid'))
 const ww = parseMidi(join(dir, 'We_Wish_You_A_Merry_Christmas.mid'))
 
-/** Отрезок MIDI: ноты дорожки track в [from, to) сдвинуты так, чтобы from стал out0 (в долях). */
+                                                                                                  
 const cut = (m, track, from, to, out0, clipEnd = true) =>
   m.tracks[track].notes
     .filter((n) => n.at >= from - 1e-6 && n.at < to - 1e-6)
     .map((n) => ({ ...n, at: n.at - from + out0, len: clipEnd ? Math.min(n.len, to - n.at) : n.len }))
 
-// Раскладка по долям выходного времени
-const CH_A = [1, 65] // припев Jingle Bells, первый раз
-const CH_B = [129, 193] // припев Jingle Bells, второй раз (финал на тонике)
-const WW = [1, 49] // We Wish You a Merry Christmas: «We wish you…» и «Good tidings…»
+                                       
+const CH_A = [1, 65]                                   
+const CH_B = [129, 193]                                                     
+const WW = [1, 49]                                                                   
 const t1 = 0
 const t2 = t1 + (CH_A[1] - CH_A[0])
 const t3 = t2 + (WW[1] - WW[0])
@@ -37,7 +37,7 @@ const lead = [...cut(jb, 1, CH_A[0], CH_A[1], t1), ...cut(ww, 1, WW[0], WW[1], t
 const second = [...cut(jb, 2, CH_A[0], CH_A[1], t1), ...cut(ww, 2, WW[0], WW[1], t2), ...cut(jb, 2, CH_B[0], CH_B[1], t3)]
 const bass = [...cut(jb, 4, CH_A[0], CH_A[1], t1), ...cut(ww, 4, WW[0], WW[1], t2), ...cut(jb, 4, CH_B[0], CH_B[1], t3)]
 
-// Объективная проверка: первый такт мелодии из MIDI против нот, которые уйдут в рендер.
+                                                                                        
 const firstBar = (arr) => arr.filter((n) => n.at < 4).map((n) => noteName(n.midi) + '@' + n.at.toFixed(2) + '/' + n.len.toFixed(2))
 console.log('MIDI Jingle Bells, дорожка 1, такт 1:', firstBar(jb.tracks[1].notes.map((n) => ({ ...n, at: n.at - 1 }))).join(' '))
 console.log('Рендер, лидер, такт 1:        ', firstBar(lead).join(' '))
@@ -63,7 +63,7 @@ function pulse(t0, dur, f, duty, vol, decay, buf = out) {
     ph += f / SR
     ph -= Math.floor(ph)
     const env = Math.min(1, i / 50) * Math.min(1, (n - i) / 120) * Math.exp(-t * decay)
-    const v = Math.round((ph < duty ? 1 : -1) * env * 15) / 15 // 4-битная громкость, как у NES
+    const v = Math.round((ph < duty ? 1 : -1) * env * 15) / 15                                 
     if (s0 + i < total) buf[s0 + i] += v * vol
   }
 }
@@ -90,7 +90,7 @@ function noise(t0, dur, vol, hold, decay) {
     if (s0 + i < total) out[s0 + i] += v * vol * Math.exp((-i / SR) * decay)
   }
 }
-/** Бубенец саней: полосовой шум 6–10 кГц (биквад) + два тонких звона 6,3 и 8,9 кГц, ~60 мс. */
+                                                                                               
 function bell(t0, vol) {
   const s0 = grid(t0)
   const n = Math.floor(0.09 * SR)
@@ -108,7 +108,7 @@ function bell(t0, vol) {
     if (s0 + i < total) out[s0 + i] += (y * 2.2 * Math.exp(-t * 85) + ring * Math.exp(-t * 55)) * vol
   }
 }
-/** Глокеншпиль: синус + негармоничный обертон, быстрый удар, звенящий хвост. */
+                                                                                
 function glock(t0, f, vol) {
   const s0 = grid(t0)
   const n = Math.floor(0.55 * SR)
@@ -121,13 +121,13 @@ function glock(t0, f, vol) {
 
 for (const n of lead) {
   pulse(n.at * BEAT, Math.max(0.05, n.len * BEAT * 0.93), hz(n.midi), 0.25, 0.2, 1.6)
-  // глокеншпиль на акцентах: долгие ноты и опорные доли (каждая четвёртая доля припева)
+                                                                                        
   if (n.len >= 1.8 || (n.at < t2 || n.at >= t3 ? Math.abs((n.at % 4)) < 0.01 && n.len >= 0.9 : false)) glock(n.at * BEAT, hz(n.midi + 12), 0.1)
 }
 for (const n of second) pulse(n.at * BEAT, Math.max(0.05, n.len * BEAT * 0.9), hz(n.midi), 0.125, 0.085, 2.4)
 for (const n of bass) tri(n.at * BEAT, Math.max(0.08, n.len * BEAT * 0.9), hz(n.midi), 0.32)
 
-// Ударные и бубенцы: припев — 4/4 (низ на 1 и 3, малый на 2 и 4); «We Wish» — 3/4 с тактом от второй доли файла.
+                                                                                                                 
 for (let b = 0; b < TOTAL; b++) {
   const t = b * BEAT
   bell(t, 0.17)
@@ -135,7 +135,7 @@ for (let b = 0; b < TOTAL; b++) {
   let k, per
   if (b >= t2 && b < t3) {
     per = 3
-    k = (b - t2 - 1 + per * 100) % per // такт ww начинается на 2-й доле файла = t2 + 1
+    k = (b - t2 - 1 + per * 100) % per                                                 
   } else {
     per = 4
     k = b % 4
@@ -146,7 +146,7 @@ for (let b = 0; b < TOTAL; b++) {
 }
 
 if (process.argv.includes('--check')) {
-  // Высота первой ноты лидера: рендер одной ноты и автокорреляция.
+                                                                   
   const test = new Float32Array(total)
   const n = lead[0]
   pulse(0, 0.5, hz(n.midi), 0.25, 1, 1.6, test)

@@ -78,9 +78,8 @@ const emptyModal = (): ModalState => ({ open: false, vis: false })
 function hasStoredAccount(): boolean {
   try {
     const list = JSON.parse(localStorage.getItem('m-accounts') || 'null')
-    if (Array.isArray(list) && list.length) return true
-    const legacy = JSON.parse(localStorage.getItem('m-account') || 'null')
-    return !!(legacy && legacy.nick)
+    if (Array.isArray(list)) return list.some((a: { kind?: string }) => a && (a.kind === 'epoch' || a.kind === 'tg'))
+    return false
   } catch {
     return false
   }

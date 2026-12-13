@@ -1,5 +1,5 @@
-// Installer window on plain WinAPI: a label, a progress bar, an error message.
-// No network, no files. It only draws the window and takes status text from the installer.
+                                                                               
+                                                                                           
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Mutex, OnceLock};
@@ -53,8 +53,8 @@ impl Reporter {
         self.post(Msg::Status(text.into()));
     }
 
-    /// Thousandths rather than percent: on a fast connection a percent-wide step
-    /// makes the bar jump in visible chunks.
+                                                                                 
+                                             
     pub fn progress(&self, done: u64, total: Option<u64>) {
         let Some(total) = total.filter(|t| *t > 0) else { return };
         let value = (done.min(total) * PROGRESS_STEPS as u64 / total) as u32;
@@ -63,7 +63,7 @@ impl Reporter {
 
     fn post(&self, msg: Msg) {
         if self.tx.send(msg).is_ok() {
-            // unsafe because of WinAPI calls: ask the window to update its label from the install thread.
+                                                                                                          
             unsafe { PostMessageW(self.hwnd as HWND, WM_APP_UPDATE, 0, 0) };
         }
     }
@@ -78,11 +78,11 @@ fn scaled(value: i32) -> i32 {
     value * dpi.max(96) / 96
 }
 
-/// A second copy would fight the first one for the same temporary files, so the
-/// running window is raised instead.
+                                                                                
+                                     
 pub fn raise_existing() -> bool {
     let class = wide(CLASS_NAME);
-    // Looks for an already open installer window by class name, so we do not start a second copy.
+                                                                                                  
     let hwnd = unsafe { FindWindowW(class.as_ptr(), std::ptr::null()) };
     if hwnd.is_null() {
         return false;
@@ -97,8 +97,8 @@ pub fn fail(text: &str) {
     unsafe { MessageBoxW(std::ptr::null_mut(), body.as_ptr(), title.as_ptr(), MB_OK | MB_ICONERROR) };
 }
 
-/// `None` means the user closed the window before the work finished — a
-/// cancellation is not a success and must not be reported as one.
+                                                                        
+                                                                  
 pub fn run(work: impl FnOnce(&Reporter) -> Result<(), String> + Send + 'static) -> Option<Result<(), String>> {
     let hwnd = match create_window() {
         Ok(hwnd) => hwnd,
@@ -200,8 +200,8 @@ fn create_window() -> Result<HWND, String> {
         SendMessageW(bar, PBM_SETRANGE32, 0, PROGRESS_STEPS as LPARAM);
         ShowWindow(hwnd, SW_SHOW);
         SetForegroundWindow(hwnd);
-        // Backs up PostMessage: a lost completion message would otherwise leave
-        // the window hanging forever.
+                                                                                
+                                      
         SetTimer(hwnd, DRAIN_TIMER, DRAIN_INTERVAL_MS, None);
     }
     STATUS_LABEL.store(label as usize, Ordering::Relaxed);

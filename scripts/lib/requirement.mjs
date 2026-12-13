@@ -1,14 +1,14 @@
-/**
- * Compiled code requirements in the binary form `csreq -b` emits — the only
- * form rcodesign accepts, and csreq itself exists on macOS alone.
- */
+   
+                                                                            
+                                                                  
+   
 const REQUIREMENT_MAGIC = 0xfade0c00
 const EXPRESSION_FORM = 1
 const OP_IDENT = 2
 const HEADER_SIZE = 20
 const WORD_SIZE = 4
 
-/** The requirement `identifier "<identifier>"`. */
+                                                   
 export function identifierRequirement(identifier) {
   if (typeof identifier !== 'string' || identifier.length === 0) {
     throw new Error('требование подписи строится по идентификатору приложения, а он пуст')

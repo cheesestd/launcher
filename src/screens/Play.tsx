@@ -217,7 +217,7 @@ export function Play({ on }: { on: boolean }) {
                 <span className="lobby-mode-lab">
                   {t(dayZero ? 'Давай начнём играть на' : 'Сейчас играем')}
                 </span>
-                <b>Epoch New Empire</b>
+                <b>Epoch: Continuum II</b>
                 {modeMeta ? <span className="meta">{modeMeta}</span> : null}
                 {packUpdate ? (
                   <span className="meta" id="lobbyPackUpdate">

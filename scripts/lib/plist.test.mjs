@@ -50,10 +50,10 @@ test('renderPlist переживает обратный разбор', () => {
   expect(parsePlistXml(renderPlist(source), 'test')).toEqual(source)
 })
 
-/**
- * The pin that matters: this key is what lets macOS prompt for the microphone,
- * and it reaches the bundle only because the cross bundler parses this file.
- */
+   
+                                                                               
+                                                                             
+   
 test('Info.plist лаунчера объявляет доступ к микрофону', () => {
   const plist = parsePlistXml(readFileSync(join(tauriDir, 'Info.plist'), 'utf8'), 'Info.plist')
   expect(typeof plist.NSMicrophoneUsageDescription).toBe('string')

@@ -1,16 +1,16 @@
 #!/usr/bin/env bun
-// Patch updates of the launcher (Windows). Makes, for a new release, a small patch from each of the last few releases'
-// executables to the new one, signs the new executable, and adds an offer to latest.json next to the installer.
-// The client side is src-tauri/src/engine/core/selfdelta.rs; the description for CI is docs/DELTA-UPDATE.md.
-//
-//   bun scripts/delta-release.mjs build --new <new-setup.exe> --version 2.0.280 \
-//        --prev 2.0.279=<old-setup.exe> --prev 2.0.278=<old-setup.exe> ... \
-//        --out artifacts/bundle-windows-x86_64/delta --url-base https://launcher-storage.epoch.net/2.0.280/windows-x86_64/delta/ \
-//        [--mirror-base https://github.com/cheesestd/launcher/releases/download/v2.0.280/] [--sign-cmd 'npx @tauri-apps/cli@2.11.4 signer sign {file}']
-//   bun scripts/delta-release.mjs merge --manifest v2-latest.json --offer <out>/offer.json [--platform windows-x86_64]
-//
-// Needs 7z (to take epoch-launcher.exe out of an NSIS installer) and zstd (>= 1.5) on the machine. The signing command
-// is the one the release already uses for the installer, run on the new executable; it must write <file>.sig.
+                                                                                                                       
+                                                                                                                
+                                                                                                             
+  
+                                                                                  
+                                                                             
+                                                                                                                                   
+                                                                                                                                                        
+                                                                                                                       
+  
+                                                                                                                       
+                                                                                                              
 import { createHash } from 'node:crypto'
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -18,14 +18,14 @@ import { join, relative } from 'node:path'
 import { spawnSync } from 'node:child_process'
 
 export const EXE_NAME = 'epoch-launcher.exe'
-/// A patch bigger than this share of the executable saves too little to be worth a second road.
+                                                                                                
 export const MAX_PATCH_SHARE = 0.6
-/// Files that are rewritten by every NSIS build and say nothing about what the release changed.
+                                                                                                
 const NOISE = [/^uninstall\.exe$/i, /^\$PLUGINSDIR\//i, /^\[NSIS\]/i, /^\$\d+\//i, /\.epoch-setup$/i]
 
 export const sha256 = (buf) => createHash('sha256').update(buf).digest('hex')
 
-/// name -> sha256 of every file of an extracted installer, noise and the executable itself left out.
+                                                                                                     
 export function companions(files, exeRel) {
   const out = {}
   for (const [rel, hash] of Object.entries(files)) {
@@ -35,15 +35,15 @@ export function companions(files, exeRel) {
   return out
 }
 
-/// A patch replaces only the executable. If the release also changed another file the installer lays down (a DLL, a
-/// resource), the installer has to run, so no patch is offered from that older release.
+                                                                                                                    
+                                                                                        
 export function sameCompanions(a, b) {
   const ka = Object.keys(a).sort()
   const kb = Object.keys(b).sort()
   return ka.length === kb.length && ka.every((k, i) => k === kb[i] && a[k] === b[k])
 }
 
-/// The `delta` object of the manifest entry (selfdelta.rs `parse_offer` reads exactly this).
+                                                                                             
 export function buildOffer({ exe, signature, patches, urlBase, mirrorBase }) {
   const slash = (b) => (b.endsWith('/') ? b : b + '/')
   return {
@@ -60,7 +60,7 @@ export function buildOffer({ exe, signature, patches, urlBase, mirrorBase }) {
   }
 }
 
-/// Puts the offer into a platform entry of latest.json; the installer fields stay as they are.
+                                                                                               
 export function mergeOffer(manifest, platform, offer) {
   const entry = manifest.platforms?.[platform]
   if (!entry) throw new Error(`the manifest has no ${platform} entry`)
@@ -82,7 +82,7 @@ function* walk(dir) {
   }
 }
 
-/// Unpacks an NSIS installer with 7z and returns the executable's path and the hashes of everything else.
+                                                                                                          
 export function unpackInstaller(setup, workDir) {
   mkdirSync(workDir, { recursive: true })
   run('7z', ['x', '-y', `-o${workDir}`, setup])
@@ -104,7 +104,7 @@ export function build(opts) {
     mkdirSync(out, { recursive: true })
     const fresh = unpackInstaller(newSetup, join(work, 'new'))
     const exe = readFileSync(fresh.exePath)
-    // The signature of the finished executable: same key, same command as the installer.
+                                                                                         
     const signed = join(work, `epoch-launcher_${version}.exe`)
     copyFileSync(fresh.exePath, signed)
     run('sh', ['-c', signCmd.replaceAll('{file}', `'${signed}'`)])

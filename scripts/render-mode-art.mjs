@@ -1,14 +1,14 @@
-/**
- * Рендер значков режимов (`scripts/mode-icons.mjs`) в PNG — для лаунчера и
- * для epoch.net/katalog одним заходом, без браузера и без зависимостей:
- *
- *   node scripts/render-mode-art.mjs public/mode-art [../site/public/catalog-art/modes] [--manifest ../site/src/lib/catalog-mode-art.json]
- *
- * В каждую папку пишутся `<CODE>.png` — значок 16×16 с контуром (растягивается
- * целым шагом, image-rendering: pixelated) и `<CODE>-bg.png` — фон плитки:
- * мозаика 12×12 клеток цвета режима со ступенчатым светом вокруг значка.
- * Манифест — название, цвет и размер значка по коду.
- */
+   
+                                                                           
+                                                                        
+  
+                                                                                                                                           
+  
+                                                                               
+                                                                           
+                                                                         
+                                                     
+   
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { deflateSync } from 'node:zlib'
@@ -23,7 +23,7 @@ if (!dirs.length) {
   process.exit(1)
 }
 
-/* ---------- PNG ---------- */
+                               
 const CRC = new Uint32Array(256).map((_, n) => {
   let c = n
   for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
@@ -42,7 +42,7 @@ function chunk(type, data) {
   crc.writeUInt32BE(crc32(td))
   return Buffer.concat([len, td, crc])
 }
-/** @param {number} w @param {number} h @param {Uint8Array} rgba */
+                                                                   
 export function png(w, h, rgba) {
   const raw = Buffer.alloc((w * 4 + 1) * h)
   for (let y = 0; y < h; y++) {
@@ -62,7 +62,7 @@ export function png(w, h, rgba) {
   ])
 }
 
-/* ---------- цвет ---------- */
+                                
 const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]
 function rgbToHsl([r, g, b]) {
   r /= 255
@@ -93,7 +93,7 @@ function hslToRgb([h, s, l]) {
 }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 
-/* ---------- значок ---------- */
+                                  
 export const ICON = 16
 export function renderIcon(rows, code) {
   if (rows.length !== ICON || rows.some((r) => r.length !== ICON)) throw new Error(code + ': значок должен быть 16×16')
@@ -115,7 +115,7 @@ export function renderIcon(rows, code) {
   return px
 }
 
-/* ---------- фон ---------- */
+                               
 export const BG = 12
 function noise(x, y, seed) {
   const v = Math.sin(x * 12.9898 + y * 78.233 + seed * 37.719) * 43758.5453
@@ -124,7 +124,7 @@ function noise(x, y, seed) {
 export function renderBg(color, seed) {
   const [h, s, l] = rgbToHsl(hex(color))
   const px = new Uint8Array(BG * BG * 4)
-  // Свет стоит чуть выше середины — там, где значок (подпись внизу плитки).
+                                                                            
   const cx = (BG - 1) / 2
   const cy = BG * 0.4
   for (let y = 0; y < BG; y++)

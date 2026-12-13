@@ -156,8 +156,7 @@ function uuid(): string {
 }
 
 export function telemetryEnabled(): boolean {
-  
-  return false
+  return readPref(OPT_OUT_KEY, '0') !== '1'
 }
 
 

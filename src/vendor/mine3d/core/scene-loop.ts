@@ -232,6 +232,9 @@ export class SkinViewEngine {
   private readonly capeRig: CapeRig;
   private _cosmetics: { part: Object3D; object: Object3D }[] = [];
   
+
+  private _cosmeticCape = false;
+  
   private _swaying: Object3D[] = [];
   
   private _fastened: Object3D[] = [];
@@ -498,7 +501,7 @@ export class SkinViewEngine {
     if (capeRest) this.playerObject.cape.position.set(capeRest[0], capeRest[1], capeRest[2]);
     if (this.playerObject.cape.userData["epochGone"]) {
       this.playerObject.cape.userData["epochGone"] = false;
-      this.playerObject.cape.visible = true;
+      this.playerObject.cape.visible = !this._cosmeticCape;
     }
     
     this._blendFrom = capturePose(this.playerObject);
@@ -732,6 +735,7 @@ export class SkinViewEngine {
     loadCapeToCanvas(this.capeCanvas, resolved);
     this.recreateCapeTexture();
     this.playerObject.backEquipment = "cape";
+    if (this._cosmeticCape) this.playerObject.cape.visible = false;
     this._shadersStale = true;
   }
 
@@ -855,8 +859,9 @@ export class SkinViewEngine {
     if (anchor === "cape") {
       
       
-      this.playerObject.cape.visible = true;
-      this.playerObject.cape.cape.visible = false;
+      
+      this._cosmeticCape = true;
+      this.playerObject.cape.visible = false;
       this.playerObject.elytra.visible = false;
     }
     if (anchor === "cape") {
@@ -909,7 +914,7 @@ export class SkinViewEngine {
   clearCosmetics(): void {
     
     
-    this.playerObject.cape.cape.visible = true;
+    this._cosmeticCape = false;
     this.playerObject.cape.visible = Boolean(this.capeTexture);
     this._swaying = [];
     this._fastened = [];
@@ -1816,7 +1821,7 @@ export class SkinViewEngine {
     
     this.playerObject.skin.setOuterLayerVisible(true);
     this._outerVoxels.restoreProductVisibility();
-    if (this.capeTexture) this.playerObject.cape.visible = true;
+    if (this.capeTexture && !this._cosmeticCape) this.playerObject.cape.visible = true;
     
     if (!this._transparent) {
       this._floor.visible = true;
@@ -1855,7 +1860,7 @@ export class SkinViewEngine {
     
     skin.setOuterLayerVisible(o.outerLayer);
     this._outerVoxels.syncVisibility(o.outerLayer, o.outerVoxels);
-    if (this.capeTexture) this.playerObject.cape.visible = o.cape;
+    if (this.capeTexture && !this._cosmeticCape) this.playerObject.cape.visible = o.cape;
     if (!o.elytra) this.playerObject.elytra.visible = false;
   }
 

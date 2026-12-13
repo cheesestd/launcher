@@ -7,8 +7,8 @@ const profiles = [
 ]
 
 const answers: Record<string, (args?: Args) => unknown> = {
-  app_version: () => '0.3.4',
-  core_version: () => '0.3.4',
+  app_version: () => '0.5.1',
+  core_version: () => '0.5.1',
   frontend_ready: () => ({ emergency: false }),
   ui_prefs: () => ({}),
   list_profiles: () => profiles,

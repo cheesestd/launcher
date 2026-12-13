@@ -57,7 +57,7 @@ export function coreKey(literal) {
     .replace(/\u0001/g, '}')
 }
 
-/// Skips a raw string, plain string or char literal starting at `i`; returns the index after it, or `i` if none starts there.
+                                                                                                                              
 function skipRustLiteral(text, i) {
   const raw = /^b?r(#*)"/.exec(text.slice(i, i + 10))
   if (raw) {
@@ -76,8 +76,8 @@ function skipRustLiteral(text, i) {
   return i
 }
 
-/// A `#[cfg(test)]` item is test code wherever it sits: a test-only helper in the middle
-/// of a file must not hide every message after it. Blanks the item, keeping line numbers.
+                                                                                         
+                                                                                          
 export function blankTestItems(text) {
   let out = text
   const marker = /#\[cfg\(test\)\]/g
@@ -116,8 +116,8 @@ export function blankTestItems(text) {
   return out
 }
 
-/// Every plain string literal of a Rust file with the place it starts. A literal may span
-/// lines: a trailing backslash continues it, and such a message is one key as a whole.
+                                                                                          
+                                                                                       
 function* rustStrings(text) {
   let i = 0
   while (i < text.length) {

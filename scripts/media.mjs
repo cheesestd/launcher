@@ -1,16 +1,16 @@
 #!/usr/bin/env bun
-// Big media (music, wallpaper clips, the Arcania page) lives in media/ and is NOT part of the installer: the launcher
-// downloads each file once, by hash, the first time the window asks for it (src-tauri/src/engine/core/media.rs).
-//
-//   bun scripts/media.mjs gen            rewrite media/manifest.json from the files in media/
-//   bun scripts/media.mjs check          fail when manifest.json does not match the files (CI)
-//   bun scripts/media.mjs pack <outDir>  write the upload set: <sha256>.<ext> for every file, <sha256>.zip for every bundle
-//   bun scripts/check-media-remote.mjs   before a MEDIA_REMOTE=1 release: every object of the set answers on the CDN
-//
-// Until the set is uploaded the media rides inside the build (the default); MEDIA_REMOTE=1 takes it out (docs/MEDIA.md).
+                                                                                                                      
+                                                                                                                 
+  
+                                                                                              
+                                                                                               
+                                                                                                                            
+                                                                                                                     
+  
+                                                                                                                         
 
-// Upload the set to launcher-storage.epoch.net/media/ (and to the GitHub release named in `bases`). Files are named by
-// their hash, so nothing is ever overwritten and an old launcher keeps finding the files it knows.
+                                                                                                                       
+                                                                                                   
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
@@ -21,22 +21,22 @@ export const MANIFEST = join(MEDIA, 'manifest.json')
 
 export const BASES = ['https://launcher-storage.epoch.net/media/', 'https://github.com/cheesestd/launcher/releases/download/media/']
 
-/// Files that travel together: many small ones that the window wants at the same moment. One bundle is one download.
-/// The rest of the files are single objects. First matching rule wins; null means "not in a bundle".
+                                                                                                                     
+                                                                                                     
 export function bundleOf(name) {
   if (name.startsWith('packs/arcania/') && !/\.(mp4|webm)$/.test(name)) return 'arcania-art'
   return null
 }
 
-/// The extension the core gives a downloaded single file (media.rs `ext_of`): the name's own when it is short and
-/// plain, `bin` otherwise.
+                                                                                                                  
+                           
 export function extOf(name) {
   const ext = name.includes('.') ? name.split('.').pop() : ''
   return ext && ext.length <= 5 && /^[A-Za-z0-9]+$/.test(ext) ? ext : 'bin'
 }
 
-/// Every object of the upload set that a manifest names: a single file `<sha256>.<ext>` or a bundle `<sha256>.zip`.
-/// The same names `pack` writes and the core asks the CDN for.
+                                                                                                                    
+                                                               
 export function objectsOf(manifest) {
   const out = []
   for (const [name, f] of Object.entries(manifest.files ?? {})) {
@@ -78,8 +78,8 @@ export function crc32(buf) {
   return (c ^ 0xffffffff) >>> 0
 }
 
-/// A zip that only stores: media is already compressed, and the same input must give the same bytes on every machine
-/// (names sorted, one fixed timestamp, no extra fields), or the hash in the manifest would change with the builder.
+                                                                                                                     
+                                                                                                                    
 export function storedZip(entries) {
   const sorted = [...entries].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
   const locals = []
@@ -90,11 +90,11 @@ export function storedZip(entries) {
     const crc = crc32(data)
     const local = Buffer.alloc(30)
     local.writeUInt32LE(0x04034b50, 0)
-    local.writeUInt16LE(20, 4) // version needed
-    local.writeUInt16LE(0x0800, 6) // UTF-8 names
-    local.writeUInt16LE(0, 8) // stored
-    local.writeUInt16LE(0, 10) // time 00:00
-    local.writeUInt16LE(0x0021, 12) // date 1980-01-01
+    local.writeUInt16LE(20, 4)                  
+    local.writeUInt16LE(0x0800, 6)               
+    local.writeUInt16LE(0, 8)          
+    local.writeUInt16LE(0, 10)              
+    local.writeUInt16LE(0x0021, 12)                   
     local.writeUInt32LE(crc, 14)
     local.writeUInt32LE(data.length, 18)
     local.writeUInt32LE(data.length, 22)
@@ -102,8 +102,8 @@ export function storedZip(entries) {
     local.writeUInt16LE(0, 28)
     const central = Buffer.alloc(46)
     central.writeUInt32LE(0x02014b50, 0)
-    central.writeUInt16LE(20, 4) // made by
-    central.writeUInt16LE(20, 6) // version needed
+    central.writeUInt16LE(20, 4)           
+    central.writeUInt16LE(20, 6)                  
     central.writeUInt16LE(0x0800, 8)
     central.writeUInt16LE(0, 10)
     central.writeUInt16LE(0, 12)
@@ -127,7 +127,7 @@ export function storedZip(entries) {
   return Buffer.concat([...locals, directory, end])
 }
 
-/// The manifest and the bytes of every bundle, from the files on disk.
+                                                                       
 export function build(dir = MEDIA) {
   const files = {}
   const members = new Map()

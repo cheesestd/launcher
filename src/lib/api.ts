@@ -15,7 +15,7 @@ const DEV_LOCAL =
 
 
 const API_OVERRIDE = import.meta.env.DEV ? localStorage.getItem('m-api') : null
-export const LAUNCHER_API = API_OVERRIDE || (DEV_LOCAL ? '/papi/v2' : 'https://api.epoch.net/v2')
+export const LAUNCHER_API = API_OVERRIDE || (DEV_LOCAL ? '/papi/v2' : 'https://api.cheesestd.xyz/v2')
 
 
 

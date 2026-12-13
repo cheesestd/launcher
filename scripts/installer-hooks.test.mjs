@@ -5,10 +5,10 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-// Вход → вердикт. Закреплено обращением 24.08.2026: установщик падал с «Error
-// opening file for writing … epoch-launcher.exe», а «Повтор» открывал тот же
-// занятый файл и падал снова. Хук обязан отдать файл установщику сам — и в
-// случае запущенного лаунчера, и в случае снятого атрибута «только чтение».
+                                                                              
+                                                                             
+                                                                           
+                                                                            
 const NSIS_DIR = join(process.env.LOCALAPPDATA ?? '', 'tauri', 'NSIS')
 const MAKENSIS = join(NSIS_DIR, 'Bin', 'makensis.exe')
 const HOOKS = join(import.meta.dir, '..', 'src-tauri', 'installer-hooks.nsh')
@@ -103,8 +103,8 @@ test.skipIf(!READY)('атрибут «только чтение» снимает
   expect(readFileSync(target, 'utf8'), 'защищённый от записи файл не обновился').toBe('NEW-PAYLOAD')
 }, 120_000)
 
-// Хук удаления собирается вместе с шаблоном Tauri, где есть $UpdateMode; здесь
-// он только компилируется (не запускается: он чистит реестр текущего пользователя).
+                                                                               
+                                                                                    
 const UNINSTALL_HARNESS = `Unicode true
 OutFile "\${OUT}"
 SilentInstall silent
@@ -153,9 +153,9 @@ const compileAndRun = (name, harness, prepare = () => {}) => {
   return dir
 }
 
-// Обращение 28.10.2026: игрок переустановил лаунчер с галкой «удалить данные
-// приложения», и Tauri снёс всю папку данных вместе со сборкой на 50 часов.
-// Галка остаётся про аккаунты, настройки и кэш; сборки и миры не трогает никогда.
+                                                                             
+                                                                            
+                                                                                  
 const WIPE_HARNESS = `Unicode true
 OutFile "\${OUT}"
 SilentInstall silent
@@ -203,8 +203,8 @@ test.skipIf(!READY)('галка «удалить данные» чистит д�
   }
 }, 120_000)
 
-// Если хук не перехватит галку, Tauri сам удалит папку данных целиком ещё до
-// пост-хука, и сохранять сборки будет уже нечего.
+                                                                             
+                                                  
 const TAKEOVER_HARNESS = `Unicode true
 OutFile "\${OUT}"
 SilentInstall silent
@@ -231,9 +231,9 @@ test.skipIf(!READY)('галка «удалить данные» перехват
   ).toBe('0/1')
 }, 120_000)
 
-// Обращения 10.10–24.11.2026 («Невозможно запустить это приложение на вашем ПК» после
-// обновления): File из шаблона Tauri обнуляет exe и пишет его секунды спустя, выключенный
-// в этот момент ПК оставляет битый файл. Прерванная установка обязана оставить целый exe.
+                                                                                      
+                                                                                          
+                                                                                          
 const PAYLOAD_BYTES = 24 * 1024 * 1024
 const PACKED_AT = new Date('2026-11-01T00:00:00Z')
 const OLD = Buffer.alloc(1024 * 1024, 'OLD-PAYLOAD')

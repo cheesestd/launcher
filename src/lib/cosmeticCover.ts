@@ -6,6 +6,7 @@ export interface CoverItem {
   slot: string
   hides?: unknown
   masks?: unknown
+  maskAssets?: Record<string, string> | null
   side?: string
 }
 
@@ -154,13 +155,17 @@ export function hiddenJoints(bones: readonly CoverBone[], cover: PieceCover | un
   return hidden
 }
 
-export function maskUrl(item: CoverItem, slim: boolean, side?: string): string | undefined {
+function maskMap(value: unknown): Map<string, string> {
   const masks = new Map<string, string>()
-  if (item.masks && typeof item.masks === 'object' && !Array.isArray(item.masks)) {
-    for (const [key, value] of Object.entries(item.masks as Record<string, unknown>)) {
-      if (typeof value === 'string' && value.trim()) masks.set(key.toLowerCase(), value.trim())
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+      if (typeof entry === 'string' && entry.trim()) masks.set(key.toLowerCase(), entry.trim())
     }
   }
+  return masks
+}
+
+function pickMask(masks: Map<string, string>, slim: boolean, side?: string): string | undefined {
   const anySide = (model: string) => {
     const keys = [...masks.keys()].filter((key) => key.startsWith(model + '.')).sort()
     return keys.length ? masks.get(keys[0] as string) : undefined
@@ -175,6 +180,14 @@ export function maskUrl(item: CoverItem, slim: boolean, side?: string): string |
     masks.get(other) ??
     anySide(other)
   )
+}
+
+export function maskUrl(item: CoverItem, slim: boolean, side?: string): string | undefined {
+  return pickMask(maskMap(item.masks), slim, side)
+}
+
+export function maskAsset(item: CoverItem, slim: boolean, side?: string): string | undefined {
+  return pickMask(maskMap(item.maskAssets), slim, side)
 }
 
 

@@ -5,24 +5,24 @@ import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { contentWidthCss } from './scripts/content-width-css.mjs'
 import { oldWebKitCss } from './scripts/old-webkit-css.mjs'
-import { devCosmeticModels } from './scripts/dev-cosmetic-models.mjs'
+import { devCosmeticModels, localCosmetics } from './scripts/dev-cosmetic-models.mjs'
 
-// A checkout without the media files must still build: these flags let the frontend
-// drop what is missing instead of hitting 404s.
-// Where the big media (music, wallpaper clips, the Arcania page) comes from is one switch, MEDIA_REMOTE:
-//  - unset (default): media/ rides inside the build under /media/, as the files rode in public/ before. The
-//    player loses nothing while the objects are not on the CDN yet;
-//  - MEDIA_REMOTE=1 (the release build, once `bun scripts/check-media-remote.mjs` has passed): media/ stays out
-//    of the build, and the core downloads each file once, by hash (media/manifest.json, scripts/media.mjs,
-//    src-tauri/src/engine/core/media.rs). The same variable switches the core: docs/MEDIA.md.
-// The dev server serves media/ under /media/ for the browser preview in both cases.
+                                                                                    
+                                                
+                                                                                                         
+                                                                                                            
+                                                                    
+                                                                                                                
+                                                                                                           
+                                                                                              
+                                                                                    
 const mediaRemote = process.env.MEDIA_REMOTE === '1'
 const mediaFile = (p: string) => fileURLToPath(new URL('media/' + p, import.meta.url))
 const bundledVideos = ['bg1', 'bg2', 'bg3', 'bg4'].filter((id) => existsSync(mediaFile('bg/' + id + '.mp4')))
 const hasBundledMusic = existsSync(mediaFile('music/01-starlight-city.mp3'))
 
-/// Build only: media/ goes into the build under /media/ (not the manifest: the core has it compiled in). Skipped
-/// for a MEDIA_REMOTE build, where the whole point is that the installer does not carry these files.
+                                                                                                                 
+                                                                                                     
 function bundledMedia(): Plugin {
   let out = ''
   return {
@@ -41,7 +41,7 @@ function bundledMedia(): Plugin {
   }
 }
 
-/// Dev only: /media/<path> from the media/ folder, the same names the core resolves through the manifest.
+                                                                                                          
 function devMedia(): Plugin {
   return {
     name: 'dev-media',
@@ -69,10 +69,10 @@ const MIME: Record<string, string> = {
 }
 
 export default defineConfig(({ mode }) => {
-  // Тестовая Милли (milli-server): адрес и токен только из .env.local, в сборку не попадают.
+                                                                                             
   const env = loadEnv(mode, process.cwd(), 'MILLI_TEST_')
   return {
-  plugins: [react(), oldWebKitCss(), devCosmeticModels(), devMedia(), bundledMedia()],
+  plugins: [react(), oldWebKitCss(), devCosmeticModels(), localCosmetics(), devMedia(), bundledMedia()],
   css: { postcss: { plugins: [contentWidthCss()] } },
   clearScreen: false,
   define: {
@@ -85,11 +85,11 @@ export default defineConfig(({ mode }) => {
     strictPort: true,
     host: '127.0.0.1',
     watch: { ignored: ['**/src-tauri/**', '**/*.png', '**/*.jpg', '**/*.jpeg', '**/*.webp'] },
-    // Фронт в обычном браузере против прод-API (без Rust, без Docker).
-    // Прод не отдаёт CORS для localhost, поэтому ходим через этот прокси:
-    // в консоли страницы один раз localStorage.setItem('m-api', '/papi/v2').
-    // Телеметрию и heartbeat глушим — локальный запуск не должен попадать
-    // в онлайн лаунчера в админке. Подробно — docs/LOCAL-DEV.md.
+                                                                       
+                                                                          
+                                                                             
+                                                                          
+                                                                 
     proxy: {
       ...(env.MILLI_TEST_URL
         ? {
@@ -101,19 +101,19 @@ export default defineConfig(({ mode }) => {
             },
           }
         : {}),
-      // Website screens (src/lib/remoteUi.ts) from a local epoch-web dev server; set m-ui-base to change.
+                                                                                                          
       '/mlu-site': {
         target: process.env.MLU_SITE || 'http://127.0.0.1:3037',
         changeOrigin: true,
         rewrite: (p: string) => p.replace(/^\/mlu-site/, ''),
       },
       '/papi': {
-        target: 'https://api.epoch.net',
+        target: 'https://api.cheesestd.xyz',
         changeOrigin: true,
         secure: true,
         rewrite: (p) => p.replace(/^\/papi/, ''),
         bypass: (req, res) => {
-          if (/\/launcher\/(telemetry|heartbeat)/.test(req.url || '') && res) {
+          if (process.env.EPOCH_DEV_TELEMETRY !== '1' && /\/launcher\/(telemetry|heartbeat)/.test(req.url || '') && res) {
             res.statusCode = 204
             res.end()
             return false
@@ -123,12 +123,12 @@ export default defineConfig(({ mode }) => {
       },
     },
   },
-  // The x64 bundle starts on macOS 10.13, whose WKWebView can be as old as Safari 13:
-  // newer syntax there is a parse error and the window stays blank.
+                                                                                      
+                                                                    
   build: {
     target: ['es2020', 'safari13'],
-    // Звонки (state/call + lib/call/*) нужны с первого кадра, но входной файл не их дом: отдельный стартовый чанк,
-    // как было, пока PartyHost не стал ленивым и сборщик не втянул звонки в index (бюджет index — scripts/check-startup-budget.mjs).
+                                                                                                                   
+                                                                                                                                     
     rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'call', test: /src[\\/](state[\\/]call|lib[\\/]call[\\/])/ }] } } },
   },
   }

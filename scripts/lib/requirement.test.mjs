@@ -6,7 +6,7 @@ import { identifierRequirement } from './requirement.mjs'
 const here = dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'))
 const tauriDir = resolve(here, '..', '..', 'src-tauri')
 
-/** Expected bytes are what `csreq -r '=identifier "<id>"' -b` writes on macOS 14 and 26. */
+                                                                                            
 describe('identifierRequirement', () => {
   const cases = [
     ['a', 'fade0c000000001800000001000000020000000161000000', 'короткий хвост добивается нулями до слова'],
@@ -26,11 +26,11 @@ describe('identifierRequirement', () => {
   })
 })
 
-/**
- * The pin that matters: macOS keeps the microphone permission against these
- * exact bytes. A different identifier is a different app to the system, and
- * every player is asked for the microphone again.
- */
+   
+                                                                            
+                                                                            
+                                                  
+   
 test('требование подписи лаунчера не меняется от сборки к сборке', () => {
   const { identifier } = JSON.parse(readFileSync(join(tauriDir, 'tauri.conf.json'), 'utf8'))
   expect(identifierRequirement(identifier).toString('hex')).toBe(

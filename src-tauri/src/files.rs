@@ -334,7 +334,7 @@ fn linked_key(path: &Path, _meta: &fs::Metadata) -> Option<(u64, u64)> {
         GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION,
     };
     let file = fs::File::open(path).ok()?;
-    // SAFETY: a zeroed BY_HANDLE_FILE_INFORMATION is a valid value of a plain C struct.
+                                                                                        
     let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
     let ok = unsafe { GetFileInformationByHandle(file.as_raw_handle() as _, &mut info) };
     if ok == 0 || info.nNumberOfLinks < 2 {

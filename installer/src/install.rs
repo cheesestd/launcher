@@ -1,6 +1,6 @@
-// Downloads the launcher installer and runs it. Only talks to the hosts in the allow-list in manifest.rs
-// (GitHub Releases and launcher-storage.epoch.net). Plain GET requests, nothing about you is sent.
-// The downloaded file runs only after the Epoch signature check passes. Writes to its own work folder and deletes it at the end.
+                                                                                                         
+                                                                                                   
+                                                                                                                                 
 use std::fs::File;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -27,11 +27,11 @@ const PARALLEL_PARTS: u64 = 4;
 const PARALLEL_MIN_BYTES: u64 = 4 * 1024 * 1024;
 const PART_BUFFER: usize = 256 * 1024;
 
-/// Not %TEMP%: that path comes from TMP/TEMP in the environment, and whoever
-/// starts the stub (a browser, a messenger) controls it — a world-writable
-/// folder there would let a neighbour swap the installer between the signature
-/// check and the launch. %LOCALAPPDATA% is ours, and rules that forbid running
-/// executables out of %TEMP% do not fire on it either.
+                                                                             
+                                                                           
+                                                                               
+                                                                               
+                                                       
 #[cfg(windows)]
 fn base_dir() -> PathBuf {
     match std::env::var_os("LOCALAPPDATA") {
@@ -40,8 +40,8 @@ fn base_dir() -> PathBuf {
     }
 }
 
-/// Same reasoning as on Windows, and /tmp is the worse case of it: shared by
-/// every account on the machine.
+                                                                             
+                                 
 #[cfg(unix)]
 fn base_dir() -> PathBuf {
     let home = home_dir().ok();
@@ -64,8 +64,8 @@ pub fn home_dir() -> Result<PathBuf, String> {
         .ok_or_else(|| "не найдена домашняя папка: переменная HOME пуста".to_string())
 }
 
-/// The file the manifest points at for this platform: an NSIS installer, an
-/// AppImage or a packed .app.
+                                                                            
+                              
 #[cfg(windows)]
 pub const PAYLOAD_NAME: &str = "epoch-launcher-setup.exe";
 #[cfg(target_os = "linux")]
@@ -73,8 +73,8 @@ pub const PAYLOAD_NAME: &str = "epoch-launcher.AppImage";
 #[cfg(target_os = "macos")]
 pub const PAYLOAD_NAME: &str = "epoch-launcher.app.tar.gz";
 
-/// Removes the working directory on every path out, including the error ones:
-/// a half-downloaded installer left behind is what an antivirus reports.
+                                                                              
+                                                                         
 pub struct Workspace(PathBuf);
 
 impl Workspace {
@@ -82,7 +82,7 @@ impl Workspace {
         static SEQ: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
         let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let dir = base_dir().join(format!("{}{}", own_prefix(), seq));
-        // Deletes only our own work folder epoch-setup-<process id> inside the installer directory.
+                                                                                                    
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).map_err(|e| format!("не создать рабочую папку: {}", e))?;
         Ok(Self(dir))
@@ -107,8 +107,8 @@ fn own_prefix() -> String {
     format!("epoch-setup-{}-", std::process::id())
 }
 
-/// Closing the window kills the process before Drop runs, so leftovers from an
-/// aborted run are swept on the next start rather than trusted to unwinding.
+                                                                               
+                                                                             
 pub fn sweep_stale() {
     let Ok(entries) = std::fs::read_dir(base_dir()) else {
         return;
@@ -119,29 +119,29 @@ pub fn sweep_stale() {
         if !name.starts_with("epoch-setup-") || name.starts_with(&mine) {
             continue;
         }
-        // The folder is shared by every session of one user, the mutex is not:
-        // a fresh folder may belong to a live installer in another session.
+                                                                               
+                                                                            
         let fresh = entry
             .metadata()
             .and_then(|m| m.modified())
             .map(|t| t.elapsed().map(|age| age < STALE_AFTER).unwrap_or(true))
             .unwrap_or(false);
         if !fresh {
-            // Deletes old epoch-setup-* folders left by interrupted runs. Folders with other names are left alone.
+                                                                                                                   
             let _ = std::fs::remove_dir_all(entry.path());
         }
     }
 }
 
-/// The lock a second copy trips over: two installers would race over the same
-/// working files and hand the same app to two unpackers at once.
+                                                                              
+                                                                 
 #[cfg(unix)]
 pub struct Lock(PathBuf);
 
 #[cfg(unix)]
 impl Drop for Lock {
     fn drop(&mut self) {
-        // Removes our own lock file setup.lock.
+                                                
         let _ = std::fs::remove_file(&self.0);
     }
 }
@@ -153,8 +153,8 @@ pub enum Instance {
     Unknown,
 }
 
-/// A lock file that could not be taken at all is not a second copy: refusing to
-/// start there would look like the installer doing nothing.
+                                                                                
+                                                            
 #[cfg(unix)]
 pub fn single_instance() -> Instance {
     let dir = base_dir();
@@ -166,8 +166,8 @@ pub fn single_instance() -> Instance {
         match std::fs::OpenOptions::new().write(true).create_new(true).open(&path) {
             Ok(_) => return Instance::Held(Lock(path)),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-                // A killed run leaves the file behind, and only a fresh one
-                // really means another installer is working right now.
+                                                                            
+                                                                       
                 let fresh = std::fs::metadata(&path)
                     .and_then(|meta| meta.modified())
                     .map(|time| time.elapsed().map(|age| age < STALE_AFTER).unwrap_or(true))
@@ -185,22 +185,22 @@ pub fn single_instance() -> Instance {
     Instance::Unknown
 }
 
-// HTTP client: User-Agent EpochLauncherSetup/1, no cookies, no logins. Redirects are off, we follow them ourselves.
+                                                                                                                    
 pub fn client() -> Result<Client, String> {
     Client::builder()
         .user_agent("EpochLauncherSetup/1")
         .connect_timeout(Duration::from_secs(15))
-        // The blocking client only has a whole-request timeout, and its default
-        // of 30 seconds would not cover half the installer. Generous enough for
-        // a slow mobile connection.
+                                                                                
+                                                                                
+                                    
         .timeout(Duration::from_secs(7200))
         .redirect(reqwest::redirect::Policy::none())
         .build()
         .map_err(|e| format!("не поднять сетевой клиент: {}", e))
 }
 
-/// reqwest's Display stops at "error sending request"; the reason that tells a
-/// certificate swap from a reset or a DNS failure lives further down source().
+                                                                               
+                                                                               
 fn network_error(e: &(dyn std::error::Error + 'static)) -> String {
     let mut parts = vec![e.to_string()];
     let mut cause = e.source();
@@ -227,15 +227,15 @@ fn network_error(e: &(dyn std::error::Error + 'static)) -> String {
     format!("{}{}", detail, hint)
 }
 
-/// Redirects are followed by hand so that every hop, not just the first, is
-/// checked against the host list.
+                                                                            
+                                  
 fn fetch(client: &Client, url: &str, limit: u64, fresh: bool) -> Result<Response, String> {
     fetch_range(client, url, limit, fresh, None).map(|(response, _)| response)
 }
 
-/// Returns the response and the URL it finally came from, so a parallel
-/// download can reuse the already-checked address instead of walking the
-/// redirect chain again for every part.
+                                                                        
+                                                                         
+                                        
 fn fetch_range(
     client: &Client,
     url: &str,
@@ -252,7 +252,7 @@ fn fetch_range(
         if let Some((from, to)) = range {
             request = request.header(RANGE, format!("bytes={}-{}", from, to));
         }
-        // The request goes to an already checked address. Only the Cache-Control and Range headers are set, nothing about the user.
+                                                                                                                                    
         let response = request
             .send()
             .map_err(|e| format!("не достучаться до {}: {}", current, network_error(&e.without_url())))?;
@@ -277,9 +277,9 @@ fn fetch_range(
     Err("слишком много перенаправлений".into())
 }
 
-/// Asks for one byte to learn the size and whether the server serves ranges at
-/// all — a HEAD would be cheaper, but caches in front of the storage answer it
-/// inconsistently.
+                                                                               
+                                                                               
+                   
 fn probe(client: &Client, url: &str) -> Option<(url::Url, u64)> {
     let (response, resolved) = fetch_range(client, url, MAX_INSTALLER_BYTES, false, Some((0, 0))).ok()?;
     if response.status() != StatusCode::PARTIAL_CONTENT {
@@ -301,9 +301,9 @@ fn probe(client: &Client, url: &str) -> Option<(url::Url, u64)> {
     Some((resolved, total))
 }
 
-/// Split out because this is the security-critical half of following a
-/// redirect: a protocol-relative or absolute Location must land back on the
-/// host list, not just the first URL of the chain.
+                                                                       
+                                                                            
+                                                   
 fn next_hop(current: &url::Url, location: &str) -> Result<url::Url, String> {
     let next = current
         .join(location)
@@ -311,7 +311,7 @@ fn next_hop(current: &url::Url, location: &str) -> Result<url::Url, String> {
     manifest::check_url(next.as_str())
 }
 
-// Version list: try the URLs from MANIFEST_URLS one by one, read at most 64 KB of the answer.
+                                                                                              
 pub fn fetch_build(client: &Client) -> Result<Build, String> {
     first_valid_manifest(manifest::MANIFEST_URLS, |url| {
         let mut body = String::new();
@@ -329,17 +329,17 @@ fn first_valid_manifest(urls: &[&str], mut read: impl FnMut(&str) -> Result<Stri
         let attempt = read(url).and_then(|body| manifest::parse(&body));
         match attempt {
             Ok(build) => return Ok(build),
-            // Every reason, not just the last one: the first is usually the
-            // real cause and the last one is about the fallback mirror.
+                                                                            
+                                                                        
             Err(e) => failures.push(format!("{}: {}", url.split('?').next().unwrap_or(url), e)),
         }
     }
     Err(if failures.is_empty() { "нет ни одного источника".into() } else { failures.join("; ") })
 }
 
-/// The build from its main source, then from the mirror. A file counts only
-/// once its signature checks out, so a source that serves other bytes is just a
-/// failed source.
+                                                                            
+                                                                                
+                  
 pub fn download_verified(
     client: &Client,
     build: &Build,
@@ -351,7 +351,7 @@ pub fn download_verified(
         match download(client, url, dest, &mut report).and_then(|()| verify(dest, &build.signature)) {
             Ok(()) => return Ok(()),
             Err(e) => {
-                // The file failed the signature check or the download is incomplete: delete it.
+                                                                                                
                 let _ = std::fs::remove_file(dest);
                 failures.push(format!("{}: {}", url.split('?').next().unwrap_or(url), e));
             }
@@ -366,9 +366,9 @@ pub fn download(
     dest: &Path,
     mut report: impl FnMut(u64, Option<u64>),
 ) -> Result<(), String> {
-    // The fast path is tried once: either it finishes in seconds, or the server
-    // serves no ranges and the plain sequential download takes over with its own
-    // retries.
+                                                                                
+                                                                                 
+               
     if let Some((resolved, total)) = probe(client, url).filter(|(_, total)| *total >= PARALLEL_MIN_BYTES) {
         match download_parts(client, &resolved, dest, total, &mut report) {
             Ok(()) => return Ok(()),
@@ -431,8 +431,8 @@ fn download_parts(
             let (from, to) = (*from, *to);
             let (file, done, finished, failures) = (&file, &done, &finished, &failures);
             scope.spawn(move || {
-                // Counted even on a panic: otherwise the reporting loop below
-                // would wait forever for a thread that is already gone.
+                                                                              
+                                                                        
                 struct Tally<'a>(&'a AtomicUsize);
                 impl Drop for Tally<'_> {
                     fn drop(&mut self) {
@@ -534,7 +534,7 @@ fn download_once(
     Ok(())
 }
 
-// The key and the signature come as base64. It is the minisign signature text, not hidden data.
+                                                                                                
 fn decode_text(value: &str) -> Result<String, String> {
     let raw = base64::engine::general_purpose::STANDARD
         .decode(value.trim())
@@ -555,11 +555,11 @@ fn open_locked(file: &Path) -> std::io::Result<File> {
     }
 }
 
-/// Reads through a handle opened with writes and deletes denied, so the bytes
-/// checked are the bytes on disk at that moment. The handle is closed before the
-/// launch on purpose: holding it sends the antivirus check of the new file down
-/// a slow path and turns a three-second install into a four-minute one.
-// Signature check: the public key from manifest.rs against the file. If it does not match, the installer does not run.
+                                                                              
+                                                                                 
+                                                                                
+                                                                        
+                                                                                                                       
 pub fn verify(file: &Path, signature: &str) -> Result<(), String> {
     let mut handle = open_locked(file).map_err(|e| format!("не открыть скачанный установщик: {}", e))?;
     let key = PublicKey::decode(decode_text(manifest::PUBKEY)?.trim())
@@ -572,16 +572,16 @@ pub fn verify(file: &Path, signature: &str) -> Result<(), String> {
         .map_err(|_| "подпись установщика не сошлась".to_string())
 }
 
-/// /S installs without questions, /R starts the launcher afterwards. The NSIS
-/// bundle is built in currentUser mode, so neither step asks for administrator
-/// rights — with a per-machine bundle a silent install would fail silently.
+                                                                              
+                                                                               
+                                                                            
 #[cfg(windows)]
 pub fn run_installer(file: &Path, cwd: &Path) -> Result<(), String> {
-    // Runs the downloaded NSIS installer with /S (silent) and /R (open the launcher after). Only a file with a valid signature gets here.
+                                                                                                                                          
     let status = Command::new(file)
         .args(["/S", "/R"])
-        // Otherwise the child inherits the Downloads folder, where any site can
-        // drop a dll under a name the installer looks for.
+                                                                                
+                                                           
         .current_dir(cwd)
         .status()
         .map_err(|e| format!("установщик не запустился: {}", e))?;
@@ -613,8 +613,8 @@ mod tests {
         assert!(failed.contains("github.com") && failed.contains("install.json") && failed.contains("401"));
     }
 
-    /// Sabotage check: if next_hop stops checking the host, this is the case
-    /// that fails.
+                                                                             
+                   
     #[test]
     fn redirect_verdicts() {
         let start = url::Url::parse("https://launcher-storage.epoch.net/1.0.9/x/a-setup.exe").expect("адрес");
@@ -660,7 +660,7 @@ mod tests {
         texts.iter().rev().fold(None, |inner, text| Some(Layer(text, inner.map(Box::new)))).expect("цепочка")
     }
 
-    /// Sabotage check: drop the source() walk and every case loses its cause.
+                                                                              
     #[test]
     fn network_error_keeps_the_cause() {
         let cases: &[(&[&'static str], &str, &str)] = &[
@@ -701,9 +701,9 @@ mod tests {
         );
     }
 
-    /// Pins the one thing unit tests cannot: that the artifact the release
-    /// pipeline publishes really validates against the key baked into the stub.
-    /// The stub cannot be fixed by an update, so a mismatch here is fatal.
+                                                                           
+                                                                                
+                                                                           
     #[test]
     #[ignore = "goes over the network: run by hand"]
     fn live_build_matches_embedded_key() {

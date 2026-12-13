@@ -1,13 +1,13 @@
 import { closeSync, fstatSync, openSync, readSync, writeSync } from 'node:fs'
 
-/**
- * A .dmg is not just a filesystem with the right extension: Finder hands the
- * file to DiskImageMounter, which looks for the trailing UDIF `koly` block and
- * does nothing at all — no error, no "damaged" — when it is missing.
- *
- * Offsets come from UDIFResourceFile: the struct is packed and big-endian on
- * disk, so they are literal byte positions inside the last 512 bytes.
- */
+   
+                                                                             
+                                                                               
+                                                                     
+  
+                                                                             
+                                                                      
+   
 export const UDIF_TRAILER_SIZE = 512
 
 const XML_OFFSET = 216
@@ -45,12 +45,12 @@ export function readUdifTrailer(read, size) {
   return { version, sectors, xmlLength }
 }
 
-/**
- * `dmg` fills the sector count only for images that carry an Apple partition
- * map, and leaves it zero for a plain filesystem — a field macOS reads to size
- * the device. The trailer is not covered by any checksum in the image (those
- * live per block in the plan), so the correct value is written in afterwards.
- */
+   
+                                                                             
+                                                                               
+                                                                             
+                                                                              
+   
 export function writeSectorCount(path, sectors) {
   if (!Number.isInteger(sectors) || sectors <= 0) throw new Error(`число секторов ${sectors} — не размер образа`)
   const fd = openSync(path, 'r+')

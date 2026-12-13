@@ -88,6 +88,8 @@
   --m-rarity-rare: var(--copper);
   --m-rarity-epic: var(--copper-light);
   --m-rarity-legendary: var(--brass);
+  --m-rarity-mythic: var(--copper);
+  --m-rarity-relic: var(--snow-2);
 
   --m-gold: var(--brass);
   --m-gold-ink: var(--text-on-brass);

@@ -1,5 +1,7 @@
 
 import { api, forgetSharedGets, hasEpochAccount } from './api'
+import { clearCosmeticAssets } from './cosmeticsAssets'
+import { dropCosmeticToken } from './cosmeticsApi'
 import { EPOCH_USER_KEY, useAccounts } from '../state/accounts'
 import { syncAuth } from '../state/auth'
 import { refreshPlayStats } from '../state/playStats'
@@ -62,6 +64,8 @@ export function enterApp(again = false) {
 
 function forgetSessionView() {
   forgetSharedGets()
+  clearCosmeticAssets()
+  dropCosmeticToken()
   EPOCH_PROFILE = null
   localStorage.removeItem(EPOCH_USER_KEY)
   

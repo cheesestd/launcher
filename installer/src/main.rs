@@ -1,6 +1,6 @@
-// Entry point of the small installer: finds the latest launcher version, downloads the installer,
-// checks the signature and runs it (Windows) or puts the app in place (macOS/Linux).
-// URLs are in manifest.rs, downloading is in install.rs. This file only has the order of the steps.
+                                                                                                  
+                                                                                     
+                                                                                                    
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod install;
@@ -26,15 +26,15 @@ const STUCK_COPY: &str = "Установщик Epoch Launcher уже запущ�
 
 #[cfg(windows)]
 fn main() {
-    // panic = "abort" and no console: without the hook a panic ended the process with nothing on screen
-    // (report of 14.11.2026, «the installer does absolutely nothing»). The hook still runs before the abort.
+                                                                                                        
+                                                                                                             
     std::panic::set_hook(Box::new(|info| {
         ui::fail(&format!("Установщик Epoch Launcher остановился из-за ошибки.\n\n{}\n\n{}", info, HELP));
     }));
     let lock = single_instance();
     if matches!(lock, Instance::AlreadyRunning) {
-        // The lock is held but no window answers: a copy that hung or is still starting. Saying so beats
-        // a click that does nothing at all.
+                                                                                                         
+                                            
         if !ui::raise_existing() {
             ui::fail(STUCK_COPY);
         }
@@ -63,14 +63,14 @@ fn main() {
             ui::fail(&format!("Не удалось установить Epoch Launcher.\n\n{}\n\n{}", reason, HELP));
             std::process::exit(1);
         }
-        // The window was closed before the work finished. Quietly, but not a success.
+                                                                                      
         None => std::process::exit(1),
     }
 }
 
-/// The same flow as on Windows, with the console for a window: on macOS and
-/// Linux the stub is started from a terminal by the bootstrap script, and a
-/// GUI toolkit would drag GTK or Cocoa into a file that must stay small.
+                                                                            
+                                                                            
+                                                                         
 #[cfg(unix)]
 fn main() {
     let lock = install::single_instance();
@@ -95,8 +95,8 @@ fn main() {
         let app = place::place(&payload, workspace.path())?;
 
         report.status(format!("Готово: {}", app.display()));
-        // The launcher is already installed by now, so a desktop that refuses to
-        // start it is a note, not a failed install.
+                                                                                 
+                                                    
         if let Err(reason) = place::launch(&app) {
             report.status(format!("Запустить не удалось ({}) — откройте Epoch Launcher вручную.", reason));
         }
@@ -122,21 +122,21 @@ struct InstanceLock(windows_sys::Win32::Foundation::HANDLE);
 #[cfg(windows)]
 impl Drop for InstanceLock {
     fn drop(&mut self) {
-        // Windows system call: close the mutex handle on exit.
+                                                               
         unsafe { windows_sys::Win32::Foundation::CloseHandle(self.0) };
     }
 }
 
-/// Two copies would race over the same temporary files and hand two installers
-/// to NSIS at once. A mutex that could not be created at all is not a second
-/// copy: refusing to start there would look like the installer doing nothing.
+                                                                               
+                                                                             
+                                                                              
 #[cfg(windows)]
 fn single_instance() -> Instance {
     use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS};
     use windows_sys::Win32::System::Threading::CreateMutexW;
 
     let name = ui::wide("Local\\EpochLauncherSetup");
-    // Windows system call: a named mutex, so two copies of the installer cannot run at once.
+                                                                                             
     let handle = unsafe { CreateMutexW(std::ptr::null(), 1, name.as_ptr()) };
     if handle.is_null() {
         return Instance::Unknown;

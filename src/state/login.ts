@@ -48,7 +48,7 @@ const idleLabel = (): string => t('Войти через аккаунт Epoch')
 
 
 
-const manualHint = (): string => t('Подтверди код на странице Epoch. Не открылась — зайди на epoch.net/auth/launcher и введи код там.')
+const manualHint = (): string => t('Подтверди код на странице Epoch. Не открылась — зайди на auth.cheesestd.xyz/launcher и введи код там.')
 
 export const useLogin = create<LoginState>((set) => ({
   webLabel: idleLabel(),
@@ -154,10 +154,21 @@ export async function copyUserCode() {
   showToast((await copyText(code)) ? t('Код скопирован: {code}', { code }) : t('Скопируй код вручную: {code}', { code }), code ? undefined : 'error')
 }
 
-export async function startWebLogin(reopen = false) {
+function openAuthPage(url: string, register: boolean) {
+  if (!register) return openUrlAnywhere(withInviteRef(url))
+  try {
+    const target = new URL(url)
+    target.searchParams.set('register', '1')
+    return openUrlAnywhere(withInviteRef(target.toString()))
+  } catch {
+    return openUrlAnywhere(withInviteRef(url))
+  }
+}
+
+export async function startWebLogin(reopen = false, register = false) {
   const s = useLogin.getState()
   if (s.webBusy) {
-    if (reopen && s.verifyUrl) openUrlAnywhere(s.verifyUrl)
+    if (reopen && s.verifyUrl) openAuthPage(s.verifyUrl, register)
     return
   }
   if (!hasTauri()) {
@@ -196,7 +207,7 @@ export async function startWebLogin(reopen = false) {
     hintShown: true,
     hintText: manualHint(),
   })
-  openUrlAnywhere(withInviteRef(init.verifyUrl))
+  openAuthPage(init.verifyUrl, register)
   void copyText(init.userCode).then((copied) => {
     if (!copied || useLogin.getState().userCode !== init.userCode) return
     useLogin.getState().set({ hintText: t('Код скопирован. {hint}', { hint: manualHint() }) })

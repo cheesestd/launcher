@@ -32,8 +32,8 @@ function image(descriptors) {
   return { path, dir }
 }
 
-// Каждая строка закреплена тем, что образ с таким именем монтируется не туда,
-// куда указывает ссылка на фон внутри .DS_Store, и окно теряет оформление.
+                                                                              
+                                                                           
 describe('assertVolumeName', () => {
   test('имя во всех дескрипторах совпадает — пропускает', () => {
     const { path, dir } = image([descriptor(1, 'Epoch Launcher 1.0.97 ARM')])

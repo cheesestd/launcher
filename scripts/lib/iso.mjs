@@ -1,13 +1,13 @@
 import { closeSync, fstatSync, openSync, readSync } from 'node:fs'
 
-/**
- * The name macOS shows for a mounted image comes from the volume descriptors of
- * ISO9660, and there is more than one of them: Joliet keeps its own copy of the
- * name, cut to 16 characters, and it is the copy the system prefers. A name that
- * differs between descriptors quietly becomes a different mount point, and the
- * background reference inside .DS_Store — an alias bound to /Volumes/<name> —
- * stops resolving.
- */
+   
+                                                                                
+                                                                                
+                                                                                 
+                                                                               
+                                                                              
+                   
+   
 const SECTOR_SIZE = 2048
 const FIRST_DESCRIPTOR = 16
 const MAX_DESCRIPTORS = 16

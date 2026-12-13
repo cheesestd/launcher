@@ -26,6 +26,10 @@ export function bgAnimOn(): boolean {
   return readBool(readPref('m-anim-bg', '1'))
 }
 
+export function msCapeOn(): boolean {
+  return readBool(readPref('m-ms-cape', '1'))
+}
+
 
 export function tabTransitionMs(): number {
   const stored = readPref('m-tab-ms', '')
@@ -51,10 +55,12 @@ export function perfMode(): PerfMode {
 interface ViewPrefsState {
   charAnim: boolean
   bgAnim: boolean
+  msCape: boolean
   tabMs: number
   perf: PerfMode
   setCharAnim: (v: boolean) => void
   setBgAnim: (v: boolean) => void
+  setMsCape: (v: boolean) => void
   setTabMs: (v: number) => void
   setPerf: (v: PerfMode) => void
 }
@@ -71,6 +77,7 @@ applyTabMs(tabTransitionMs())
 export const useViewPrefs = create<ViewPrefsState>((set) => ({
   charAnim: charAnimOn(),
   bgAnim: bgAnimOn(),
+  msCape: msCapeOn(),
   tabMs: tabTransitionMs(),
   perf: perfMode(),
   setCharAnim: (v) => {
@@ -81,6 +88,11 @@ export const useViewPrefs = create<ViewPrefsState>((set) => ({
   setBgAnim: (v) => {
     writePref('m-anim-bg', v ? '1' : '0')
     set({ bgAnim: v })
+    notify()
+  },
+  setMsCape: (v) => {
+    writePref('m-ms-cape', v ? '1' : '0')
+    set({ msCape: v })
     notify()
   },
   setTabMs: (v) => {

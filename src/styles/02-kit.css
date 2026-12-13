@@ -19,6 +19,7 @@
   --m-rarity-common:hsl(200 6% 62%); --m-rarity-uncommon:hsl(110 52% 52%);
   --m-rarity-rare:hsl(212 78% 60%); --m-rarity-epic:hsl(280 62% 63%);
   --m-rarity-legendary:hsl(42 88% 58%);
+  --m-rarity-mythic:hsl(352 76% 60%); --m-rarity-relic:hsl(45 20% 88%);
   --m-r-mini:8px; --m-r-ctl:12px; --m-r-md:16px; --m-r-card:14px; --m-r-pill:999px;
   --m-shadow-md:0 8px 24px -8px rgba(0,0,0,.28); --m-shadow-lg:0 20px 48px -16px rgba(0,0,0,.45);
   --m-t-fast:120ms; --m-t-base:200ms; --m-t-slow:300ms;
@@ -26,8 +27,8 @@
   --m-ease-out:cubic-bezier(.16,1,.3,1); --m-ease-move:cubic-bezier(.32,.72,0,1);
   
   --m-ease-smooth:cubic-bezier(.22,1,.36,1);
-  --m-font:'Geist',system-ui,-apple-system,sans-serif;
-  --m-font-brand:'Unbounded','Geist',sans-serif;
+  --m-font:'Geist','Manrope',system-ui,-apple-system,sans-serif;
+  --m-font-brand:'Unbounded','Manrope','Geist',sans-serif;
   --m-mono:ui-monospace,'SF Mono',Menlo,monospace;
   color-scheme:dark;
 }
@@ -45,8 +46,8 @@
 
 :root:lang(ur){--m-font-script:'Segoe UI','Geeza Pro','Noto Sans Arabic','Noto Naskh Arabic','Noto Nastaliq Urdu'}
 :root:is(:lang(zh),:lang(ja),:lang(ko),:lang(hi),:lang(bn),:lang(te),:lang(ar),:lang(ur)){
-  --m-font:'Geist',var(--m-font-script),system-ui,-apple-system,sans-serif;
-  --m-font-brand:'Unbounded','Geist',var(--m-font-script),sans-serif;
+  --m-font:'Geist','Manrope',var(--m-font-script),system-ui,-apple-system,sans-serif;
+  --m-font-brand:'Unbounded','Manrope','Geist',var(--m-font-script),sans-serif;
 }
 :where(:root[dir='rtl']) svg:where(:has(> use[href='#i-chev-l'],> use[href='#i-chev-r'],> use[href='#i-arrow-l'],> use[href='#i-arrow-r'])){scale:-1 1}
 

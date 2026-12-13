@@ -1,10 +1,10 @@
 import postcss from 'postcss'
 
-// The Intel bundle runs on macOS 10.13-11, whose system WebKit (Safari 13-14.1)
-// knows neither color-mix() (Safari 16.2) nor aspect-ratio (Safari 15). A
-// color-mix() inside var() is accepted at parse time and fails at computed time,
-// so a plain fallback declaration placed before it is lost: the fallback has to
-// live in an @supports block that modern engines skip entirely.
+                                                                                
+                                                                          
+                                                                                 
+                                                                                
+                                                                
 export const NO_COLOR_MIX = 'not (color: color-mix(in srgb, red, red))'
 export const NO_ASPECT_RATIO = 'not (aspect-ratio: 1 / 1)'
 export const ASPECT_CARRIER = '--old-webkit-ar'
@@ -121,12 +121,12 @@ function mixPart(part) {
   return { colorText, p: pct === null ? null : Number(pct) / 100 }
 }
 
-/**
- * CSS Color 5 color-mix() in srgb: premultiplied alpha, percentages normalised,
- * a sum under 100% fades the result. `resolve` turns an operand's text into a
- * concrete color; an operand it cannot resolve (a tint set per element) takes
- * the other operand's color, so the base surface survives without the tint.
- */
+   
+                                                                                
+                                                                              
+                                                                              
+                                                                            
+   
 export function mixSrgb(args, resolve = (t) => t, onGuess = () => {}) {
   const parts = splitTop(args, ',')
   if (parts.length !== 3 || !/^in\s+srgb$/i.test(parts[0])) return null
@@ -176,11 +176,11 @@ function substituteVars(text, lookup, seen) {
   }
 }
 
-/**
- * Evaluates every color-mix() in `value`, innermost first. Variables are only
- * substituted inside color-mix(): elsewhere they keep working on old WebKit.
- * Returns null when any color-mix() cannot be computed statically.
- */
+   
+                                                                              
+                                                                             
+                                                                   
+   
 export function resolveColorMixes(value, lookup, seen = new Set(), onGuess = () => {}) {
   let out = value
   for (;;) {
@@ -194,7 +194,7 @@ export function resolveColorMixes(value, lookup, seen = new Set(), onGuess = () 
   }
 }
 
-/** `aspect-ratio` value → carrier text: "<w/h> w|h" or "none". */
+                                                                  
 export function aspectCarrier(value, decls) {
   const v = value.replace(/!important/i, '').trim().toLowerCase()
   const ratioText = v.replace(/\bauto\b/, '').trim()
@@ -226,18 +226,18 @@ function rootTokens(root, tokens = new Map()) {
   return tokens
 }
 
-/**
- * Adds old-WebKit fallbacks after every rule that uses color-mix() or
- * aspect-ratio. The original rules are left untouched, so engines that support
- * both features render exactly what they rendered before.
- */
+   
+                                                                      
+                                                                               
+                                                          
+   
 export function collectRootTokens(sources) {
   const tokens = new Map()
   for (const css of sources) rootTokens(postcss.parse(css), tokens)
   return tokens
 }
 
-/** `inherited` are :root tokens from the other stylesheets: a lazy chunk's CSS uses them without defining them. */
+                                                                                                                   
 export function lowerForOldWebKit(css, inherited = new Map()) {
   const root = postcss.parse(css)
   const tokens = rootTokens(root, new Map(inherited))

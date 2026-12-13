@@ -33,7 +33,7 @@ export interface UpdateInfo {
   install: () => Promise<void>
 }
 
-export const DOWNLOAD_PAGE = 'https://github.com/cheesestd/launcher/releases'
+export const DOWNLOAD_PAGE = 'https://cdn.cheesestd.xyz/launcher/'
 
 const FAILED_KEY = 'm-upd-failed'
 

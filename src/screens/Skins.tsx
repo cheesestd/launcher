@@ -1,21 +1,60 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Icon } from '../components/Icon'
-import { SkinStage3D } from '../components/character/SkinStage3D'
+import { SkinStage3D, type StageCosmetic } from '../components/character/SkinStage3D'
 import { FeedSection } from '../components/character/FeedSection'
 import { ItemGrid, ItemTile } from '../components/character/ItemTile'
+import { Outfits } from '../components/character/Outfits'
+import { FittingBar, type FitPiece } from '../components/character/FittingBar'
+import { WearShot } from '../components/character/WearShot'
+import { SectionBar, type Section } from '../components/character/Sections'
 import { SkinBody } from '../components/SkinBody'
 import { PixelField } from '../components/lobby/PixelField'
 import { hasTauri } from '../ipc/tauri'
 import { listTextures, pickTexture, saveTexture, setLocalSkin, setTextureSlim, type TextureEntry } from '../ipc/commands'
 import { hasEpochAccount } from '../lib/api'
-import { applyWardrobeItem, addToWardrobe, loadWardrobe, uploadTexture, type WardrobeItem } from '../lib/gameProfile'
+import {
+  ensureCosmeticToken,
+  loadServerEquipped,
+  loadServerOwned,
+  saveServerWardrobe,
+  serverCosmetics,
+} from '../lib/cosmeticsApi'
+import { applyWardrobeItem, addToWardrobe, loadWardrobe, uploadTexture, type WardrobeItem as StoredSkin } from '../lib/gameProfile'
 import { toPngBase64 } from '../lib/localLook'
 import { nickSkinUrl } from '../lib/characterStage'
 import { detectSlimFromUrl } from '../lib/skinArms'
 import { loadLookSkin } from '../lib/lobbySkin'
+import {
+  chipHas,
+  itemGlow,
+  itemGlowAsset,
+  itemPreview,
+  itemTexture,
+  itemTextureAsset,
+  loadWardrobeCatalog,
+  resolveMaskUrls,
+  wardrobeSections,
+  type WardrobeItem,
+} from '../lib/wardrobeCatalog'
+import { pieceCover } from '../lib/cosmeticCover'
+import { defaultVariant } from '../lib/cosmeticVariants'
+import {
+  addOutfit,
+  loadOutfits,
+  loadWorn,
+  OUTFITS_LIMIT,
+  removeOutfit,
+  renameOutfit,
+  sameLook,
+  saveOutfits,
+  saveWorn,
+  type Outfit,
+  type WornCosmetic,
+} from '../state/outfits'
+import { starredFirst, starredIds, toggleStar } from '../state/cosmeticStars'
 import { showToast } from '../state/ui'
 import { useT } from '../i18n'
-import { getAccount, useAccounts } from '../state/accounts'
+import { EPOCH_USER_KEY, getAccount, useAccounts } from '../state/accounts'
 import '../styles/pixel/character.css'
 
 interface StageSkin {
@@ -24,20 +63,107 @@ interface StageSkin {
 }
 
 type SkinArms = 'classic' | 'slim'
+type FeedSort = 'popular' | 'new'
+type SkinChip = 'all' | 'accounts' | 'mine' | 'wardrobe'
 
+const FIRST_PAGE = 24
+const PAGE = 24
+
+function LoadMore({ onMore }: { onMore: () => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const more = useRef(onMore)
+  more.current = onMore
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const box = el.closest('.ch-panel') as HTMLElement | null
+    const root = box && /(auto|scroll)/.test(getComputedStyle(box).overflowY) ? box : null
+    const cut = Math.ceil((root ? root.clientHeight : window.innerHeight) / 2)
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) more.current()
+      },
+      { root, rootMargin: '-' + cut + 'px 0px 600px 0px' },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+  return <div ref={ref} className="ch-tail" aria-hidden="true" />
+}
+
+function cosmeticSign(slot: string): string {
+  if (slot === 'EMOTE') return 'i-smile'
+  if (slot === 'EFFECT') return 'i-zap'
+  if (slot === 'PET') return 'i-paw'
+  if (slot === 'HAT' || slot === 'HEAD' || slot === 'EARS') return 'i-hat'
+  if (slot === 'WINGS' || slot === 'BACK' || slot === 'CAPE') return 'i-wings'
+  return 'i-shirt'
+}
+
+function CosmeticArt({ item, variant, className }: { item: WardrobeItem; variant?: string | null; className?: string }) {
+  const src = itemPreview(item, variant)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => setFailed(false), [src])
+  if (!src || failed) {
+    return (
+      <span className="cosmetic-sign">
+        <Icon id={cosmeticSign(item.slot)} />
+      </span>
+    )
+  }
+  return (
+    <img
+      className={className}
+      src={src}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      onError={() => setFailed(true)}
+      style={{ maxWidth: '100%', maxHeight: '100%', imageRendering: 'pixelated' }}
+    />
+  )
+}
+
+const OUTFIT_YAW = [-0.9, 0.7, -0.35, 1.0, -0.6, 0.35]
+const OUTFIT_TONE = [
+  'var(--m-rarity-rare)',
+  'var(--m-rarity-epic)',
+  'var(--m-rarity-legendary)',
+  'var(--m-accent)',
+  'var(--m-rarity-mythic)',
+  'var(--m-rarity-uncommon)',
+]
 
 export function Skins({ on }: { on: boolean }) {
   const t = useT()
   const { list, active } = useAccounts()
   const acc = getAccount()
+  const accountId = active || acc?.id || 'guest'
+  const epochUserId = localStorage.getItem(EPOCH_USER_KEY) || ''
   const [stage, setStage] = useState<StageSkin | null>(null)
   const [picked, setPicked] = useState<string>('')
   const [query, setQuery] = useState('')
+  const [skinChip, setSkinChip] = useState<SkinChip>('all')
+  const [cosmeticQuery, setCosmeticQuery] = useState('')
+  const [feedSort, setFeedSort] = useState<FeedSort>('popular')
+  const [section, setSection] = useState('looks')
+  const [chipBy, setChipBy] = useState<Record<string, string>>({})
+  const [shownBy, setShownBy] = useState<Record<string, number>>({})
+  const [stars, setStars] = useState<string[]>(() => starredIds())
   const [mySkins, setMySkins] = useState<TextureEntry[]>([])
-  const [wardrobe, setWardrobe] = useState<WardrobeItem[]>([])
+  const [wardrobe, setWardrobe] = useState<StoredSkin[]>([])
   const [uploadOpen, setUploadOpen] = useState(false)
   const [uploadArms, setUploadArms] = useState<SkinArms | null>(null)
+  const [catalog, setCatalog] = useState<WardrobeItem[]>([])
+  const [catalogFailed, setCatalogFailed] = useState(false)
+  const [worn, setWorn] = useState<WornCosmetic[]>(() => loadWorn(accountId))
+  const [owned, setOwned] = useState<Set<string>>(() => new Set())
+  const [fitting, setFitting] = useState<WornCosmetic[]>([])
+  const [outfits, setOutfits] = useState<Outfit[]>(() => loadOutfits(accountId))
+  const [outfitBusy, setOutfitBusy] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const spyQuiet = useRef(0)
 
   useEffect(() => {
     void listTextures('skins')
@@ -49,7 +175,85 @@ export function Skins({ on }: { on: boolean }) {
   }, [])
 
   useEffect(() => {
-    if (!acc?.nick) return
+    let alive = true
+    void loadWardrobeCatalog()
+      .then((items) => {
+        if (alive) setCatalog(items)
+      })
+      .catch(() => {
+        if (alive) setCatalogFailed(true)
+      })
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  useEffect(() => {
+    const nextWorn = loadWorn(accountId)
+    const nextOutfits = loadOutfits(accountId)
+    setWorn(nextWorn)
+    setOutfits(nextOutfits)
+    saveWorn(accountId, nextWorn)
+    saveOutfits(accountId, nextOutfits)
+    if (!serverCosmetics() || !hasEpochAccount()) {
+      setOwned(new Set())
+      return
+    }
+
+    void ensureCosmeticToken()
+    if (!epochUserId) {
+      setOwned(new Set())
+      return
+    }
+
+    let alive = true
+    void loadServerOwned()
+      .then((answer) => {
+        if (!alive) return
+        const restricted = new Set(Object.keys(answer.variants || {}))
+        const flags = new Set<string>()
+        for (const id of answer.items || []) {
+          if (!restricted.has(id)) {
+            flags.add(id)
+            continue
+          }
+          for (const variant of answer.variants?.[id] || []) flags.add(id + '~' + variant)
+        }
+        setOwned(flags)
+      })
+      .catch(() => {
+        if (alive) setOwned(new Set())
+      })
+    void loadServerEquipped(epochUserId)
+      .then((players) => {
+        if (!alive) return
+        const list = (Object.values(players)[0] || []).map((entry) => ({
+          id: entry.id,
+          slot: entry.slot,
+          variant: entry.variant ?? undefined,
+        }))
+        setWorn(list)
+        saveWorn(accountId, list)
+      })
+      .catch(() => undefined)
+    return () => {
+      alive = false
+    }
+  }, [accountId, epochUserId])
+
+  useEffect(() => {
+    return () => {
+      void import('../lib/itemShot')
+        .then((module) => module.releaseItemShotEngine())
+        .catch(() => undefined)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!acc?.nick) {
+      setStage({ skin: nickSkinUrl('MHF_Steve'), slim: false })
+      return
+    }
     let alive = true
     void loadLookSkin(acc.nick, hasEpochAccount())
       .then((look) => {
@@ -66,6 +270,94 @@ export function Skins({ on }: { on: boolean }) {
       alive = false
     }
   }, [acc?.id, acc?.nick])
+
+  const isOwned = (item: WardrobeItem, variant?: string | null): boolean => {
+    if (!serverCosmetics()) return true
+    if (item.access === 'FREE') return true
+    if (!variant) {
+      if (owned.has(item.id)) return true
+      const prefix = item.id + '~'
+      for (const code of owned) {
+        if (code.startsWith(prefix)) return true
+      }
+      return false
+    }
+    return owned.has(item.id) || owned.has(item.id + '~' + variant)
+  }
+
+  const keepWorn = (next: WornCosmetic[]) => {
+    setWorn(next)
+    saveWorn(accountId, next)
+    if (!serverCosmetics() || !hasEpochAccount()) return
+    void saveServerWardrobe(
+      next.map((entry) => ({ id: entry.id, slot: entry.slot, variant: entry.variant ?? null })),
+    )
+      .then((answer) => {
+        if (!answer.ok) showToast(t('Не всё надето: часть вещей не открыта'), 'error')
+      })
+      .catch(() => showToast(t('Не удалось сохранить гардероб'), 'error'))
+  }
+
+  const keepOutfits = (next: Outfit[]) => {
+    setOutfits(next)
+    saveOutfits(accountId, next)
+  }
+
+  const byId = useMemo(() => new Map(catalog.map((item) => [item.id, item])), [catalog])
+  const wornItems = useMemo(
+    () =>
+      worn
+        .map((entry) => ({ worn: entry, item: byId.get(entry.id) }))
+        .filter((entry): entry is { worn: WornCosmetic; item: WardrobeItem } => !!entry.item && !entry.item.development),
+    [worn, byId],
+  )
+  const fittingItems = useMemo(
+    () =>
+      fitting
+        .map((entry) => ({ worn: entry, item: byId.get(entry.id) }))
+        .filter((entry): entry is { worn: WornCosmetic; item: WardrobeItem } => !!entry.item && !entry.item.development),
+    [fitting, byId],
+  )
+  const previewItems = useMemo(
+    () => [
+      ...wornItems.filter(({ worn: entry }) => !fittingItems.some(({ worn: fit }) => fit.slot === entry.slot)),
+      ...fittingItems,
+    ],
+    [wornItems, fittingItems],
+  )
+  const [skinMasks, setSkinMasks] = useState<string[]>([])
+  useEffect(() => {
+    let alive = true
+    void resolveMaskUrls(
+      previewItems.map(({ item }) => item),
+      stage?.slim ?? false,
+    ).then((urls) => {
+      if (alive) setSkinMasks(urls)
+    })
+    return () => {
+      alive = false
+    }
+  }, [previewItems, stage?.slim])
+  const stageCosmetics = useMemo<StageCosmetic[]>(
+    () =>
+      previewItems.map(({ worn: entry, item }) => ({
+        key: item.id,
+        slot: item.slot,
+        model: item.model,
+        modelFile: item.modelFile,
+        modelAsset: item.modelAsset,
+        textureUrl: itemTexture(item, entry.variant),
+        textureAsset: itemTextureAsset(item, entry.variant),
+        glowUrl: itemGlow(item, entry.variant),
+        glowAsset: itemGlowAsset(item, entry.variant),
+        animation: item.animation,
+        cover: pieceCover(
+          previewItems.map(({ item: other }) => other),
+          item,
+        ),
+      })),
+    [previewItems],
+  )
 
   const wear = (skin: string, slim: boolean, name: string) => {
     setStage({ skin, slim })
@@ -106,7 +398,7 @@ export function Skins({ on }: { on: boolean }) {
     wear(entry.data, entry.slim, entry.name)
   }
 
-  const chooseWardrobe = (item: WardrobeItem) => {
+  const chooseWardrobe = (item: StoredSkin) => {
     setPicked('w:' + item.id)
     setStage({ skin: item.url, slim: item.model === 'slim' })
     if (!hasEpochAccount()) return
@@ -179,10 +471,386 @@ export function Skins({ on }: { on: boolean }) {
       .catch(() => showToast(t('Не удалось загрузить скин'), 'error'))
   }
 
+  const toggleCosmetic = (item: WardrobeItem) => {
+    if (item.slot === 'CAPE') return
+    if (item.development) {
+      showToast(t('В разработке...'))
+      return
+    }
+    const defaultTone = item.variants.length
+      ? item.variants.find((tone) => isOwned(item, tone.name)) || defaultVariant(item.variants)
+      : null
+    if (!isOwned(item, defaultTone?.name)) {
+      setFitting((now) => [
+        ...now.filter((entry) => entry.slot !== item.slot),
+        { id: item.id, slot: item.slot, variant: defaultTone?.name },
+      ])
+      showToast(t('Примерка: вещь не открыта'))
+      return
+    }
+    const wornEntry = worn.find((entry) => entry.id === item.id)
+    if (wornEntry) {
+      keepWorn(worn.filter((entry) => entry !== wornEntry))
+      showToast(t('Снято'))
+      return
+    }
+    if (fitting.some((entry) => entry.id === item.id)) {
+      setFitting((now) => now.filter((entry) => entry.id !== item.id))
+      return
+    }
+    if (item.variants.length > 1) {
+      setFitting((now) => [
+        ...now.filter((entry) => entry.slot !== item.slot),
+        { id: item.id, slot: item.slot, variant: defaultTone?.name },
+      ])
+      return
+    }
+    keepWorn([
+      ...worn.filter((entry) => entry.slot !== item.slot && entry.id !== item.id),
+      { id: item.id, slot: item.slot, variant: defaultTone?.name },
+    ])
+    setFitting((now) => now.filter((entry) => entry.slot !== item.slot))
+    showToast(t('Надето'))
+  }
+
+  const takeOff = (slots: string[]) => {
+    const drop = new Set(slots)
+    keepWorn(worn.filter((entry) => !drop.has(entry.slot)))
+    setFitting((now) => now.filter((entry) => !drop.has(entry.slot)))
+  }
+
+  const wearFitting = () => {
+    if (!fittingItems.length) return
+    const ready = fittingItems.filter(({ worn: entry, item }) => isOwned(item, entry.variant))
+    if (!ready.length) {
+      showToast(t('Ни одна вещь не открыта'), 'error')
+      return
+    }
+    const next = [
+      ...worn.filter((entry) => !ready.some(({ worn: fit }) => fit.slot === entry.slot)),
+      ...ready.map(({ worn: entry }) => entry),
+    ]
+    keepWorn(next)
+    setFitting([])
+    showToast(t('Надето'))
+  }
+
+  const toneOf = (id: string, tone: string) => {
+    setFitting((now) => now.map((entry) => (entry.id === id ? { ...entry, variant: tone } : entry)))
+  }
+
+  const currentLook = (): Outfit | null => {
+    if (!stage) return null
+    return {
+      id: '',
+      name: '',
+      skin: { url: stage.skin, slim: stage.slim },
+      cosmetics: wornItems.map(({ worn: entry }) => entry),
+    }
+  }
+  const activeOutfit = currentLook() ? outfits.find((outfit) => sameLook(outfit, currentLook() as Outfit))?.id ?? null : null
+
+  const wearOutfit = (outfit: Outfit) => {
+    if (outfitBusy) return
+    setOutfitBusy(outfit.id)
+    setStage({ skin: outfit.skin.url, slim: outfit.skin.slim })
+    keepWorn(
+      outfit.cosmetics.filter((entry) => {
+        const item = byId.get(entry.id)
+        return !!item && !item.development
+      }),
+    )
+    void toPngBase64(outfit.skin.url)
+      .then(async (png) => {
+        if (hasTauri()) await setLocalSkin(png, '', outfit.skin.slim).catch(() => undefined)
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        setOutfitBusy(null)
+        showToast(t('Образ «{name}» надет', { name: outfit.name }))
+      })
+  }
+
+  const saveOutfit = () => {
+    const same = outfits.find((outfit) => outfit.id === activeOutfit)
+    if (same) {
+      showToast(t('Это «{name}». Надень другое — и сохрани', { name: same.name }))
+      return
+    }
+    if (outfits.length >= OUTFITS_LIMIT) {
+      showToast(t('Больше {n} образов не сохранить', { n: OUTFITS_LIMIT }), 'error')
+      return
+    }
+    if (!stage) return
+    const next = addOutfit(outfits, {
+      skin: { url: stage.skin, slim: stage.slim },
+      cosmetics: wornItems.map(({ worn: entry }) => entry),
+    })
+    keepOutfits(next)
+    showToast(t('Образ сохранён'))
+  }
+
+  const dropOutfit = (outfit: Outfit) => {
+    keepOutfits(removeOutfit(outfits, outfit.id))
+    showToast(t('Образ «{name}» удалён', { name: outfit.name }))
+  }
+
+  const sections = useMemo(() => wardrobeSections(catalog, t), [catalog, t])
+  const sectionList: Section[] = [
+    { key: 'looks', name: t('Образы'), icon: 'ws-looks' },
+    { key: 'skin', name: t('Скины'), icon: 'ws-skin' },
+    ...sections.map((entry) => ({ key: entry.key, name: entry.name, icon: entry.icon })),
+  ]
+
+  const pickSection = (key: string) => {
+    setSection(key)
+    if (key === 'skin') setQuery('')
+    const panel = panelRef.current
+    const el = document.getElementById('ch-feed-' + key)
+    if (!panel || !el) return
+    spyQuiet.current = Date.now() + 1400
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  useEffect(() => {
+    if (!on) return
+    const panel = panelRef.current
+    if (!panel || typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (Date.now() < spyQuiet.current) return
+        const top = entries.filter((entry) => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0]
+        if (!top) return
+        const key = (top.target as HTMLElement).dataset.feed?.replace('ch-feed-', '')
+        if (key) setSection((now) => (now === key ? now : key))
+      },
+      { root: panel, rootMargin: '-150px 0px -55% 0px', threshold: 0 },
+    )
+    for (const el of panel.querySelectorAll<HTMLElement>('.ch-feed-sec')) io.observe(el)
+    return () => io.disconnect()
+  }, [on, catalog, sections])
+
+  const cosmeticNorm = cosmeticQuery.trim().toLowerCase()
+  const cosmeticPool = useMemo(() => catalog.filter((item) => item.slot !== 'EMOTE' && item.slot !== 'CAPE'), [catalog])
+
+  const order = (items: WardrobeItem[]) => {
+    const kept = cosmeticNorm ? items.filter((item) => item.name.toLowerCase().includes(cosmeticNorm)) : items
+    const sorted =
+      feedSort === 'new'
+        ? kept.slice().sort((a, b) => (b.releasedAt || '').localeCompare(a.releasedAt || ''))
+        : kept.slice().sort((a, b) => b.sales30d - a.sales30d)
+    return starredFirst(sorted, (item) => item.id, stars)
+  }
+
+  const feedBlocks = useMemo(() => {
+    const rest = sections.map((sec) => {
+      const picked = chipBy['feed:' + sec.key] ?? '*'
+      const def = sec.chips.find((chip) => chip.key === picked)
+      const own = cosmeticPool.filter((item) => sec.chips.some((chip) => chipHas(chip, item)))
+      return {
+        key: sec.key,
+        name: sec.name,
+        chips: [
+          { key: '*', name: t('Все'), count: own.length },
+          ...sec.chips.map((chip) => ({
+            key: chip.key,
+            name: chip.name,
+            count: cosmeticPool.filter((item) => chipHas(chip, item)).length,
+          })),
+        ],
+        chip: def ? picked : '*',
+        slots: sec.chips.flatMap((chip) => chip.slots),
+        list: order(def ? own.filter((item) => chipHas(def, item)) : own),
+      }
+    })
+    return rest
+  }, [cosmeticPool, sections, chipBy, cosmeticNorm, feedSort, stars, t])
+
+  const shownIn = (key: string) => shownBy[key] ?? FIRST_PAGE
+  const showMoreIn = (key: string) => setShownBy((now) => ({ ...now, [key]: (now[key] ?? FIRST_PAGE) + PAGE }))
+
   const q = query.trim().toLowerCase()
-  const accounts = list.filter((a) => !q || a.nick.toLowerCase().includes(q))
-  const mine = mySkins.filter((s) => !q || s.name.toLowerCase().includes(q))
-  const saved = wardrobe.filter((s) => !q || s.name.toLowerCase().includes(q))
+  const accountSkins = list.filter((a) => !q || a.nick.toLowerCase().includes(q))
+  const mine = mySkins.filter((skin) => !q || skin.name.toLowerCase().includes(q))
+  const savedSkins = wardrobe.filter((skin) => !q || skin.name.toLowerCase().includes(q))
+
+  const cosmeticTile = (item: WardrobeItem): ReactNode => {
+    const entry = worn.find((worn) => worn.id === item.id)
+    const trying = !item.development && !entry && fitting.some((fit) => fit.id === item.id)
+    const variant = entry?.variant ?? fitting.find((fit) => fit.id === item.id)?.variant
+    const locked = item.development || (serverCosmetics() && !isOwned(item, variant))
+    return (
+      <ItemTile
+        key={item.id}
+        art={
+          item.development || !stage ? (
+            <CosmeticArt item={item} variant={variant} />
+          ) : (
+            <WearShot
+              item={item}
+              variant={variant}
+              skin={stage.skin}
+              slim={stage.slim}
+              fallback={<CosmeticArt item={item} variant={variant} />}
+            />
+          )
+        }
+        name={item.name}
+        rarity={item.rarity}
+        locked={locked}
+        status={item.development ? t('В разработке...') : locked ? t('Не открыто') : undefined}
+        on={!!entry}
+        trying={trying}
+        track={entry ? 'item_take_off' : trying ? 'item_try_on' : 'item_wear'}
+        kind="item"
+        itemId={item.id}
+        onClick={() => toggleCosmetic(item)}
+        star={{ on: stars.includes(item.id), toggle: () => setStars(toggleStar(item.id)) }}
+      />
+    )
+  }
+
+  const outfitArt = (outfit: Outfit) => {
+    const at = Math.max(0, outfits.findIndex((entry) => entry.id === outfit.id))
+    const yaw = OUTFIT_YAW[at % OUTFIT_YAW.length]
+    const tone = OUTFIT_TONE[at % OUTFIT_TONE.length]
+    const items = outfit.cosmetics
+      .map((entry) => ({ worn: entry, item: byId.get(entry.id) }))
+      .filter((entry): entry is { worn: WornCosmetic; item: WardrobeItem } => !!entry.item && !entry.item.development)
+      .slice(0, 4)
+    return (
+      <span className="ch-look-art" style={{ '--look-tone': tone } as CSSProperties}>
+        <SkinBody url={outfit.skin.url} model={outfit.skin.slim ? 'slim' : 'default'} height={112} yaw={yaw} />
+        {items.length ? (
+          <span className="ch-look-items">
+            {items.map(({ worn: entry, item }) => (
+              <span key={entry.slot + ':' + item.id} className="ch-look-item">
+                <CosmeticArt item={item} variant={entry.variant} />
+              </span>
+            ))}
+          </span>
+        ) : null}
+      </span>
+    )
+  }
+
+  const currentArt = currentLook() ? outfitArt(currentLook() as Outfit) : (
+    <span className="cosmetic-sign">
+      <Icon id="i-shirt" />
+    </span>
+  )
+
+  const searchBox = (placeholder: string, value: string, set: (value: string) => void) => (
+    <div className="input sm ch-search">
+      <Icon id="i-search" />
+      <input placeholder={placeholder} value={value} onChange={(event) => set(event.target.value)} />
+      {value ? (
+        <button className="ch-search-x" aria-label={t('Очистить')} onClick={() => set('')}>
+          <Icon id="i-x" />
+        </button>
+      ) : null}
+    </div>
+  )
+
+  const skinChips = [
+    { key: 'all', name: t('Все') },
+    { key: 'accounts', name: t('Аккаунты') },
+    { key: 'mine', name: t('Мои') },
+    { key: 'wardrobe', name: t('Гардероб') },
+  ]
+
+  const skinPanel = (
+    <FeedSection
+      id="ch-feed-skin"
+      title={t('Скины')}
+      chips={skinChips}
+      chip={skinChip}
+      onChip={(key) => setSkinChip(key as SkinChip)}
+      height={420}
+    >
+      {() => (
+        <>
+          <div className="ch-bar">{searchBox(t('Ник или название…'), query, setQuery)}</div>
+          {uploadOpen ? (
+            <div className="ch-import">
+              <div className="segs">
+                {([['classic', t('Классическая')], ['slim', t('Узкая')]] as [SkinArms, string][]).map(([key, label]) => (
+                  <button key={key} className={'seg' + (uploadArms === key ? ' on' : '')} onClick={() => setUploadArms(key)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <button
+                className="btn sm ghost"
+                onClick={() => {
+                  setUploadOpen(false)
+                  setUploadArms(null)
+                }}
+              >
+                {t('Отмена')}
+              </button>
+              <button className="btn sm primary" onClick={openPicker}>
+                <Icon id="i-upload" />
+                {t('Выбрать PNG')}
+              </button>
+            </div>
+          ) : null}
+          <ItemGrid>
+            {(skinChip === 'all' || skinChip === 'accounts') && accountSkins.map((a) => {
+              const self = a.id === acc?.id
+              const url = self && stage ? stage.skin : nickSkinUrl(a.nick)
+              const slim = self && stage ? stage.slim : undefined
+              return (
+                <ItemTile
+                  key={a.id}
+                  art={<SkinBody url={url} model={slim === undefined ? 'auto-detect' : slim ? 'slim' : 'default'} />}
+                  name={a.nick}
+                  status={a.id === active ? t('Надето') : t('Скин аккаунта')}
+                  on={picked === 'acc:' + a.id}
+                  mark={a.id === active ? <Icon id="i-user" /> : undefined}
+                  onClick={() => chooseAccount(a.id, a.nick)}
+                />
+              )
+            })}
+
+            {(skinChip === 'all' || skinChip === 'mine') && mine.map((skin) => (
+              <ItemTile
+                key={skin.file}
+                art={<SkinBody url={skin.data} model={skin.slim ? 'slim' : 'default'} />}
+                name={skin.name}
+                note={skin.slim ? t('Тонкие руки') : t('Классические руки')}
+                on={picked === 'my:' + skin.file}
+                onClick={() => chooseMy(skin)}
+              />
+            ))}
+
+            {(skinChip === 'all' || skinChip === 'wardrobe') && savedSkins.map((skin) => (
+              <ItemTile
+                key={skin.id}
+                art={<SkinBody url={skin.url} model={skin.model === 'slim' ? 'slim' : 'default'} />}
+                name={skin.name}
+                note={skin.model === 'slim' ? t('Тонкие руки') : t('Классические руки')}
+                on={picked === 'w:' + skin.id}
+                onClick={() => chooseWardrobe(skin)}
+              />
+            ))}
+
+            <ItemTile
+              action
+              art={
+                <span className="ch-upload-art brush">
+                  <Icon id="i-upload" />
+                </span>
+              }
+              name={t('Загрузить скин')}
+              status="PNG"
+              onClick={() => setUploadOpen(true)}
+            />
+          </ItemGrid>
+        </>
+      )}
+    </FeedSection>
+  )
 
   return (
     <section className={'screen' + (on ? ' on' : '')} id="s-skins">
@@ -192,108 +860,137 @@ export function Skins({ on }: { on: boolean }) {
             <PixelField on={on} />
           </div>
           {stage ? (
-            <SkinStage3D texture={stage.skin} slim={stage.slim} on={on} />
+            <SkinStage3D
+              texture={stage.skin}
+              slim={stage.slim}
+              on={on}
+              cosmetics={stageCosmetics}
+              emote={null}
+              skinMasks={skinMasks}
+            />
           ) : (
             <div className="ch-stage">
               <div className="skin-aura" aria-hidden="true"></div>
               <span className="skin-loader" aria-label={t('Загружаем модель')}></span>
             </div>
           )}
+          {fittingItems.length ? (
+            <span className="ch-trying" onPointerDown={(event) => event.stopPropagation()}>
+              <b>{t('Примерка')}</b>
+              <button className="btn sm ghost" onClick={() => setFitting([])}>
+                <Icon id="i-x" />
+                {t('Сбросить')}
+              </button>
+            </span>
+          ) : null}
+          <FittingBar
+            pieces={fittingItems.map(
+              ({ worn: entry, item }): FitPiece => ({
+                id: item.id,
+                name: item.name,
+                slot: item.slot,
+                art: <CosmeticArt item={item} variant={entry.variant} />,
+                tone: entry.variant,
+                tones: item.variants.length
+                  ? item.variants.map((tone) => ({ name: tone.name, color: tone.color, title: tone.title }))
+                  : undefined,
+              }),
+            )}
+            onPick={(id) => {
+              const item = fittingItems.find((entry) => entry.item.id === id)?.item
+              if (!item) return
+              const sec = sections.find((entry) => entry.chips.some((chip) => chip.slots.includes(item.slot)))
+              if (sec) pickSection(sec.key)
+            }}
+            onRemove={(id) => setFitting((now) => now.filter((entry) => entry.id !== id))}
+            onTone={toneOf}
+            onClear={() => setFitting([])}
+            onWear={wearFitting}
+          />
         </div>
 
-        <div className="ch-panel">
-          <div className="input sm ch-search">
-            <Icon id="i-search" />
-            <input placeholder={t('Поиск')} value={query} onChange={(e) => setQuery(e.target.value)} />
-            {query ? (
-              <button className="ch-search-x" aria-label={t('Очистить')} onClick={() => setQuery('')}>
-                <Icon id="i-x" />
-              </button>
-            ) : null}
+        <div className="ch-panel" ref={panelRef}>
+          <div className="ch-sticky">
+            <SectionBar sections={sectionList} active={section} onPick={pickSection} />
+            <div className="ch-feed-tools">
+              {searchBox(t('Поиск'), cosmeticQuery, setCosmeticQuery)}
+              <div className="segs ch-sort" role="tablist" aria-label={t('Сортировка')}>
+                {(['popular', 'new'] as FeedSort[]).map((key) => (
+                  <button
+                    key={key}
+                    role="tab"
+                    aria-selected={feedSort === key}
+                    className={'seg' + (feedSort === key ? ' on' : '')}
+                    data-track={'wardrobe_sort_' + key}
+                    onClick={() => setFeedSort(key)}
+                  >
+                    {key === 'popular' ? t('Популярные') : t('Новое')}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
-          <FeedSection id="ch-feed-skin" title={t('Скины')} height={420}>
-            {() => (
-              <>
-                {uploadOpen ? (
-                  <div className="ch-import">
-                    <div className="segs">
-                      {([['classic', t('Классическая')], ['slim', t('Узкая')]] as [SkinArms, string][]).map(([key, label]) => (
-                        <button key={key} className={'seg' + (uploadArms === key ? ' on' : '')} onClick={() => setUploadArms(key)}>
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                    <button
-                      className="btn sm ghost"
-                      onClick={() => {
-                        setUploadOpen(false)
-                        setUploadArms(null)
-                      }}
-                    >
-                      {t('Отмена')}
-                    </button>
-                    <button className="btn sm primary" onClick={openPicker}>
-                      <Icon id="i-upload" />
-                      {t('Выбрать PNG')}
-                    </button>
-                  </div>
-                ) : null}
-                <ItemGrid>
-                {accounts.map((a) => {
-                  const self = a.id === acc?.id
-                  const url = self && stage ? stage.skin : nickSkinUrl(a.nick)
-                  const slim = self && stage ? stage.slim : undefined
-                  return (
-                    <ItemTile
-                      key={a.id}
-                      art={<SkinBody url={url} model={slim === undefined ? 'auto-detect' : slim ? 'slim' : 'default'} />}
-                      name={a.nick}
-                      status={a.id === active ? t('Надето') : t('Скин аккаунта')}
-                      on={picked === 'acc:' + a.id}
-                      mark={a.id === active ? <Icon id="i-user" /> : undefined}
-                      onClick={() => chooseAccount(a.id, a.nick)}
-                    />
-                  )
-                })}
-
-                {mine.map((s) => (
-                  <ItemTile
-                    key={s.file}
-                    art={<SkinBody url={s.data} model={s.slim ? 'slim' : 'default'} />}
-                    name={s.name}
-                    note={s.slim ? t('Тонкие руки') : t('Классические руки')}
-                    on={picked === 'my:' + s.file}
-                    onClick={() => chooseMy(s)}
-                  />
-                ))}
-
-                {saved.map((s) => (
-                  <ItemTile
-                    key={s.id}
-                    art={<SkinBody url={s.url} model={s.model === 'slim' ? 'slim' : 'default'} />}
-                    name={s.name}
-                    note={s.model === 'slim' ? t('Тонкие руки') : t('Классические руки')}
-                    on={picked === 'w:' + s.id}
-                    onClick={() => chooseWardrobe(s)}
-                  />
-                ))}
-
-                <ItemTile
-                  action
-                  art={
-                    <span className="ch-upload-art brush">
-                      <Icon id="i-upload" />
-                    </span>
-                  }
-                  name={t('Загрузить скин')}
-                  status="PNG"
-                  onClick={() => setUploadOpen(true)}
+          <div className="ch-feed">
+            <FeedSection id="ch-feed-looks" title={t('Образы')} height={300}>
+              {() => (
+                <Outfits
+                  list={outfits}
+                  activeId={activeOutfit}
+                  busyId={outfitBusy}
+                  art={outfitArt}
+                  currentArt={currentArt}
+                  onSave={saveOutfit}
+                  onWear={wearOutfit}
+                  onRename={(id, name) => keepOutfits(renameOutfit(outfits, id, name))}
+                  onRemove={dropOutfit}
                 />
-              </ItemGrid>
-              </>
+              )}
+            </FeedSection>
+
+            {skinPanel}
+
+            {catalogFailed ? (
+              <div className="ch-nothing">{t('Косметика не загрузилась')}</div>
+            ) : !catalog.length ? (
+              <div className="ch-nothing">{t('Загружаем…')}</div>
+            ) : (
+              feedBlocks.map((block) => {
+                const count = shownIn('feed:' + block.key)
+                const off = block.slots.some((slot) => worn.some((entry) => entry.slot === slot))
+                return (
+                  <FeedSection
+                    key={block.key}
+                    id={'ch-feed-' + block.key}
+                    title={block.name}
+                    chips={block.chips}
+                    chip={block.chip}
+                    onChip={
+                      block.chips.length > 1
+                        ? (key) => setChipBy((now) => ({ ...now, ['feed:' + block.key]: key }))
+                        : undefined
+                    }
+                    height={Math.min(24, block.list.length) * 52 + 40}
+                    tools={
+                      off ? (
+                        <button className="btn sm secondary" data-track="take_off_section" onClick={() => takeOff(block.slots)}>
+                          <Icon id="i-x" /> {t('Снять')}
+                        </button>
+                      ) : null
+                    }
+                  >
+                    {() => (
+                      <>
+                        <ItemGrid>{block.list.slice(0, count).map(cosmeticTile)}</ItemGrid>
+                        {block.list.length > count ? <LoadMore key={block.key + ':' + count} onMore={() => showMoreIn('feed:' + block.key)} /> : null}
+                        {!block.list.length ? <div className="ch-nothing">{cosmeticNorm ? t('Ничего не нашли') : t('Пусто')}</div> : null}
+                      </>
+                    )}
+                  </FeedSection>
+                )
+              })
             )}
-          </FeedSection>
+          </div>
         </div>
       </div>
 
@@ -302,10 +999,10 @@ export function Skins({ on }: { on: boolean }) {
         type="file"
         accept="image/png"
         hidden
-        onChange={(e) => {
-          const file = e.target.files?.[0]
+        onChange={(event) => {
+          const file = event.target.files?.[0]
           const arms = uploadArms
-          e.target.value = ''
+          event.target.value = ''
           if (file) upload(file, arms)
         }}
       />

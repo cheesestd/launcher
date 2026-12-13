@@ -1,7 +1,4 @@
 fn main() {
-    // The icon and the manifest (Common Controls v6: TaskDialogIndirect lives only there) are compiled
-    // by winresource, which runs on a Windows host. A cross build from another host used to skip them
-    // without a word and ship a setup that failed at start; now it stops here instead.
     let for_windows = std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows");
     #[cfg(not(windows))]
     if for_windows {
@@ -26,11 +23,6 @@ fn main() {
     }
 }
 
-/// vcruntime goes inside the exe. With the default dynamic runtime the stub imported VCRUNTIME140.dll and on a PC
-/// without the Visual C++ Redistributable died before main with «VCRUNTIME140.dll not found» (report 14.11.2026).
-/// Link arguments rather than `+crt-static`: the public build sets RUSTFLAGS, which would override a
-/// .cargo/config.toml. The UCRT stays dynamic: every Windows 10 and later has it. The same trick as
-/// tauri-build's static_vcruntime.rs (from github.com/ChrisDenton/static_vcruntime).
 #[cfg(windows)]
 fn static_vcruntime() {
     use std::io::Write;
@@ -40,7 +32,6 @@ fn static_vcruntime() {
     if std::env::var("CARGO_CFG_TARGET_FEATURE").is_ok_and(|f| f.split(',').any(|x| x == "crt-static")) {
         return;
     }
-    // rustc hard-codes msvcrt.lib: an (almost) empty library of that name in OUT_DIR takes its place.
     let machine: &[u8] = match std::env::var("CARGO_CFG_TARGET_ARCH").as_deref() {
         Ok("x86_64") => &[0x64, 0x86],
         Ok("x86") => &[0x4C, 0x01],

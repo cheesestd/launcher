@@ -1,15 +1,15 @@
-/**
- * Значки режимов серверов — один набор на лаунчер и epoch.net/katalog
- * (приказ владельца 30.09.2026: «перерисовать все иконки режимов с нуля»):
- * предмет 16×16 плоскими цветами с
- * одним бликом и одной тенью, толстый тёмный контур по силуэту, фон —
- * мозаика крупных клеток цвета режима со ступенчатым светом вокруг предмета.
- * Без градиентов и без эмодзи.
- *
- * Строка — ряд пикселей, буква — цвет из PAL, '.' — пусто. Контур
- * добавляется рендером (`render-mode-art.mjs`) по краю силуэта, поэтому
- * крайние ряды и колонки оставлены пустыми.
- */
+   
+                                                                      
+                                                                           
+                                   
+                                                                      
+                                                                             
+                               
+  
+                                                                  
+                                                                        
+                                            
+   
 
 export const PAL = {
   w: '#ffffff',
@@ -41,12 +41,12 @@ export const PAL = {
   D: '#1fb0ab',
 }
 
-/** Цвет контура — почти чёрный с тёплым оттенком. */
+                                                     
 export const OUTLINE = '#17131c'
 
-/** @type {Record<string, { title: string; color: string; rows: string[] }>} */
+                                                                               
 export const MODE_ICONS = {
-  // Меч по диагонали.
+                      
   PVP: {
     title: 'PvP',
     color: '#f07a18',
@@ -69,7 +69,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Кирка: железная голова, деревянная рукоять.
+                                                
   SURVIVAL: {
     title: 'Выживание',
     color: '#3aa83a',
@@ -92,7 +92,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Знак анархии: «A» в круге.
+                               
   ANARCHY: {
     title: 'Анархия',
     color: '#7a3fd0',
@@ -115,7 +115,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Театральная маска.
+                       
   RP: {
     title: 'RP',
     color: '#e8479a',
@@ -138,7 +138,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Летающий остров с деревом.
+                               
   SKYBLOCK: {
     title: 'SkyBlock',
     color: '#2aa2e6',
@@ -161,7 +161,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Сердце.
+            
   LIFESTEAL: {
     title: 'LifeSteal',
     color: '#c81e4f',
@@ -184,7 +184,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Нагрудник.
+               
   BOXPVP: {
     title: 'BoxPvP',
     color: '#2f62d8',
@@ -207,7 +207,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Покебол.
+             
   COBBLEMON: {
     title: 'Пиксельмон',
     color: '#d8403a',
@@ -230,7 +230,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Геймпад.
+             
   MINIGAMES: {
     title: 'Мини-игры',
     color: '#eab308',
@@ -253,7 +253,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Кисть с краской.
+                     
   CREATIVE: {
     title: 'Креатив',
     color: '#13a98a',
@@ -276,7 +276,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Шестерня.
+              
   TECHNICAL: {
     title: 'Техно',
     color: '#3b7ea6',
@@ -299,7 +299,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Травяной блок в изометрии — тот самый один блок.
+                                                     
   ONEBLOCK: {
     title: 'OneBlock',
     color: '#5fa832',
@@ -322,7 +322,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Ведро лавы.
+                
   GRIEF: {
     title: 'Гриф',
     color: '#9a1f2a',
@@ -345,7 +345,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Кровать.
+             
   BEDWARS: {
     title: 'BedWars',
     color: '#d8262b',
@@ -368,7 +368,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Остров с мечом: бой на островах в небе.
+                                            
   SKYWARS: {
     title: 'SkyWars',
     color: '#16a9b5',
@@ -391,7 +391,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Сундук с припасами.
+                        
   HUNGER_GAMES: {
     title: 'Голодные игры',
     color: '#6b8f1f',
@@ -414,7 +414,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Щит.
+         
   KITPVP: {
     title: 'KitPvP',
     color: '#b8471c',
@@ -437,7 +437,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Знамя клана на древке.
+                           
   FACTIONS: {
     title: 'Кланы',
     color: '#4b4fd6',
@@ -460,7 +460,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Решётка камеры.
+                    
   PRISON: {
     title: 'Тюрьма',
     color: '#56657a',
@@ -483,7 +483,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Домик.
+           
   TOWNY: {
     title: 'Towny',
     color: '#b0673a',
@@ -506,7 +506,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Зелье.
+           
   MMORPG: {
     title: 'РПГ',
     color: '#a53ad0',
@@ -529,7 +529,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Молоток.
+             
   BUILD_BATTLE: {
     title: 'Build Battle',
     color: '#d9632e',
@@ -552,7 +552,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Ботинок в прыжке.
+                      
   PARKOUR: {
     title: 'Паркур',
     color: '#72b81c',
@@ -575,7 +575,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Лупа.
+          
   HIDE_SEEK: {
     title: 'Прятки',
     color: '#3f8fd8',
@@ -598,7 +598,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Нож.
+         
   MURDER: {
     title: 'Murder Mystery',
     color: '#8e1f2c',
@@ -621,7 +621,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Лопата.
+            
   SPLEEF: {
     title: 'Spleef',
     color: '#5fb3d9',
@@ -644,7 +644,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Блок динамита.
+                   
   TNTRUN: {
     title: 'TNT Run',
     color: '#e24a2a',
@@ -667,7 +667,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Золотое яблоко.
+                    
   UHC: {
     title: 'UHC',
     color: '#c28a00',
@@ -690,7 +690,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Череп.
+           
   HARDCORE: {
     title: 'Хардкор',
     color: '#3d2b5c',
@@ -713,7 +713,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Глобус.
+            
   EARTH: {
     title: 'Земля',
     color: '#2f7fc4',
@@ -736,7 +736,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Компас охотника.
+                     
   MANHUNT: {
     title: 'Манхант',
     color: '#8a3a1f',
@@ -759,7 +759,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Карточка бинго.
+                    
   BINGO: {
     title: 'Бинго',
     color: '#c79a12',
@@ -782,7 +782,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Лаки-блок с вопросом.
+                          
   LUCKY: {
     title: 'Лаки-блоки',
     color: '#d99a00',
@@ -805,7 +805,7 @@ export const MODE_ICONS = {
       '................',
     ],
   },
-  // Лицо крипера — самая узнаваемая «ванилла».
+                                               
   VANILLA: {
     title: 'Ванилла',
     color: '#2f9a55',

@@ -1,5 +1,5 @@
-// Token vault: %APPDATA%\Epoch Launcher\secrets.json.
-// Values are encrypted with Windows DPAPI for the current user. Tokens never reach the webview.
+                                                      
+                                                                                                
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
@@ -61,7 +61,7 @@ fn dpapi(input: &[u8], protect_mode: bool) -> Option<Vec<u8>> {
         cbData: 0,
         pbData: std::ptr::null_mut(),
     };
-    // SAFETY: Windows DPAPI call with valid input/output blobs.
+                                                                
     let ok = unsafe {
         if protect_mode {
             CryptProtectData(
@@ -88,7 +88,7 @@ fn dpapi(input: &[u8], protect_mode: bool) -> Option<Vec<u8>> {
     if ok == 0 || out.pbData.is_null() {
         return None;
     }
-    // SAFETY: DPAPI returns a buffer of cbData bytes allocated by LocalAlloc.
+                                                                              
     let bytes = unsafe { std::slice::from_raw_parts(out.pbData, out.cbData as usize).to_vec() };
     unsafe {
         LocalFree(out.pbData as *mut core::ffi::c_void);

@@ -162,4 +162,4 @@ export const ALL_EMOTES: LobbyEmote[] = [
   { id: "ENDER_RAGE", name: "Ярость Края", file: "models/ender_rage.json", animation: "animation.steve.rage", texture: "/emotes/textures/ender_rage.png" },
 ]
 
-export const LOBBY_EMOTES: LobbyEmote[] = ALL_EMOTES
+export const LOBBY_EMOTES: LobbyEmote[] = CURATED_EMOTES

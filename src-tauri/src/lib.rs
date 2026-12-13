@@ -13,6 +13,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Emitter, Manager};
 
 mod auth;
+mod cosmetics;
 mod files;
 #[cfg(windows)]
 mod oauth_window;
@@ -830,7 +831,8 @@ fn session_status(account_ids: Vec<String>) -> Result<Value, String> {
             (id, Value::Bool(has))
         })
         .collect();
-    Ok(json!({ "epoch": false, "accounts": accounts }))
+    let epoch = secrets::get("epoch:token").is_some();
+    Ok(json!({ "epoch": epoch, "accounts": accounts }))
 }
 
 fn prefs_path() -> PathBuf {
@@ -1089,6 +1091,7 @@ fn music_remove(_file: String) {}
 
 #[tauri::command]
 fn epoch_logout() -> Value {
+    let _ = secrets::delete("epoch:token");
     Value::Null
 }
 
@@ -1336,50 +1339,184 @@ fn warm_launch(_profile: String, _auth: Option<Value>) -> Result<Value, String> 
     Ok(json!({ "state": "skipped", "why": "launch only", "ms": 0, "missingDeps": 0 }))
 }
 
-fn empty_poll() -> Value {
-    json!({
-        "now": now_ms(),
-        "presence": [],
-        "requests": { "incoming": [], "outgoing": [] },
-        "messages": [],
-        "updates": [],
-        "reads": [],
-        "typing": [],
-        "roomMessages": [],
-        "roomUpdates": [],
-        "roomTyping": [],
-        "roomVoice": []
-    })
+fn api_base() -> String {
+    std::env::var("EPOCH_API_BASE")
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| "https://api.cheesestd.xyz/v2".to_string())
+}
+
+fn api_url(path: &str) -> String {
+    if path.starts_with("http://") || path.starts_with("https://") {
+        return path.to_string();
+    }
+    let base = api_base();
+    let base = base.trim_end_matches('/');
+    if path.starts_with('/') {
+        format!("{base}{path}")
+    } else {
+        format!("{base}/{path}")
+    }
+}
+
+fn system_proxy() -> Option<String> {
+    for key in [
+        "HTTPS_PROXY",
+        "https_proxy",
+        "HTTP_PROXY",
+        "http_proxy",
+        "ALL_PROXY",
+        "all_proxy",
+    ] {
+        if let Ok(value) = std::env::var(key) {
+            let value = value.trim();
+            if !value.is_empty() {
+                return Some(if value.contains("://") {
+                    value.to_string()
+                } else {
+                    format!("http://{value}")
+                });
+            }
+        }
+    }
+
+    #[cfg(windows)]
+    {
+        let output = Command::new("reg")
+            .args([
+                "query",
+                r"HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings",
+                "/v",
+                "ProxyServer",
+            ])
+            .output()
+            .ok()?;
+        if !output.status.success() {
+            return None;
+        }
+        let text = String::from_utf8_lossy(&output.stdout);
+        for line in text.lines() {
+            if !line.contains("ProxyServer") {
+                continue;
+            }
+            let raw = line.split_whitespace().last()?.trim();
+            if raw.is_empty() {
+                return None;
+            }
+            let server = raw
+                .split(';')
+                .find_map(|part| part.strip_prefix("https="))
+                .or_else(|| raw.split(';').find_map(|part| part.strip_prefix("http=")))
+                .unwrap_or(raw);
+            if server.is_empty() {
+                return None;
+            }
+            return Some(if server.contains("://") {
+                server.to_string()
+            } else {
+                format!("http://{server}")
+            });
+        }
+    }
+
+    None
+}
+
+fn api_client() -> reqwest::Client {
+    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+    CLIENT
+        .get_or_init(|| {
+            let mut builder = reqwest::Client::builder()
+                .user_agent(concat!("Epoch Launcher/", env!("CARGO_PKG_VERSION")))
+                .timeout(Duration::from_secs(25));
+            if let Some(proxy) = system_proxy() {
+                if let Ok(proxy) = reqwest::Proxy::all(&proxy) {
+                    builder = builder.proxy(proxy);
+                }
+            }
+            builder.build().unwrap_or_else(|_| reqwest::Client::new())
+        })
+        .clone()
 }
 
 #[tauri::command]
-fn epoch_api(
-    path: String,
-    _method: String,
-    _body: Option<Value>,
-    _market: Option<String>,
-    _lang: Option<String>,
-    _tz: Option<String>,
-) -> Result<Value, String> {
-    let clean = path.split('?').next().unwrap_or("");
-    if clean == "/rubies/rules" {
-        return Ok(json!({
-            "now": chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
-        }));
+async fn epoch_login_poll(device_code: String) -> Result<Value, String> {
+    let code = device_code.trim();
+    if code.is_empty() || code.len() > 128 || !code.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Err("неверный код устройства".into());
     }
-    if clean == "/users/me" || clean.starts_with("/users/me/") {
-        return Err("http 401".into());
+    let response = api_client()
+        .get(api_url(&format!("/auth/launcher/poll?deviceCode={code}")))
+        .header("Accept", "application/json")
+        .send()
+        .await
+        .map_err(|e| format!("нет связи ({e})"))?;
+    let status = response.status();
+    if !status.is_success() {
+        return Err(format!("http {}", status.as_u16()));
     }
-    let value = match clean {
-        "/friends/poll" => empty_poll(),
-        "/friends" => json!([]),
-        "/friends/requests" => json!({ "incoming": [], "outgoing": [] }),
-        "/launcher/newbie" => json!({ "eligible": false, "steps": [] }),
-        "/daily/status" => json!({ "streak": 0, "activeToday": false }),
-        _ if clean.contains("search") => json!({ "items": [], "total": 0 }),
-        _ => json!({}),
-    };
+    let value: Value = response
+        .json()
+        .await
+        .map_err(|e| format!("сервер вернул не JSON ({e})"))?;
+    if value.get("status").and_then(|v| v.as_str()) == Some("ok") {
+        if let Some(token) = value.get("token").and_then(|v| v.as_str()) {
+            if !token.is_empty() {
+                secrets::set_many(vec![("epoch:token".to_string(), token.to_string())])?;
+            }
+        }
+    }
     Ok(value)
+}
+
+#[tauri::command]
+async fn epoch_api(
+    path: String,
+    method: String,
+    body: Option<Value>,
+    market: Option<String>,
+    lang: Option<String>,
+    tz: Option<String>,
+) -> Result<Value, String> {
+    let method = reqwest::Method::from_bytes(method.to_uppercase().as_bytes())
+        .map_err(|_| "неверный HTTP-метод".to_string())?;
+    let mut request = api_client()
+        .request(method, api_url(&path))
+        .header("Accept", "application/json");
+
+    if let Some(token) = secrets::get("epoch:token") {
+        request = request.bearer_auth(token);
+    }
+    if let Some(market) = market.filter(|value| !value.is_empty()) {
+        request = request.header("X-Market", market);
+    }
+    if let Some(lang) = lang.filter(|value| !value.is_empty()) {
+        request = request.header("X-Lang", lang);
+    }
+    if let Some(tz) = tz.filter(|value| !value.is_empty()) {
+        request = request.header("X-Tz", tz);
+    }
+    if let Some(body) = body {
+        request = request.json(&body);
+    }
+
+    let response = request
+        .send()
+        .await
+        .map_err(|e| format!("нет связи ({e})"))?;
+    let status = response.status();
+    if status.as_u16() == 401 {
+        return Err("unauthorized".into());
+    }
+    if !status.is_success() {
+        return Err(format!("http {}", status.as_u16()));
+    }
+    let bytes = response.bytes().await.map_err(|e| e.to_string())?;
+    if bytes.is_empty() {
+        return Ok(Value::Null);
+    }
+    Ok(serde_json::from_slice(&bytes)
+        .unwrap_or_else(|_| Value::String(String::from_utf8_lossy(&bytes).to_string())))
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -1480,6 +1617,10 @@ pub fn run() {
             music_add,
             music_remove,
             epoch_logout,
+            epoch_login_poll,
+            cosmetics::cosmetics_asset,
+            cosmetics::cosmetics_store_token,
+            cosmetics::cosmetics_clear_token,
             ms_session_forget,
             ms_device_start,
             ms_device_poll,

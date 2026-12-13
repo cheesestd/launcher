@@ -1,5 +1,5 @@
-// Microsoft login for Minecraft: Windows uses an embedded OAuth/PKCE window, other platforms use a device code.
-// Microsoft and Minecraft credentials stay in the vault and never go to the webview.
+                                                                                                                
+                                                                                     
 use crate::secrets;
 use serde_json::Value;
 use std::collections::HashMap;

@@ -1,6 +1,6 @@
-// Puts the downloaded launcher in place on macOS and Linux after the signature check.
-// Linux: copy of the AppImage in ~/.local/share/epoch-launcher, shortcut in ~/.local/share/applications, epoch:// links.
-// macOS: the .app goes to /Applications or ~/Applications. No network.
+                                                                                      
+                                                                                                                         
+                                                                       
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -10,18 +10,18 @@ use crate::install::home_dir;
 #[cfg(target_os = "linux")]
 const DESKTOP_FILE: &str = "epoch-launcher.desktop";
 
-/// The launcher registers epoch:// links, and on Linux nothing but the desktop
-/// entry tells the system that. Without it a login link from the site opens
-/// nowhere, which the deb package does not suffer from.
+                                                                               
+                                                                            
+                                                        
 #[cfg(target_os = "linux")]
 const SCHEME: &str = "x-scheme-handler/epoch";
 
-/// An AppImage mounts itself through libfuse 2. Arch, Ubuntu 22.04+ and Fedora
-/// ship only fuse3, and there the launcher died a second after start while the
-/// stub had already printed «Готово» (1.10.2026: Linux kept 20–25 % of visitors
-/// against 80 % on Windows). Without the library the runtime is told to unpack
-/// itself instead; NO_CLEANUP keeps the unpacked copy, so only the first start
-/// after a reboot pays for it, and APPIMAGE stays set for the updater.
+                                                                               
+                                                                               
+                                                                                
+                                                                               
+                                                                               
+                                                                       
 #[cfg(target_os = "linux")]
 const EXTRACT_ENV: [(&str, &str); 2] = [("APPIMAGE_EXTRACT_AND_RUN", "1"), ("NO_CLEANUP", "1")];
 
@@ -42,8 +42,8 @@ fn has_fuse2() -> bool {
     has_fuse2_in(&FUSE2_PATHS.map(Path::new), Path::new("/dev/fuse"))
 }
 
-/// Both halves are needed: the library to mount, the device to mount through.
-/// Containers and some sandboxes have the library but no /dev/fuse.
+                                                                              
+                                                                    
 #[cfg(target_os = "linux")]
 fn has_fuse2_in(libraries: &[&Path], device: &Path) -> bool {
     device.exists() && libraries.iter().any(|lib| lib.exists())
@@ -59,13 +59,13 @@ pub fn place(payload: &Path, workspace: &Path) -> Result<PathBuf, String> {
 
     let target = dir.join("EpochLauncher.AppImage");
     let staged = dir.join("EpochLauncher.AppImage.new");
-    // Deletes only our own unfinished .AppImage.new file.
+                                                          
     let _ = std::fs::remove_file(&staged);
     std::fs::copy(payload, &staged).map_err(|e| format!("не записать {}: {}", staged.display(), e))?;
     std::fs::set_permissions(&staged, std::fs::Permissions::from_mode(0o755))
         .map_err(|e| format!("не выставить права на {}: {}", staged.display(), e))?;
-    // Replaces the old copy in one step and keeps the inode of a running one
-    // alive, so an update never leaves the user without a launcher.
+                                                                             
+                                                                    
     std::fs::rename(&staged, &target).map_err(|e| {
         let _ = std::fs::remove_file(&staged);
         format!("не заменить {}: {}", target.display(), e)
@@ -77,20 +77,20 @@ pub fn place(payload: &Path, workspace: &Path) -> Result<PathBuf, String> {
     Ok(target)
 }
 
-/// A missing icon costs the user a grey square in the menu and nothing else, so
-/// it never fails the install: the AppImage is already in place by this point.
+                                                                                
+                                                                               
 #[cfg(target_os = "linux")]
 fn extract_icon(appimage: &Path, workspace: &Path, dir: &Path) -> Option<PathBuf> {
     let stage = workspace.join("icon");
-    // Cleans the temporary icon folder inside the installer work folder.
+                                                                         
     let _ = std::fs::remove_dir_all(&stage);
     std::fs::create_dir_all(&stage).ok()?;
     extract(appimage, &stage, ".DirIcon")?;
 
     let root = stage.join("squashfs-root");
     let entry = root.join(".DirIcon");
-    // .DirIcon is a symlink to the real picture, and extracting by pattern pulls
-    // out the link alone: without the second pass it dangles.
+                                                                                 
+                                                              
     let source = match std::fs::read_link(&entry) {
         Ok(link) if link.is_relative() && !link.components().any(|part| part.as_os_str() == "..") => {
             extract(appimage, &stage, &link.to_string_lossy())?;
@@ -109,7 +109,7 @@ fn extract_icon(appimage: &Path, workspace: &Path, dir: &Path) -> Option<PathBuf
 
 #[cfg(target_os = "linux")]
 fn extract(appimage: &Path, stage: &Path, pattern: &str) -> Option<()> {
-    // Runs the just installed AppImage with --appimage-extract to get the icon. Its output is hidden.
+                                                                                                      
     let status = Command::new(appimage)
         .arg("--appimage-extract")
         .arg(pattern)
@@ -143,8 +143,8 @@ pub fn desktop_entry(target: &Path, icon: Option<&Path>, extract: bool) -> Strin
     entry.push_str("Version=1.0\n");
     entry.push_str("Name=Epoch Launcher\n");
     entry.push_str("Comment=Лаунчер Minecraft от Epoch\n");
-    // The menu starts the launcher without the stub, so the fallback has to live
-    // in the entry itself: `env` is the portable way to set variables in Exec.
+                                                                                 
+                                                                               
     let prefix = if extract {
         let vars: Vec<String> = EXTRACT_ENV.iter().map(|(k, v)| format!("{}={}", k, v)).collect();
         format!("env {} ", vars.join(" "))
@@ -161,27 +161,27 @@ pub fn desktop_entry(target: &Path, icon: Option<&Path>, extract: bool) -> Strin
     entry
 }
 
-/// The Exec key is split on spaces, and a home directory with a space in it is
-/// ordinary. Backslash and quote are the two characters the spec makes us escape
-/// inside the quoted form.
+                                                                               
+                                                                                 
+                           
 #[cfg(target_os = "linux")]
 fn quote_exec(target: &Path) -> String {
     let escaped = target.to_string_lossy().replace('\\', "\\\\").replace('"', "\\\"");
     format!("\"{}\"", escaped)
 }
 
-/// Both tools are optional on a minimal desktop; the entry itself already works
-/// after a relogin, only the link handler needs the database refreshed.
+                                                                                
+                                                                        
 #[cfg(target_os = "linux")]
 fn register_scheme(home: &Path) {
     let applications = home.join(".local").join("share").join("applications");
-    // Runs the system tool update-desktop-database so the list of link handlers refreshes.
+                                                                                           
     let _ = Command::new("update-desktop-database")
         .arg(&applications)
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status();
-    // Runs xdg-mime: makes the launcher the handler for epoch:// links.
+                                                                        
     let _ = Command::new("xdg-mime")
         .args(["default", DESKTOP_FILE, SCHEME])
         .stdout(Stdio::null())
@@ -192,10 +192,10 @@ fn register_scheme(home: &Path) {
 #[cfg(target_os = "macos")]
 pub fn place(payload: &Path, workspace: &Path) -> Result<PathBuf, String> {
     let stage = workspace.join("stage");
-    // Cleans our own temporary stage folder in the work folder.
+                                                                
     let _ = std::fs::remove_dir_all(&stage);
     std::fs::create_dir_all(&stage).map_err(|e| format!("не создать папку распаковки: {}", e))?;
-    // The system tar unpacks the downloaded .app archive into a temporary folder.
+                                                                                  
     let status = Command::new("/usr/bin/tar")
         .arg("-xzf")
         .arg(payload)
@@ -217,16 +217,16 @@ pub fn place(payload: &Path, workspace: &Path) -> Result<PathBuf, String> {
     let backup = root.join(format!("{}.old-{}", name.to_string_lossy(), std::process::id()));
     let replacing = target.exists();
     if replacing {
-        // The old copy is moved aside rather than deleted: if the new one fails
-        // to land, the user keeps a working launcher instead of none.
-        // The old copy of the app is not deleted. It is renamed to .old-<pid> and removed after the swap worked.
+                                                                                
+                                                                      
+                                                                                                                 
         std::fs::rename(&target, &backup)
             .map_err(|e| format!("не убрать прежнюю версию из {}: {}", root.display(), e))?;
     }
     match move_in(&app, &target) {
         Ok(()) => {
             if replacing {
-                // Deletes the backup of the previous version, the one we renamed above.
+                                                                                        
                 let _ = std::fs::remove_dir_all(&backup);
             }
             drop_quarantine(&target);
@@ -234,7 +234,7 @@ pub fn place(payload: &Path, workspace: &Path) -> Result<PathBuf, String> {
         }
         Err(reason) => {
             if replacing {
-                // The new copy did not go in: remove it and put the old one back.
+                                                                                  
                 let _ = std::fs::remove_dir_all(&target);
                 let _ = std::fs::rename(&backup, &target);
             }
@@ -243,15 +243,15 @@ pub fn place(payload: &Path, workspace: &Path) -> Result<PathBuf, String> {
     }
 }
 
-/// rename cannot cross volumes, and the cache directory and /Applications are
-/// only on the same one by default. ditto is the copy that keeps the bundle's
-/// symlinks and metadata intact.
+                                                                              
+                                                                              
+                                 
 #[cfg(target_os = "macos")]
 fn move_in(app: &Path, target: &Path) -> Result<(), String> {
     if std::fs::rename(app, target).is_ok() {
         return Ok(());
     }
-    // The system ditto copies the .app when a rename does not work (different disk).
+                                                                                     
     let status = Command::new("/usr/bin/ditto")
         .arg(app)
         .arg(target)
@@ -274,9 +274,9 @@ fn find_app(stage: &Path) -> Result<PathBuf, String> {
         .ok_or_else(|| "в архиве нет программы .app".to_string())
 }
 
-/// /Applications is the expected home, but it belongs to the machine: on a
-/// managed Mac an ordinary account cannot write there and only its own folder
-/// is left.
+                                                                           
+                                                                              
+            
 #[cfg(target_os = "macos")]
 fn applications_dir() -> Result<PathBuf, String> {
     let shared = PathBuf::from("/Applications");
@@ -290,7 +290,7 @@ fn applications_dir() -> Result<PathBuf, String> {
 
 #[cfg(target_os = "macos")]
 fn writable(dir: &Path) -> bool {
-    // Creates an empty test file in the target folder (/Applications) to see if we can write there. It is deleted right away.
+                                                                                                                              
     let probe = dir.join(format!(".epoch-setup-{}", std::process::id()));
     match std::fs::File::create(&probe) {
         Ok(_) => {
@@ -301,11 +301,11 @@ fn writable(dir: &Path) -> bool {
     }
 }
 
-/// The archive itself carries no quarantine flag, but a copy the browser left in
-/// the folder earlier can, and Gatekeeper then blocks the replaced bundle.
+                                                                                 
+                                                                           
 #[cfg(target_os = "macos")]
 fn drop_quarantine(target: &Path) {
-    // The system xattr removes the com.apple.quarantine mark from the installed app only. Gatekeeper checks for other apps stay on.
+                                                                                                                                    
     let _ = Command::new("/usr/bin/xattr")
         .arg("-dr")
         .arg("com.apple.quarantine")
@@ -315,19 +315,19 @@ fn drop_quarantine(target: &Path) {
         .status();
 }
 
-/// Detached on purpose: the stub is done, and holding the terminal open would
-/// tie the launcher to a window the user is about to close.
+                                                                              
+                                                            
 pub fn launch(target: &Path) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     let mut command = {
-        // Starts the installed launcher with the system open.
+                                                              
         let mut open = Command::new("/usr/bin/open");
         open.arg(target);
         open
     };
     #[cfg(target_os = "linux")]
     let mut command = {
-        // Starts the installed AppImage.
+                                         
         let mut run = Command::new(target);
         if !has_fuse2() {
             run.envs(EXTRACT_ENV);
@@ -342,10 +342,10 @@ pub fn launch(target: &Path) -> Result<(), String> {
         .spawn()
         .map_err(|e| format!("не запустить лаунчер: {}", e))?;
 
-    // A spawned process is not a started launcher: an AppImage that cannot
-    // mount exits within a second, and «Готово» over a dead process is the
-    // silent failure this check exists for. The launcher itself never exits
-    // this fast; `open` on macOS does, with status 0.
+                                                                           
+                                                                           
+                                                                            
+                                                      
     #[cfg(target_os = "macos")]
     drop(child);
     #[cfg(target_os = "linux")]
