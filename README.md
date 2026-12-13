@@ -53,6 +53,11 @@ npm test
 - `scripts/` — служебные скрипты сборки и проверок;
 - `public/` — статические ресурсы интерфейса.
 
+## Подпись Windows
+
+Windows-сборки Epoch Launcher подписываются через программу SignPath Foundation
+для open-source проектов.
+
 ## Лицензия
 
 GPL-3.0-only. Полный текст в `LICENSE`.
