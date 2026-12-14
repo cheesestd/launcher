@@ -1,0 +1,321 @@
+/* Emerald — neon green energy in a deep dark-green space. */
+
+:root:root[data-theme="emerald"] {
+  --bg-deep: #030906;
+  --bg-main: #07110c;
+  --sidebar: #0a1812;
+  --panel: #0f2118;
+  --panel-hover: #153024;
+  --slot: #050d09;
+
+  --andesite-light: #a3d1b9;
+  --andesite: #6f9480;
+  --andesite-dark: #314c3e;
+
+  --brass-light: #c6ff90;
+  --brass: #8df05a;
+  --brass-dark: #2c7738;
+
+  --copper-light: #a6e3c2;
+  --copper: #2fa374;
+  --copper-dark: #14533c;
+
+  --oxidized: #5f937d;
+  --blueprint: #103a29;
+  --success: #62df95;
+  --warning: #f0c65a;
+  --danger: #e76b5e;
+
+  --text: #e4f3e8;
+  --text-muted: #a8c3b4;
+  --text-on-brass: #06160b;
+
+  --m-accent: var(--brass);
+  --m-accent-hover: var(--brass-light);
+  --m-accent-fg: var(--text-on-brass);
+  --m-accent-base: var(--brass);
+  --m-accent-rgb: 141, 240, 90;
+  --m-accent-soft: rgba(141, 240, 90, 0.14);
+  --m-accent-glow: 0 6px 18px rgba(141, 240, 90, 0.28);
+  --m-grad: linear-gradient(45deg, #2c7738 0%, #8df05a 100%);
+
+  --m-danger: #e76b5e;
+  --m-danger-soft: rgba(231, 107, 94, 0.16);
+  --m-warning: #f0c65a;
+  --m-warning-soft: rgba(240, 198, 90, 0.15);
+  --m-info: #86d8b6;
+  --m-info-soft: rgba(134, 216, 182, 0.14);
+  --m-success: #62df95;
+  --m-success-soft: rgba(98, 223, 149, 0.14);
+  --m-tick-read: var(--copper-light);
+
+  /* Rarity, premium and collectible colours stay independent from the design. */
+  --m-ruby-hi: #ffdc8a;
+  --m-ruby: #e8ae48;
+  --m-ruby-lo: #96622a;
+  --m-diamond: #e59a74;
+  --m-diamond-rgb: 229, 154, 116;
+  --m-rarity-common: #84889c;
+  --m-rarity-uncommon: #e59a74;
+  --m-rarity-rare: #c4794f;
+  --m-rarity-epic: #e59a74;
+  --m-rarity-legendary: #e8ae48;
+  --m-rarity-mythic: #c4794f;
+  --m-rarity-relic: #cfe2ff;
+  --m-gold: #e8ae48;
+  --m-gold-ink: #2a1d0c;
+
+  --m-shade: rgba(2, 8, 5, 0.62);
+  --m-shadow-md: 0 8px 24px -8px rgba(0, 8, 4, 0.55);
+  --m-shadow-lg: 0 20px 48px -16px rgba(0, 8, 4, 0.72);
+
+  --px-on-accent: var(--text-on-brass);
+  --px-plate-t: rgba(163, 209, 185, 0.1);
+  --px-plate-b: rgba(1, 7, 4, 0.45);
+  --px-btn-ol: rgba(49, 76, 62, 0.85);
+  --px-btn-t: var(--andesite-light);
+  --px-btn-b: var(--andesite-dark);
+  --px-btn-l: color-mix(in srgb, var(--andesite-light) 65%, var(--andesite));
+  --px-btn-r: var(--andesite-dark);
+  --px-well-ol: rgba(111, 148, 128, 0.28);
+  --px-well-t: rgba(1, 7, 4, 0.4);
+
+  --px-dots:
+    radial-gradient(circle at 11% 26%, rgba(198, 255, 144, 0.24) 0 1.5px, transparent 2px),
+    radial-gradient(circle at 31% 68%, rgba(198, 255, 144, 0.16) 0 1.5px, transparent 2px),
+    radial-gradient(circle at 57% 22%, rgba(198, 255, 144, 0.2) 0 1.5px, transparent 2px),
+    radial-gradient(circle at 76% 66%, rgba(198, 255, 144, 0.14) 0 1.5px, transparent 2px),
+    radial-gradient(circle at 90% 34%, rgba(198, 255, 144, 0.2) 0 1.5px, transparent 2px),
+    radial-gradient(circle at 21% 80%, rgba(2, 20, 10, 0.22) 0 1.5px, transparent 2px),
+    radial-gradient(circle at 66% 12%, rgba(2, 20, 10, 0.18) 0 1.5px, transparent 2px),
+    radial-gradient(circle at 44% 46%, rgba(2, 20, 10, 0.14) 0 1.5px, transparent 2px);
+
+  --em-grid: rgba(141, 240, 90, 0.055);
+  --em-glow: rgba(141, 240, 90, 0.12);
+}
+
+/* --- Shell and backdrop --- */
+:root:root[data-theme="emerald"] .window {
+  background:
+    radial-gradient(ellipse 68% 340px at 50% -90px, rgba(141, 240, 90, 0.09), transparent 100%),
+    radial-gradient(ellipse 42% 420px at 100% 0%, rgba(47, 163, 116, 0.08), transparent 72%),
+    radial-gradient(ellipse 42% 460px at 0% 100%, rgba(44, 119, 56, 0.07), transparent 74%),
+    var(--m-bg);
+}
+
+:root:root[data-theme="emerald"] .theme-fx--emerald {
+  background:
+    radial-gradient(ellipse 55% 46% at 50% 42%, rgba(141, 240, 90, 0.055), transparent 70%),
+    linear-gradient(180deg, rgba(7, 17, 12, 0) 0%, rgba(3, 9, 6, 0.34) 100%);
+}
+:root:root[data-theme="emerald"] .theme-fx--emerald .tf-glow-a {
+  left: 16%;
+  top: 18%;
+  width: 60vmax;
+  height: 60vmax;
+  background: radial-gradient(circle, rgba(141, 240, 90, 0.1), rgba(141, 240, 90, 0) 64%);
+}
+:root:root[data-theme="emerald"] .theme-fx--emerald .tf-glow-b {
+  left: 86%;
+  top: 78%;
+  width: 54vmax;
+  height: 54vmax;
+  background: radial-gradient(circle, rgba(47, 163, 116, 0.11), rgba(47, 163, 116, 0) 64%);
+}
+:root:root[data-theme="emerald"] .theme-fx--emerald .tf-grid {
+  background-image:
+    linear-gradient(var(--em-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--em-grid) 1px, transparent 1px);
+  background-size: 36px 36px;
+  -webkit-mask-image: radial-gradient(ellipse at 50% 42%, #000 0%, transparent 74%);
+  mask-image: radial-gradient(ellipse at 50% 42%, #000 0%, transparent 74%);
+}
+:root:root[data-theme="emerald"] .theme-fx--emerald .tf-orbit-a {
+  width: min(78vmin, 820px);
+  border: 1px solid rgba(141, 240, 90, 0.11);
+  box-shadow: inset 0 0 70px rgba(141, 240, 90, 0.04);
+  animation: tf-orbit-spin 90s linear infinite;
+}
+:root:root[data-theme="emerald"] .theme-fx--emerald .tf-orbit-a::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  background: #b6ff7a;
+  box-shadow: 0 0 12px rgba(141, 240, 90, 0.7);
+}
+:root:root[data-theme="emerald"] .theme-fx--emerald .tf-orbit-b {
+  width: min(62vmin, 640px);
+  border: 1px dashed rgba(141, 240, 90, 0.08);
+  animation: tf-orbit-spin 140s linear infinite reverse;
+}
+:root:root[data-theme="emerald"] .tf-bit-cube {
+  background: rgba(141, 240, 90, 0.55);
+  box-shadow:
+    inset 0 2px 0 rgba(230, 255, 205, 0.55),
+    inset 0 -2px 0 rgba(4, 30, 12, 0.55),
+    0 0 10px rgba(141, 240, 90, 0.22);
+}
+:root:root[data-theme="emerald"] .tf-bit-mote {
+  background: rgba(166, 227, 194, 0.55);
+  box-shadow: 0 0 8px rgba(141, 240, 90, 0.25);
+}
+
+/* --- Login --- */
+:root:root[data-theme="emerald"] .lg2 .lg2-emblem {
+  filter: drop-shadow(0 6px 20px rgba(141, 240, 90, 0.3));
+}
+:root:root[data-theme="emerald"] .lg2 .lg2-card h1 {
+  color: var(--m-fg);
+}
+:root:root[data-theme="emerald"] .modal-bg {
+  background: rgba(1, 6, 3, 0.74);
+}
+
+/* --- Lobby --- */
+:root:root[data-theme="emerald"] .lobby-main-bg {
+  background: #040b07;
+}
+:root:root[data-theme="emerald"] .lobby .hero-scrim {
+  background:
+    linear-gradient(180deg, rgba(2, 9, 5, 0.05) 0%, rgba(2, 9, 5, 0.12) 55%, rgba(2, 9, 5, 0.74) 100%),
+    linear-gradient(90deg, rgba(2, 9, 5, 0) 48%, rgba(2, 9, 5, 0.48) 100%);
+}
+:root:root[data-theme="emerald"] .hero-live::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 46%, transparent 0 22%, rgba(141, 240, 90, 0.08) 22.15% 22.3%, transparent 22.45% 29%, rgba(141, 240, 90, 0.05) 29.15% 29.3%, transparent 29.45%),
+    linear-gradient(transparent 0 100%);
+  box-shadow: inset 0 0 120px rgba(47, 163, 116, 0.08);
+}
+:root:root[data-theme="emerald"] .lobby-main-bg.is-scene::after {
+  display: block;
+  background:
+    radial-gradient(ellipse 62% 56% at 50% 46%, rgba(141, 240, 90, 0.05) 0%, transparent 68%),
+    linear-gradient(180deg, rgba(2, 9, 5, 0) 56%, rgba(2, 9, 5, 0.56) 100%);
+}
+:root:root[data-theme="emerald"] .lobby-row,
+:root:root[data-theme="emerald"] .lb-me {
+  background: rgba(4, 12, 8, 0.78);
+  --px-ol: rgba(0, 0, 0, 0.5);
+}
+:root:root[data-theme="emerald"] .lobby-rec {
+  background: rgba(6, 18, 12, 0.86);
+}
+:root:root[data-theme="emerald"] .lobby-rec:hover {
+  background: rgba(9, 26, 17, 0.92);
+}
+:root:root[data-theme="emerald"] .lobby-mode-card {
+  --mode-bg: color-mix(in srgb, var(--bg-main) 86%, var(--brass) 14%);
+  --mode-hi: color-mix(in srgb, var(--bg-main) 72%, var(--brass) 28%);
+  --mode-art: var(--slot);
+  --px-ol: color-mix(in srgb, var(--brass) 42%, transparent);
+  --px-ol-w: 3px;
+  --px-ft: rgba(198, 255, 144, 0.2);
+  --px-ft-w: 3px;
+  --px-fb: rgba(0, 0, 0, 0.34);
+  --px-fb-w: 5px;
+}
+:root:root[data-theme="emerald"] .lobby-mode-card.kind-premium {
+  --mode-bg: color-mix(in srgb, var(--bg-main) 72%, var(--brass) 28%);
+  --mode-hi: color-mix(in srgb, var(--bg-main) 58%, var(--brass) 42%);
+  --mode-art: color-mix(in srgb, var(--slot) 76%, var(--brass) 24%);
+}
+:root:root[data-theme="emerald"] .lobby-mode-card.kind-server {
+  --mode-bg: color-mix(in srgb, var(--bg-main) 72%, var(--copper) 28%);
+  --mode-hi: color-mix(in srgb, var(--bg-main) 58%, var(--copper) 42%);
+  --mode-art: color-mix(in srgb, var(--slot) 76%, var(--copper) 24%);
+}
+:root:root[data-theme="emerald"] .lobby-mode-card.empty {
+  --mode-bg: color-mix(in srgb, var(--bg-main) 78%, var(--brass) 22%);
+  --mode-hi: color-mix(in srgb, var(--bg-main) 64%, var(--brass) 36%);
+  --mode-art: color-mix(in srgb, var(--slot) 72%, var(--brass) 28%);
+}
+:root:root[data-theme="emerald"] .lobby-mode-card.empty .lobby-mode-art {
+  background: var(--mode-art);
+  color: var(--brass-light);
+}
+:root:root[data-theme="emerald"] .lobby-promo {
+  background: linear-gradient(135deg, #105c42 0%, #071b13 100%);
+  --px-ol: rgba(0, 0, 0, 0.45);
+}
+:root:root[data-theme="emerald"] .lobby-promo.on {
+  --px-ol: var(--m-accent);
+  --px-ol-w: 4px;
+}
+:root:root[data-theme="emerald"] .lobby-promo-body b {
+  text-shadow:
+    0 2px 0 #06261b,
+    2px 0 0 #06261b,
+    -2px 0 0 #06261b,
+    0 -2px 0 #06261b,
+    0 4px 0 rgba(0, 0, 0, 0.3);
+}
+:root:root[data-theme="emerald"] .lobby-promo-body i {
+  color: #06261b;
+  background: rgba(228, 243, 232, 0.92);
+}
+:root:root[data-theme="emerald"] .lobby-promo.on .lobby-promo-body i {
+  background: var(--m-accent);
+  color: var(--text-on-brass);
+}
+:root:root[data-theme="emerald"] .lobby-mode-card .lobby-mode-art {
+  color: #e4f3e8;
+}
+:root:root[data-theme="emerald"] .hero-cta .btn.secondary {
+  background: rgba(7, 20, 13, 0.9);
+  color: #e4f3e8;
+}
+:root:root[data-theme="emerald"] .hero-cta .btn.secondary:hover {
+  background: rgba(12, 31, 21, 0.94);
+}
+:root:root[data-theme="emerald"] .hero-body {
+  color: #e7f5eb;
+}
+
+/* --- Settings --- */
+:root:root[data-theme="emerald"] .s2-wp-pixels {
+  background:
+    linear-gradient(var(--brass-light) 0 0) 22% 30% / 8px 8px no-repeat,
+    linear-gradient(var(--brass) 0 0) 74% 58% / 12px 12px no-repeat,
+    linear-gradient(rgba(141, 240, 90, 0.16) 1px, transparent 1px) 0 0 / 14px 14px,
+    linear-gradient(90deg, rgba(141, 240, 90, 0.16) 1px, transparent 1px) 0 0 / 14px 14px,
+    color-mix(in srgb, var(--bg-main) 84%, var(--brass) 16%);
+}
+/* --- Wardrobe stage --- */
+:root:root[data-theme="emerald"] .ch-stage {
+  background:
+    radial-gradient(ellipse 70% 62% at 50% 42%, color-mix(in srgb, var(--m-accent) 12%, var(--m-surface)), var(--m-surface) 74%);
+}
+:root:root[data-theme="emerald"] .ch-trying {
+  color: var(--m-fg);
+}
+
+/* --- Feedback and misc hard-coded surfaces --- */
+:root:root[data-theme="emerald"] .fb-box {
+  background: var(--m-surface);
+  color: var(--m-fg);
+}
+:root:root[data-theme="emerald"] .fb-opt,
+:root:root[data-theme="emerald"] .fb-kind {
+  background: var(--m-surface-2);
+  color: var(--m-fg);
+}
+:root:root[data-theme="emerald"] .fb-opt:hover {
+  background: var(--m-raised);
+}
+:root:root[data-theme="emerald"] .fb-text {
+  background: var(--m-inset);
+  color: var(--m-fg);
+}
+:root:root[data-theme="emerald"] .host-console {
+  background: var(--m-inset);
+  color: var(--m-fg-muted);
+}

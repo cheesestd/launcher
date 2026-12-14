@@ -2,7 +2,7 @@
 
 
 
-:root[data-contrast="high"] {
+:root:root:root[data-contrast="high"] {
   --m-bg: #000000;
   --m-surface: #000000;
   --m-surface-2: #161616;
@@ -42,3 +42,5 @@
 :root[data-contrast="high"] a[href] {
   text-decoration: underline;
 }
+:root:root[data-theme][data-contrast="high"] .window { background: #000000 !important; }
+:root[data-theme][data-contrast="high"] .theme-fx { display: none !important; }

@@ -74,35 +74,13 @@ import type { LaunchWindowMode } from '../lib/window'
 import type { SkinSource } from '../lib/gameProfile'
 import { useFestive, useFestiveMusic } from '../lib/festiveStore'
 import { useSnowChoice, useSnowOn } from '../lib/festiveSnow'
-import { computeAccent, paintAccent, saveAccent, withColorFade } from '../lib/accent'
-import type { Accent } from '../lib/accent'
 import { canPickBackdrop, pickBackdrop } from '../lib/pickBackdrop'
 import { STILLS } from '../lib/wallpaper'
 import { useWallpaper } from '../state/wallpaper'
 import { openWallpaperLibrary } from '../components/wallpaperLibStore'
 import { TAB_MS_DEFAULT, useViewPrefs } from '../state/viewPrefs'
 import type { PerfMode } from '../state/viewPrefs'
-
-
-
-const accents = (): (Accent & { name: string })[] => [
-  { id: 'brass', name: t('Латунь'), c: '#E8AE48', h: '#FFDC8A', s: 'rgba(232,174,72,.15)' },
-  { id: 'copper', name: t('Медь'), c: '#C4794F', h: '#E59A74', s: 'rgba(196,121,79,.16)' },
-]
-
-function applyAccent(raw: Accent, settled = false) {
-  const a = computeAccent(raw)
-  paintAccent(a, settled)
-  saveAccent(a)
-}
-
-function initialAccent(): string {
-  try {
-    const s = JSON.parse(localStorage.getItem('m-accent') || 'null')
-    if (s && /^#(e8ae48|c4794f)$/i.test(String(s.c || ''))) return s.id === 'copper' ? 'copper' : 'brass'
-  } catch {}
-  return 'brass'
-}
+import { ThemePicker } from '../components/ThemePicker'
 
 type SecId = 'look' | 'graphics' | 'sound' | 'game' | 'files' | 'about'
 
@@ -150,7 +128,6 @@ export function Settings({ on }: { on: boolean }) {
   const takeSettingsTab = useUi((s) => s.takeSettingsTab)
   const [gfx, setGfx] = useState<GfxChoice>(() => globalChoice() ?? 'auto')
   
-  const [accent, setAccent] = useState(initialAccent)
   const [autoRam, setAutoRam] = useState(true)
   const [ramGb, setRamGb] = useState(0)
   const [ramMax, setRamMax] = useState(16)
@@ -333,25 +310,9 @@ export function Settings({ on }: { on: boolean }) {
         </Group>
       </Block>
 
-      <Block keys="цвет кнопок акцент цвет выделения палитра тема лаунчера">
-        <Group title={t('Цвет кнопок')}>
-          <div className="s2-swatches" id="accentSwatches" role="radiogroup" aria-label={t('Цвет кнопок')}>
-            {accents().map((a) => (
-              <button
-                key={a.id}
-                role="radio"
-                aria-checked={a.id === accent}
-                data-acc={a.id}
-                aria-label={a.name}
-                className={'s2-sw' + (a.id === accent ? ' on' : '')}
-                style={{ background: a.c }}
-                onClick={() => {
-                  withColorFade(() => applyAccent(a, true))
-                  setAccent(a.id)
-                }}
-              ></button>
-            ))}
-          </div>
+      <Block keys="тема оформления дизайн стиль цвет кнопок акцент палитра латунь медь изумруд emerald аметист amethyst инферно inferno">
+        <Group title={t('Тема оформления')}>
+          <ThemePicker />
         </Group>
         <Group title={t('Тема лаунчера')}>
           <FestiveRow />

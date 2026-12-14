@@ -96,6 +96,7 @@
   transition: transform var(--m-t-fast);
 }
 .s2-sw:hover { transform: translateY(-2px); }
+.s2-sw:focus-visible { --px-ol: var(--m-fg); --px-ol-w: 2px; outline: 2px solid var(--m-fg); outline-offset: 2px; }
 .s2-sw svg { width: 18px; height: 18px; }
 .s2-sw-wrap { position: relative; display: inline-flex; }
 .s2-sw.custom:not(.on) { background: var(--m-inset); }

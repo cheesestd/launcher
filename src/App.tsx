@@ -61,6 +61,7 @@ import { currentDeviceTier } from './lib/deviceTier'
 import { liteOn } from './lib/liteMode'
 import { flushPrefs, hydratePrefs } from './lib/prefs'
 const checkOfflineEntry = () => import('./lib/offlineEntry').then((m) => m.checkOfflineEntry())
+const ThemeFx = lazy(() => import('./components/ThemeFx').then((m) => ({ default: m.ThemeFx })))
 
 
 
@@ -256,6 +257,7 @@ export function App() {
     }
     void Promise.all([initSecrets(), hydratePrefs()]).then(([check]) => {
       clearTimeout(safety)
+      void import('./lib/theme').then((m) => m.syncTheme())
       syncLocaleFromPrefs()
       
       
@@ -456,6 +458,9 @@ export function App() {
       <Welcome />
       <div className="window" id="win">
         <Titlebar />
+        <Suspense fallback={null}>
+          <ThemeFx />
+        </Suspense>
         <UpdateBanner />
         <PackBanner />
 

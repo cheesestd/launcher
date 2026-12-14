@@ -41,6 +41,7 @@ const DURABLE = [
   'm-tab-ms',
   'm-perf-mode',
   'm-ptheme',
+  'm-theme',
   'm-layout',
   'm-ptheme-prev',
   'm-ptheme-auto',

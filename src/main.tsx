@@ -32,6 +32,8 @@ import './styles/classic.css'
 import './styles/13-lite.css'
 
 import './styles/epoch-theme.css'
+import './styles/themes/common.css'
+import './styles/themes/emerald.css'
 import { openExt } from './lib/api'
 import { initRenderGate } from './lib/renderGate'
 import { initLiteMode } from './lib/liteMode'
@@ -62,6 +64,10 @@ document.addEventListener('click', (e) => {
 void import('./lib/festive').then((m) => m.initFestive())
 
 initLiteMode()
+
+try {
+  if (localStorage.getItem('m-theme') === 'emerald') document.documentElement.setAttribute('data-theme', 'emerald')
+} catch {}
 
 initRenderGate()
 initJankWatch()
