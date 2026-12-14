@@ -344,7 +344,7 @@ export function PixelField({ on, look, sceneOnly, stillScene }: { on: boolean; l
     const run = () => {
       cancelAnimationFrame(raf)
       raf = 0
-      if (scene && !still() && !document.hidden && renderLive()) raf = requestAnimationFrame(tick)
+      if (scene && !still() && renderLive()) raf = requestAnimationFrame(tick)
       else if (scene) {
         
         paint(ctx, scene, performance.now(), false)

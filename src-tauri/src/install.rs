@@ -3,7 +3,7 @@ use sha1::{Digest, Sha1};
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
@@ -493,7 +493,7 @@ async fn ensure_neoforge(
     let java = java.to_path_buf();
     let target = root.to_path_buf();
     let output = tauri::async_runtime::spawn_blocking(move || {
-        Command::new(&java)
+        crate::hidden_command(&java)
             .arg("-jar")
             .arg(&installer)
             .arg("--installClient")

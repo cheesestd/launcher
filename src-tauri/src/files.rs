@@ -778,7 +778,7 @@ fn java_bin(dir: &Path) -> Option<PathBuf> {
 }
 
 pub(crate) fn java_version(path: &Path) -> Option<String> {
-    let out = Command::new(path).arg("-version").output().ok()?;
+    let out = crate::hidden_command(path).arg("-version").output().ok()?;
     let text = String::from_utf8_lossy(&out.stderr);
     for line in text.lines() {
         let Some(i) = line.find("version \"") else {
@@ -1007,7 +1007,7 @@ pub fn detect_java() -> Value {
         if let Some(p) = find_java(&game_root()) {
             add(p);
         }
-        if let Ok(out_cmd) = Command::new("where").arg("java.exe").output() {
+        if let Ok(out_cmd) = crate::hidden_command("where").arg("java.exe").output() {
             if out_cmd.status.success() {
                 for line in String::from_utf8_lossy(&out_cmd.stdout).lines() {
                     let p = PathBuf::from(line.trim());

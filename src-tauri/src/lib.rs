@@ -477,8 +477,20 @@ fn find_executable(root: &Path, name: &str, depth: u32) -> Option<PathBuf> {
     None
 }
 
+/// Внутренние консольные утилиты (where, reg, java -version и т.п.) не должны
+/// мелькать окном cmd у пользователя: запускаем их без консоли.
+pub(crate) fn hidden_command(program: impl AsRef<std::ffi::OsStr>) -> Command {
+    let mut cmd = Command::new(program.as_ref());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    cmd
+}
+
 fn which(name: &str) -> Option<PathBuf> {
-    let output = Command::new("where").arg(name).output().ok()?;
+    let output = hidden_command("where").arg(name).output().ok()?;
     if !output.status.success() {
         return None;
     }
@@ -1576,7 +1588,7 @@ fn apply_gpu_pref(cmd: &mut Command, java: &Path, settings: &Value) {
             _ => "GpuPreference=2;",
         };
         if let Some(exe) = java.to_str() {
-            let _ = Command::new("reg")
+            let _ = hidden_command("reg")
                 .args([
                     "add",
                     r"HKCU\Software\Microsoft\DirectX\UserGpuPreferences",
@@ -2490,6 +2502,15 @@ fn hide_to_tray(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+fn reveal_main_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+        let _ = app.emit("window-visibility", true);
+    }
+}
+
 #[tauri::command]
 fn show_from_tray(app: AppHandle) -> Result<(), String> {
     let Some(window) = app.get_webview_window("main") else {
@@ -2500,6 +2521,11 @@ fn show_from_tray(app: AppHandle) -> Result<(), String> {
     let _ = window.set_focus();
     let _ = app.emit("window-visibility", true);
     Ok(())
+}
+
+#[tauri::command]
+fn take_window_resume() -> Value {
+    json!({ "reopened": false, "screen": Value::Null, "links": [] })
 }
 
 #[tauri::command]
@@ -2724,7 +2750,7 @@ fn system_proxy() -> Option<String> {
 
     #[cfg(windows)]
     {
-        let output = Command::new("reg")
+        let output = hidden_command("reg")
             .args([
                 "query",
                 r"HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings",
@@ -2882,13 +2908,7 @@ pub fn run() {
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id().as_ref() {
-                    "show" => {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.show();
-                            let _ = window.unminimize();
-                            let _ = window.set_focus();
-                        }
-                    }
+                    "show" => reveal_main_window(app),
                     "quit" => app.exit(0),
                     _ => {}
                 })
@@ -2899,12 +2919,7 @@ pub fn run() {
                         ..
                     } = event
                     {
-                        let app = tray.app_handle();
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.show();
-                            let _ = window.unminimize();
-                            let _ = window.set_focus();
-                        }
+                        reveal_main_window(tray.app_handle());
                     }
                 })
                 .build(app);
@@ -3016,6 +3031,7 @@ pub fn run() {
             set_tray_last_build,
             hide_to_tray,
             show_from_tray,
+            take_window_resume,
             main_window_visible,
             unload_main_window,
             set_restore_on_exit,

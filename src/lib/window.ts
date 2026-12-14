@@ -1,8 +1,7 @@
 import { hasTauri, tauri } from '../ipc/tauri'
 import { hideToTray, mainWindowVisible, setRestoreOnExitNative, showFromTray, trayAvailable, unloadMainWindow } from '../ipc/commands'
 import { suspendMusic } from '../state/music'
-import { showToast, useUi } from '../state/ui'
-import { t } from '../i18n'
+import { useUi } from '../state/ui'
 import { flushTelemetry } from './telemetry'
 import { flushPrefs } from './prefs'
 import { currentHold, watchHolds } from './unloadHold'
@@ -129,15 +128,10 @@ function watchHold(reason: 'tray' | 'game') {
 }
 
 function hideWindow(reason: 'tray' | 'game') {
-  if (localStorage.getItem(HINT_KEY) === '1') {
-    void unloadLauncher(reason)
-    return
+  if (localStorage.getItem(HINT_KEY) !== '1') {
+    localStorage.setItem(HINT_KEY, '1')
   }
-  localStorage.setItem(HINT_KEY, '1')
-  showToast(t('Лаунчер убрался в трей — иконка рядом с часами, выход в меню по правому клику'))
-  setTimeout(() => {
-    void unloadLauncher(reason)
-  }, 2200)
+  void unloadLauncher(reason)
 }
 
 export function hideLauncherToTray() {

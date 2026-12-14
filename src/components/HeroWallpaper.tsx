@@ -212,6 +212,11 @@ export function useHeroWallpaper(screenOn = true) {
       void Promise.all([
         T.event.listen('tauri://focus', onFocus),
         T.event.listen('tauri://blur', onBlur),
+        T.event.listen<boolean>('window-visibility', (event) => {
+          vis.current.shown = !!event.payload
+          if (event.payload) vis.current.focus = true
+          sync()
+        }),
       ])
         .then((fns) => {
           if (dead) fns.forEach((f) => f())

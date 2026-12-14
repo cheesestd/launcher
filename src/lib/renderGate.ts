@@ -70,7 +70,13 @@ export function initRenderGate() {
   window.addEventListener('blur', () => update({ focused: false }))
   update({ game: useGame.getState().list.length > 0 })
   useGame.subscribe((s) => update({ game: s.list.length > 0 }))
-  void listenWindowVisibility((visible) => update({ shown: visible, focused: visible ? state.focused : false }))
+  void listenWindowVisibility((visible) =>
+    update({
+      shown: visible,
+      hidden: visible ? false : state.hidden,
+      focused: visible ? true : false,
+    }),
+  )
   
   
   const T = tauri()
