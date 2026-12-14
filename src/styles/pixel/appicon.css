@@ -1,7 +1,7 @@
 /* Иконка приложения: плитки выбора в настройках. */
 .ico-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   gap: 8px;
   padding: 14px;
 }
@@ -10,8 +10,10 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: 14px 8px 12px;
+  justify-content: center;
+  gap: 4px;
+  aspect-ratio: 1 / 1;
+  padding: 10px 6px 8px;
   color: var(--m-fg);
   background: var(--m-inset);
   cursor: pointer;
@@ -19,9 +21,9 @@
 .ico-pic {
   position: relative;
   display: block;
-  width: 96px;
-  height: 96px;
-  margin-bottom: 4px;
+  width: 84px;
+  height: 84px;
+  flex: none;
 }
 .ico-pic img {
   display: block;
@@ -33,16 +35,18 @@
   transform: scale(1.06);
 }
 .ico-tile b {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 900;
+  line-height: 1.1;
 }
 .ico-tile small {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-height: 16px;
-  font-size: 12px;
+  min-height: 14px;
+  font-size: 11.5px;
   font-weight: 800;
+  line-height: 1.1;
   text-align: center;
   color: var(--m-fg-muted);
 }
