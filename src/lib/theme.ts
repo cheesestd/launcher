@@ -3,7 +3,7 @@ import { ACCENT_EVENT, computeAccent, paintAccent, saveAccent, withColorFade } f
 import type { Accent } from './accent'
 import { readPref, writePref } from './prefs'
 
-export type ThemeId = 'brass' | 'copper' | 'emerald'
+export type ThemeId = 'brass' | 'copper' | 'emerald' | 'amethyst'
 
 export interface ThemeDef {
   id: ThemeId
@@ -23,9 +23,11 @@ export const THEMES: readonly ThemeDef[] = [
   { id: 'brass', name: 'Латунь', swatch: '#E8AE48' },
   { id: 'copper', name: 'Медь', swatch: '#C4794F' },
   { id: 'emerald', name: 'Изумруд', swatch: '#8DF05A' },
+  { id: 'amethyst', name: 'Аметист', swatch: '#C4A0FF' },
 ]
 
-export const isThemeId = (v: unknown): v is ThemeId => v === 'brass' || v === 'copper' || v === 'emerald'
+export const isThemeId = (v: unknown): v is ThemeId =>
+  v === 'brass' || v === 'copper' || v === 'emerald' || v === 'amethyst'
 
 export const normalizeTheme = (v: unknown): ThemeId => {
   if (v === 'default') return 'brass'

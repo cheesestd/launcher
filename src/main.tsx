@@ -34,6 +34,7 @@ import './styles/13-lite.css'
 import './styles/epoch-theme.css'
 import './styles/themes/common.css'
 import './styles/themes/emerald.css'
+import './styles/themes/amethyst.css'
 import { openExt } from './lib/api'
 import { initRenderGate } from './lib/renderGate'
 import { initLiteMode } from './lib/liteMode'
@@ -66,7 +67,8 @@ void import('./lib/festive').then((m) => m.initFestive())
 initLiteMode()
 
 try {
-  if (localStorage.getItem('m-theme') === 'emerald') document.documentElement.setAttribute('data-theme', 'emerald')
+  const savedTheme = localStorage.getItem('m-theme')
+  if (savedTheme === 'emerald' || savedTheme === 'amethyst') document.documentElement.setAttribute('data-theme', savedTheme)
 } catch {}
 
 initRenderGate()

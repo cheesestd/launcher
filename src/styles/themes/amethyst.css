@@ -1,0 +1,396 @@
+/* Amethyst — electric violet energy in a near-black cosmic space. */
+
+:root:root[data-theme="amethyst"] {
+  --bg-deep: #05030a;
+  --bg-main: #0b0714;
+  --sidebar: #110b1e;
+  --panel: #191229;
+  --panel-hover: #231a38;
+  --slot: #08050f;
+
+  --andesite-light: #b9aad8;
+  --andesite: #8b7da9;
+  --andesite-dark: #3f3458;
+
+  --brass-light: #e2d2ff;
+  --brass: #c4a0ff;
+  --brass-dark: #5a3c9d;
+
+  --copper-light: #cbb8ff;
+  --copper: #8b5cf6;
+  --copper-dark: #3b2373;
+
+  --oxidized: #71609b;
+  --blueprint: #2a1b55;
+  --success: #6ee0a8;
+  --warning: #f2c45c;
+  --danger: #f0718a;
+
+  --text: #ece4fb;
+  --text-muted: #b6a8d0;
+  --text-on-brass: #150a24;
+
+  --m-accent: var(--brass);
+  --m-accent-hover: var(--brass-light);
+  --m-accent-fg: var(--text-on-brass);
+  --m-accent-base: var(--brass);
+  --m-accent-rgb: 196, 160, 255;
+  --m-accent-soft: rgba(196, 160, 255, 0.14);
+  --m-accent-glow: 0 6px 18px rgba(155, 115, 255, 0.3);
+  --m-grad: linear-gradient(45deg, #5a3c9d 0%, #c4a0ff 100%);
+
+  --m-danger: #f0718a;
+  --m-danger-soft: rgba(240, 113, 138, 0.16);
+  --m-warning: #f2c45c;
+  --m-warning-soft: rgba(242, 196, 92, 0.15);
+  --m-info: #91b8ff;
+  --m-info-soft: rgba(145, 184, 255, 0.14);
+  --m-success: #6ee0a8;
+  --m-success-soft: rgba(110, 224, 168, 0.14);
+  --m-tick-read: var(--copper-light);
+
+  /* Rarity, premium and collectible colours stay independent from the design. */
+  --m-ruby-hi: #ffdc8a;
+  --m-ruby: #e8ae48;
+  --m-ruby-lo: #96622a;
+  --m-diamond: #e59a74;
+  --m-diamond-rgb: 229, 154, 116;
+  --m-rarity-common: #84889c;
+  --m-rarity-uncommon: #e59a74;
+  --m-rarity-rare: #c4794f;
+  --m-rarity-epic: #e59a74;
+  --m-rarity-legendary: #e8ae48;
+  --m-rarity-mythic: #c4794f;
+  --m-rarity-relic: #cfe2ff;
+  --m-gold: #e8ae48;
+  --m-gold-ink: #2a1d0c;
+
+  --m-shade: rgba(5, 2, 12, 0.64);
+  --m-shadow-md: 0 8px 24px -8px rgba(5, 3, 12, 0.58);
+  --m-shadow-lg: 0 20px 48px -16px rgba(5, 3, 12, 0.74);
+
+  --px-on-accent: var(--text-on-brass);
+  --px-plate-t: rgba(185, 170, 216, 0.1);
+  --px-plate-b: rgba(4, 2, 10, 0.5);
+  --px-btn-ol: rgba(63, 52, 88, 0.85);
+  --px-btn-t: var(--andesite-light);
+  --px-btn-b: var(--andesite-dark);
+  --px-btn-l: color-mix(in srgb, var(--andesite-light) 65%, var(--andesite));
+  --px-btn-r: var(--andesite-dark);
+  --px-well-ol: rgba(139, 125, 169, 0.28);
+  --px-well-t: rgba(4, 2, 10, 0.44);
+
+  --px-dots:
+    radial-gradient(circle at 11% 26%, rgba(226, 210, 255, 0.24) 0 1.5px, transparent 2px),
+    radial-gradient(circle at 31% 68%, rgba(226, 210, 255, 0.16) 0 1.5px, transparent 2px),
+    radial-gradient(circle at 57% 22%, rgba(226, 210, 255, 0.2) 0 1.5px, transparent 2px),
+    radial-gradient(circle at 76% 66%, rgba(226, 210, 255, 0.14) 0 1.5px, transparent 2px),
+    radial-gradient(circle at 90% 34%, rgba(226, 210, 255, 0.2) 0 1.5px, transparent 2px),
+    radial-gradient(circle at 21% 80%, rgba(10, 4, 22, 0.22) 0 1.5px, transparent 2px),
+    radial-gradient(circle at 66% 12%, rgba(10, 4, 22, 0.18) 0 1.5px, transparent 2px),
+    radial-gradient(circle at 44% 46%, rgba(10, 4, 22, 0.14) 0 1.5px, transparent 2px);
+
+  --am-grid: rgba(196, 160, 255, 0.055);
+}
+
+/* --- Shell and backdrop --- */
+:root:root[data-theme="amethyst"] .window {
+  background:
+    radial-gradient(ellipse 68% 340px at 50% -90px, rgba(160, 120, 255, 0.11), transparent 100%),
+    radial-gradient(ellipse 42% 420px at 100% 0%, rgba(139, 92, 246, 0.09), transparent 72%),
+    radial-gradient(ellipse 42% 460px at 0% 100%, rgba(196, 160, 255, 0.06), transparent 74%),
+    var(--m-bg);
+}
+
+:root:root[data-theme="amethyst"] .theme-fx--amethyst {
+  background:
+    radial-gradient(ellipse 55% 46% at 50% 42%, rgba(150, 110, 255, 0.07), transparent 70%),
+    linear-gradient(180deg, rgba(11, 7, 20, 0) 0%, rgba(5, 3, 10, 0.38) 100%);
+}
+:root:root[data-theme="amethyst"] .theme-fx--amethyst .tf-glow-a {
+  left: 18%;
+  top: 16%;
+  width: 60vmax;
+  height: 60vmax;
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.12), rgba(139, 92, 246, 0) 64%);
+}
+:root:root[data-theme="amethyst"] .theme-fx--amethyst .tf-glow-b {
+  left: 84%;
+  top: 80%;
+  width: 54vmax;
+  height: 54vmax;
+  background: radial-gradient(circle, rgba(196, 160, 255, 0.09), rgba(196, 160, 255, 0) 64%);
+}
+:root:root[data-theme="amethyst"] .theme-fx--amethyst .tf-grid {
+  background-image:
+    linear-gradient(var(--am-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--am-grid) 1px, transparent 1px);
+  background-size: 36px 36px;
+  -webkit-mask-image: radial-gradient(ellipse at 50% 42%, #000 0%, transparent 74%);
+  mask-image: radial-gradient(ellipse at 50% 42%, #000 0%, transparent 74%);
+}
+:root:root[data-theme="amethyst"] .theme-fx--amethyst .tf-orbit-a {
+  width: min(74vmin, 780px);
+  border: 1px solid transparent;
+  border-top-color: rgba(202, 176, 255, 0.27);
+  border-right-color: rgba(139, 92, 246, 0.13);
+  box-shadow:
+    0 -8px 24px -14px rgba(160, 120, 255, 0.5),
+    inset 0 0 64px rgba(139, 92, 246, 0.05);
+  animation: tf-orbit-spin 38s linear infinite;
+}
+:root:root[data-theme="amethyst"] .theme-fx--amethyst .tf-orbit-a::before {
+  content: '';
+  position: absolute;
+  left: 15%;
+  top: 7%;
+  width: 8px;
+  height: 8px;
+  background: #e2d2ff;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  box-shadow: 0 0 14px rgba(190, 150, 255, 0.8);
+}
+:root:root[data-theme="amethyst"] .theme-fx--amethyst .tf-orbit-b {
+  width: min(56vmin, 580px);
+  border: 1px dashed rgba(196, 160, 255, 0.13);
+  border-left-color: rgba(139, 92, 246, 0.28);
+  animation: tf-orbit-spin 58s linear infinite reverse;
+}
+:root:root[data-theme="amethyst"] .theme-fx--amethyst .tf-bit-cube {
+  background: rgba(196, 160, 255, 0.5);
+  box-shadow:
+    inset 0 2px 0 rgba(240, 230, 255, 0.6),
+    inset 0 -2px 0 rgba(20, 8, 40, 0.55),
+    0 0 12px rgba(170, 120, 255, 0.28);
+}
+:root:root[data-theme="amethyst"] .theme-fx--amethyst .tf-bit-mote {
+  background: rgba(206, 186, 255, 0.6);
+  box-shadow: 0 0 10px rgba(165, 120, 255, 0.35);
+}
+:root:root[data-theme="amethyst"] .theme-fx--amethyst .tf-bit-star::before,
+:root:root[data-theme="amethyst"] .theme-fx--amethyst .tf-bit-star::after {
+  background: #f3ecff;
+  box-shadow: 0 0 8px rgba(180, 140, 255, 0.7);
+}
+:root:root[data-theme="amethyst"] .theme-fx--amethyst .tf-bolts {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+:root:root[data-theme="amethyst"] .theme-fx--amethyst .tf-bolt {
+  fill: none;
+  stroke: rgba(216, 194, 255, 0.85);
+  stroke-width: 1.6;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 4px rgba(168, 120, 255, 0.7));
+  opacity: 0;
+  animation: am-bolt-flicker var(--dur, 12s) steps(1, end) infinite;
+  animation-delay: calc(var(--d, 0s) * -1);
+}
+:root:root[data-theme="amethyst"] .theme-fx--amethyst .tf-bolt-a {
+  --dur: 11s;
+  --d: 2s;
+}
+:root:root[data-theme="amethyst"] .theme-fx--amethyst .tf-bolt-b {
+  --dur: 17s;
+  --d: 9s;
+}
+:root:root[data-theme="amethyst"] .theme-fx--amethyst .tf-bolt-c {
+  --dur: 23s;
+  --d: 15s;
+}
+@keyframes am-bolt-flicker {
+  0%,
+  89%,
+  94%,
+  98.4%,
+  100% {
+    opacity: 0;
+  }
+  90% {
+    opacity: 0.42;
+  }
+  91% {
+    opacity: 0.08;
+  }
+  92% {
+    opacity: 0.34;
+  }
+  93% {
+    opacity: 0.06;
+  }
+  98.6% {
+    opacity: 0.24;
+  }
+}
+.theme-fx.is-still .tf-bolt,
+html.m-lite .theme-fx .tf-bolt {
+  animation: none !important;
+  opacity: 0.12;
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-fx .tf-bolt {
+    animation: none !important;
+    opacity: 0.12;
+  }
+}
+
+/* --- Login --- */
+:root:root[data-theme="amethyst"] .lg2 .lg2-emblem {
+  filter: drop-shadow(0 6px 20px rgba(170, 130, 255, 0.34));
+}
+:root:root[data-theme="amethyst"] .lg2 .lg2-card h1 {
+  color: var(--m-fg);
+}
+:root:root[data-theme="amethyst"] .modal-bg {
+  background: rgba(5, 2, 12, 0.76);
+}
+
+/* --- Lobby --- */
+:root:root[data-theme="amethyst"] .lobby-main-bg {
+  background: #07040e;
+}
+:root:root[data-theme="amethyst"] .lobby .hero-scrim {
+  background:
+    linear-gradient(180deg, rgba(6, 3, 13, 0.05) 0%, rgba(6, 3, 13, 0.12) 55%, rgba(6, 3, 13, 0.76) 100%),
+    linear-gradient(90deg, rgba(6, 3, 13, 0) 48%, rgba(6, 3, 13, 0.48) 100%);
+}
+:root:root[data-theme="amethyst"] .hero-live::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 46%, transparent 0 22%, rgba(196, 160, 255, 0.09) 22.15% 22.3%, transparent 22.45% 29%, rgba(139, 92, 246, 0.07) 29.15% 29.3%, transparent 29.45%);
+  box-shadow: inset 0 0 120px rgba(139, 92, 246, 0.1);
+}
+:root:root[data-theme="amethyst"] .lobby-main-bg.is-scene::after {
+  display: block;
+  background:
+    radial-gradient(ellipse 62% 56% at 50% 46%, rgba(160, 120, 255, 0.07) 0%, transparent 68%),
+    linear-gradient(180deg, rgba(6, 3, 13, 0) 56%, rgba(6, 3, 13, 0.58) 100%);
+}
+:root:root[data-theme="amethyst"] .lobby-row,
+:root:root[data-theme="amethyst"] .lb-me {
+  background: rgba(8, 5, 16, 0.78);
+  --px-ol: rgba(0, 0, 0, 0.52);
+}
+:root:root[data-theme="amethyst"] .lobby-rec {
+  background: rgba(14, 9, 26, 0.86);
+}
+:root:root[data-theme="amethyst"] .lobby-rec:hover {
+  background: rgba(21, 14, 38, 0.92);
+}
+:root:root[data-theme="amethyst"] .lobby-mode-card {
+  --mode-bg: color-mix(in srgb, var(--bg-main) 86%, var(--brass) 14%);
+  --mode-hi: color-mix(in srgb, var(--bg-main) 72%, var(--brass) 28%);
+  --mode-art: var(--slot);
+  --px-ol: color-mix(in srgb, var(--brass) 42%, transparent);
+  --px-ol-w: 3px;
+  --px-ft: rgba(226, 210, 255, 0.2);
+  --px-ft-w: 3px;
+  --px-fb: rgba(0, 0, 0, 0.34);
+  --px-fb-w: 5px;
+}
+:root:root[data-theme="amethyst"] .lobby-mode-card.kind-premium {
+  --mode-bg: color-mix(in srgb, var(--bg-main) 72%, var(--brass) 28%);
+  --mode-hi: color-mix(in srgb, var(--bg-main) 58%, var(--brass) 42%);
+  --mode-art: color-mix(in srgb, var(--slot) 76%, var(--brass) 24%);
+}
+:root:root[data-theme="amethyst"] .lobby-mode-card.kind-server {
+  --mode-bg: color-mix(in srgb, var(--bg-main) 70%, var(--copper) 30%);
+  --mode-hi: color-mix(in srgb, var(--bg-main) 56%, var(--copper) 44%);
+  --mode-art: color-mix(in srgb, var(--slot) 74%, var(--copper) 26%);
+}
+:root:root[data-theme="amethyst"] .lobby-mode-card.empty {
+  --mode-bg: color-mix(in srgb, var(--bg-main) 78%, var(--brass) 22%);
+  --mode-hi: color-mix(in srgb, var(--bg-main) 64%, var(--brass) 36%);
+  --mode-art: color-mix(in srgb, var(--slot) 72%, var(--brass) 28%);
+}
+:root:root[data-theme="amethyst"] .lobby-mode-card.empty .lobby-mode-art {
+  background: var(--mode-art);
+  color: var(--brass-light);
+}
+:root:root[data-theme="amethyst"] .lobby-promo {
+  background: linear-gradient(135deg, #3a2273 0%, #0d071a 100%);
+  --px-ol: rgba(0, 0, 0, 0.48);
+}
+:root:root[data-theme="amethyst"] .lobby-promo.on {
+  --px-ol: var(--m-accent);
+  --px-ol-w: 4px;
+}
+:root:root[data-theme="amethyst"] .lobby-promo-body b {
+  text-shadow:
+    0 2px 0 #1b0d36,
+    2px 0 0 #1b0d36,
+    -2px 0 0 #1b0d36,
+    0 -2px 0 #1b0d36,
+    0 4px 0 rgba(0, 0, 0, 0.3);
+}
+:root:root[data-theme="amethyst"] .lobby-promo-body i {
+  color: #1b0d36;
+  background: rgba(236, 228, 251, 0.92);
+}
+:root:root[data-theme="amethyst"] .lobby-promo.on .lobby-promo-body i {
+  background: var(--m-accent);
+  color: var(--text-on-brass);
+}
+:root:root[data-theme="amethyst"] .lobby-mode-card .lobby-mode-art {
+  color: #ece4fb;
+}
+:root:root[data-theme="amethyst"] .hero-cta .btn.secondary {
+  background: rgba(12, 8, 23, 0.9);
+  color: #ece4fb;
+}
+:root:root[data-theme="amethyst"] .hero-cta .btn.secondary:hover {
+  background: rgba(21, 14, 38, 0.94);
+}
+:root:root[data-theme="amethyst"] .hero-body {
+  color: #f0e9fc;
+}
+
+/* --- Settings --- */
+:root:root[data-theme="amethyst"] .s2-wp-pixels {
+  background:
+    linear-gradient(var(--brass-light) 0 0) 22% 30% / 8px 8px no-repeat,
+    linear-gradient(var(--brass) 0 0) 74% 58% / 12px 12px no-repeat,
+    linear-gradient(rgba(196, 160, 255, 0.16) 1px, transparent 1px) 0 0 / 14px 14px,
+    linear-gradient(90deg, rgba(196, 160, 255, 0.16) 1px, transparent 1px) 0 0 / 14px 14px,
+    color-mix(in srgb, var(--bg-main) 84%, var(--brass) 16%);
+}
+
+/* --- Wardrobe stage --- */
+:root:root[data-theme="amethyst"] .ch-stage {
+  background:
+    radial-gradient(ellipse 70% 62% at 50% 42%, color-mix(in srgb, var(--m-accent) 12%, var(--m-surface)), var(--m-surface) 74%);
+}
+:root:root[data-theme="amethyst"] .ch-trying {
+  color: var(--m-fg);
+}
+
+/* --- Feedback and misc hard-coded surfaces --- */
+:root:root[data-theme="amethyst"] .fb-box {
+  background: var(--m-surface);
+  color: var(--m-fg);
+}
+:root:root[data-theme="amethyst"] .fb-opt,
+:root:root[data-theme="amethyst"] .fb-kind {
+  background: var(--m-surface-2);
+  color: var(--m-fg);
+}
+:root:root[data-theme="amethyst"] .fb-opt:hover {
+  background: var(--m-raised);
+}
+:root:root[data-theme="amethyst"] .fb-text {
+  background: var(--m-inset);
+  color: var(--m-fg);
+}
+:root:root[data-theme="amethyst"] .host-console {
+  background: var(--m-inset);
+  color: var(--m-fg-muted);
+}

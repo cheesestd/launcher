@@ -22,6 +22,8 @@ describe('launcher designs', () => {
   test('a known design survives a restart', () => {
     store[THEME_KEY] = 'emerald'
     expect(storedTheme()).toBe('emerald')
+    store[THEME_KEY] = 'amethyst'
+    expect(storedTheme()).toBe('amethyst')
     store[THEME_KEY] = 'copper'
     expect(storedTheme()).toBe('copper')
   })
