@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 import { Icon } from '../components/Icon'
 import { BuildCard } from '../components/BuildCard'
@@ -7,13 +7,11 @@ import { useHeroWallpaper } from '../components/HeroWallpaper'
 import { LOADER_NAME } from '../lib/format'
 import { VIDEOS } from '../lib/wallpaper'
 import { hasTauri } from '../ipc/tauri'
-import { convertFileSrc, fpsBoostState, pickWallpaper, setFpsBoost } from '../ipc/commands'
+import { convertFileSrc, pickWallpaper } from '../ipc/commands'
 import { useProfiles } from '../state/profiles'
 import { useWallpaper } from '../state/wallpaper'
 import { useMusic } from '../state/music'
-import { openModal, showToast } from '../state/ui'
-import { openBuildSettings } from '../state/instance'
-import { useModUpdates } from '../state/modUpdates'
+import { showToast } from '../state/ui'
 import { usePlayStats } from '../state/playStats'
 import { realLaunch, startPrelaunch } from '../lib/launch'
 import { stopRunningGame, useGame } from '../state/game'
@@ -27,33 +25,10 @@ export function ClassicHome({ on }: { on: boolean }) {
   const wp = useWallpaper()
   const hero = useHeroWallpaper(on)
   const setMusicOpen = useMusic((s) => s.setOpen)
-  const updates = useModUpdates()
-  const [boostOn, setBoostOn] = useState(false)
-  const [boostBusy, setBoostBusy] = useState(false)
   const playStats = usePlayStats((s) => s.stats)
   const running = useGame((s) => s.list)
   const gameStopping = useGame((s) => s.stopping)
   const hoursOf = (name: string) => playStats.builds.find((b) => b.key === name) || null
-
-  useEffect(() => {
-    if (on && profiles.length && profiles.length !== updates.scannedCount && !updates.scanning) void updates.scan()
-  }, [on, profiles.length])
-
-  useEffect(() => {
-    if (!hasTauri() || !selected) {
-      setBoostOn(false)
-      return
-    }
-    let alive = true
-    fpsBoostState(selected)
-      .then((st) => {
-        if (alive) setBoostOn(st.enabled)
-      })
-      .catch(() => {})
-    return () => {
-      alive = false
-    }
-  }, [selected, on])
 
   useEffect(() => {
     if (!wp.popOpen) return
@@ -64,25 +39,6 @@ export function ClassicHome({ on }: { on: boolean }) {
     document.addEventListener('click', onDoc)
     return () => document.removeEventListener('click', onDoc)
   }, [wp.popOpen])
-
-  const toggleBoost = async (name: string) => {
-    setBoostBusy(true)
-    try {
-      const next = await setFpsBoost(name, !boostOn)
-      setBoostOn(next.enabled)
-      showToast(
-        next.enabled
-          ? next.vanilla
-            ? t('Буст FPS включён: профиль JVM и лёгкая графика')
-            : t('Буст FPS включён: {n} мод(ов), профиль JVM и лёгкая графика', { n: next.mods.length })
-          : t('Буст FPS выключен — вернули как было'),
-      )
-    } catch (e) {
-      showToast(t('Не удалось переключить буст FPS: {error}', { error: tx(e) }), 'error')
-    } finally {
-      setBoostBusy(false)
-    }
-  }
 
   const sel = profiles.find((p) => p.name === selected) || profiles[0]
   const selRunning = !!sel && running.includes(sel.name)
@@ -164,42 +120,20 @@ export function ClassicHome({ on }: { on: boolean }) {
               </div>
             </div>
             <div className="hero-cta cl-hero-cta">
-              {sel ? (
-                <button className="hero-gear" id="heroConfig" data-sound="open" title={t('Настроить сборку')} onClick={() => openBuildSettings(sel.name)}>
-                  <Icon id="i-settings" />
-                </button>
-              ) : null}
-              {sel && hasTauri() ? (
-                <button
-                  className={'btn lg glass' + (boostOn ? ' on' : '')}
-                  id="fpsBoostBtn"
-                  title={boostOn ? t('Буст FPS включён — нажми, чтобы вернуть обычные настройки') : t('Больше FPS: моды-ускорители, профиль JVM и лёгкая графика')}
-                  disabled={boostBusy}
-                  onClick={() => void toggleBoost(sel.name)}
-                >
-                  <span className="lbl">
-                    <Icon id="i-zap" />
-                    {boostBusy ? t('Меняем…') : t('Буст FPS')}
-                  </span>
-                </button>
-              ) : null}
               <button
                 className={'btn lg ' + (selRunning ? 'running' : 'primary')}
                 id="playBtn"
                 title={selRunning ? t('Игра идёт — нажми, чтобы запустить ещё одну копию') : undefined}
                 onClick={() => {
-                  if (!sel) {
-                    openModal('nbModal')
-                    return
-                  }
+                  if (!sel) return
                   if (hasTauri()) realLaunch(sel.name)
                   else startPrelaunch(sel.name)
                 }}
               >
                 <span className="fill"></span>
                 <span className="lbl">
-                  {selRunning ? <span className="run-dot"></span> : <Icon id={sel ? 'i-play' : 'i-plus'} />}
-                  <span id="playLbl">{selRunning ? t('Запущено') : sel ? t('Играть') : t('Создать сборку')}</span>
+                  {selRunning ? <span className="run-dot"></span> : <Icon id="i-play" />}
+                  <span id="playLbl">{selRunning ? t('Запущено') : t('Играть')}</span>
                 </span>
               </button>
               {running.length ? (
@@ -291,16 +225,6 @@ export function ClassicHome({ on }: { on: boolean }) {
         <>
           <div className="sec-title sec-title-row">
             <span>{t('Сборки')}</span>
-            <span className="cl-sec-acts">
-              <button className="btn sm secondary" id="newBuild2" data-sound="open" onClick={() => openModal('nbModal')}>
-                <Icon id="i-plus" />
-                {t('Новая сборка')}
-              </button>
-              <button className="btn sm secondary" disabled={!sel} onClick={() => sel && openBuildSettings(sel.name)}>
-                {t('Настройки сборки')}
-                <Icon id="i-settings" />
-              </button>
-            </span>
           </div>
           <div className="build-grid" id="buildGrid">
             {byRecent.map((p) => (
@@ -308,22 +232,7 @@ export function ClassicHome({ on }: { on: boolean }) {
             ))}
           </div>
         </>
-      ) : (
-        <div className="card cl-first">
-          <div className="cl-first-title">{t('Создай первую сборку')}</div>
-          <p className="faint-note cl-first-text">
-            {t('Выбери версию и загрузчик — Minecraft, Java и загрузчик поставим сами. Или импортируй сборку из другого лаунчера, или поставь готовую сборку.')}
-          </p>
-          <div className="cl-first-acts">
-            <button className="btn md primary" id="obNew" data-sound="open" onClick={() => openModal('nbModal')}>
-              <Icon id="i-plus" /> {t('Новая сборка')}
-            </button>
-            <button className="btn md secondary" id="obImport" data-sound="open" onClick={() => openModal('impModal')}>
-              {t('Импорт из лаунчера')}
-            </button>
-          </div>
-        </div>
-      )}
+      ) : null}
     </section>
   )
 }

@@ -79,13 +79,9 @@ export interface ApiAssetEnvelope {
   keyVersion: number
 }
 
+// Косметика выключена до готовности мода в сборке и выдачи ассетов игрокам.
 export function serverCosmetics(): boolean {
-  if (!import.meta.env.DEV) return true
-  try {
-    return new URLSearchParams(location.search).has('api-cosmetics')
-  } catch {
-    return false
-  }
+  return false
 }
 
 export function loadServerCatalog(locale: string = getLocale()): Promise<ApiCatalog> {

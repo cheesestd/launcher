@@ -1,19 +1,7 @@
 import type { ModalId } from '../state/ui'
 
 
-export const STORE_MODALS: readonly ModalId[] = [
-  'nbModal',
-  'bsModal',
-  'impModal',
-  'mvModal',
-  'pjModal',
-  'setModal',
-  'accModal',
-  'shotOverlay',
-  'mpOverlay',
-  'mgModal',
-  'wnModal',
-]
+export const STORE_MODALS: readonly ModalId[] = ['accModal']
 
 type Layer = { id: string; z: number }
 

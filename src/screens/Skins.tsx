@@ -910,6 +910,11 @@ export function Skins({ on }: { on: boolean }) {
         </div>
 
         <div className="ch-panel" ref={panelRef}>
+          {!catalog.length ? (
+            <p className="faint-note" style={{ padding: '12px 16px 0' }}>
+              {t('Косметика пока отключена: каталог и гардероб появятся, когда её включат на сервере. Скины и образы работают.')}
+            </p>
+          ) : null}
           <div className="ch-sticky">
             <SectionBar sections={sectionList} active={section} onPick={pickSection} />
             <div className="ch-feed-tools">

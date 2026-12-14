@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { chooseGfxPreset, createProfile, gfxPresetState, gfxUnchosenBuilds, gpuDriverIssue, openUrl, revertGfxPreset, type DriverIssue, type GfxPresetState } from '../ipc/commands'
+import { chooseGfxPreset, gfxPresetState, gfxUnchosenBuilds, gpuDriverIssue, openUrl, revertGfxPreset, type DriverIssue, type GfxPresetState } from '../ipc/commands'
 import { uiConfirm } from '../state/confirm'
 import { hasTauri } from '../ipc/tauri'
 import { showToast } from '../state/ui'
-import { useProfiles } from '../state/profiles'
 import { pluralForm, tx, useT } from '../i18n'
 import type { Hardware } from '../lib/perfTier'
 import { Slider } from './Slider'
@@ -448,23 +447,6 @@ export function BuildGfxPresets({ profile, loader, version, onChange }: BuildPro
   }
 
   
-  const fabricCopy = () => {
-    if (busy) return
-    const taken = new Set(useProfiles.getState().profiles.map((p) => p.name))
-    let copy = `${profile} Fabric`
-    for (let n = 2; taken.has(copy); n++) copy = `${profile} Fabric ${n}`
-    setBusy('copy')
-    createProfile(copy, version, true, 'fabric', null)
-      .then(async (p) => {
-        
-        await chooseGfxPreset(p.name, choice === 'none' ? 'auto' : choice).catch((e) => console.error('[gfx] copy', e))
-        await useProfiles.getState().refresh()
-        showToast(t('Готова сборка «{name}» с модами-ускорителями', { name: p.name }), 'ok')
-      })
-      .catch((e) => showToast(t('Не удалось сделать копию: {error}', { error: tx(e) }), 'error'))
-      .finally(() => setBusy(null))
-  }
-
   return (
     <div className="gp-build" id="bsGfx">
       <div className="gp-head">
@@ -486,7 +468,7 @@ export function BuildGfxPresets({ profile, loader, version, onChange }: BuildPro
           <span className="gp-note">{t('Как в общих настройках')}</span>
         ) : null}
         {vanilla && fabricFits(version) ? (
-          <button className="btn sm secondary" data-gfx-copy disabled={!!busy} onClick={fabricCopy}>
+          <button className="btn sm secondary" data-gfx-copy hidden disabled>
             {t('Fabric-копия')}
           </button>
         ) : null}

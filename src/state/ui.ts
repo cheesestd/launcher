@@ -8,19 +8,7 @@ import { tx } from '../i18n'
 import type { SoundEvent } from '../lib/sound'
 
 export type ScreenId = 'play' | 'skins' | 'settings'
-export type ModalId =
-  | 'nbModal'
-  | 'bsModal'
-  | 'impModal'
-  | 'mvModal'
-  | 'pjModal'
-  | 'setModal'
-  | 'accModal'
-  | 'shotOverlay'
-  | 'mpOverlay'
-  | 'mgModal'
-  | 'wnModal'
-  | 'smModal'
+export type ModalId = 'accModal'
 
 export interface ModalState {
   open: boolean
@@ -105,18 +93,7 @@ export const useUi = create<UiState>((set, get) => ({
   settingsTab: null,
   settingsFocus: null,
   modals: {
-    nbModal: emptyModal(),
-    bsModal: emptyModal(),
-    impModal: emptyModal(),
-    mvModal: emptyModal(),
-    pjModal: emptyModal(),
-    setModal: emptyModal(),
     accModal: emptyModal(),
-    shotOverlay: emptyModal(),
-    mpOverlay: emptyModal(),
-    mgModal: emptyModal(),
-    wnModal: emptyModal(),
-    smModal: emptyModal(),
   },
   prelaunch: { open: false, sub: 'Fabulously Optimized · Fabric', stage: 0, msg: null, pct: 0, mode: 'launch' },
   setLogged: (v) => set({ logged: v }),

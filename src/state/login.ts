@@ -17,7 +17,6 @@ import { firstRunState, gameStepDue, hasGameAccount, startGameStep } from './fir
 import { apiErrorText, isTransientApiError } from '../lib/apiError'
 import { loginPollDelayMs, pokeGate, readLoginChannel } from '../lib/realtimePace'
 import { watchLoginChannel, type LoginWatch } from '../lib/loginRealtime'
-import { withInviteRef } from '../lib/referrals'
 const checkOfflineEntry = () => import('../lib/offlineEntry').then((m) => m.checkOfflineEntry())
 import { t, useI18n } from '../i18n'
 
@@ -155,13 +154,13 @@ export async function copyUserCode() {
 }
 
 function openAuthPage(url: string, register: boolean) {
-  if (!register) return openUrlAnywhere(withInviteRef(url))
+  if (!register) return openUrlAnywhere(url)
   try {
     const target = new URL(url)
     target.searchParams.set('register', '1')
-    return openUrlAnywhere(withInviteRef(target.toString()))
+    return openUrlAnywhere(target.toString())
   } catch {
-    return openUrlAnywhere(withInviteRef(url))
+    return openUrlAnywhere(url)
   }
 }
 

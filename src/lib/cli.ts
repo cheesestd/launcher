@@ -4,7 +4,6 @@ import { useProfiles } from '../state/profiles'
 import { useLobby } from '../state/lobbyMode'
 import { showToast } from '../state/ui'
 import { realLaunch } from './launch'
-import { runRepair } from './repair'
 import { t, tx } from '../i18n'
 
 async function buildExists(name: string): Promise<boolean> {
@@ -35,7 +34,6 @@ export async function runCliAction(a: CliAction): Promise<void> {
     useLobby.getState().pick({ kind: 'build', name: build })
     realLaunch(build)
   }
-  else if (a.action === 'repair') await runRepair(build)
 }
 
 export function initCli() {

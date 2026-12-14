@@ -199,12 +199,9 @@ type CoreFailureReporter = (cmd: string, err: unknown, args?: Record<string, unk
 
 let coreFailureReporter: CoreFailureReporter | null = null
 
-
-
 export const onCoreFailure = (fn: CoreFailureReporter | null) => {
   coreFailureReporter = fn
 }
-
 
 export const invoke = <T>(cmd: string, args?: Record<string, unknown>): Promise<T> => {
   const T = tauri()
@@ -249,31 +246,16 @@ export type BedrockOwnership = 'owned' | 'not_owned' | 'signed_out' | 'unavailab
 
 export const BEDROCK_INSTALL_JOB = 'bedrock'
 
-export const bedrockState = () => invoke<BedrockState>('bedrock_state', {})
-export const bedrockLaunch = () => invoke<void>('bedrock_launch', {})
-export const bedrockJoin = (host: string, port: number) => invoke<void>('bedrock_join', { host, port })
-export const bedrockInstall = () => invoke<BedrockInstall>('bedrock_install', {})
-export const bedrockOwnership = (accountId: string) => invoke<BedrockOwnership>('bedrock_ownership', { accountId })
-
 export const addLocalFile = (profile: string, kind: string, path: string) =>
   invoke<string>('add_local_file', { profile, kind, path })
 
 export const pickContentFiles = (kind: string) => invoke<string[]>('pick_content_files', { kind })
-
-export const backupWorld = (profile: string, folder: string) =>
-  invoke<string>('backup_world', { profile, folder })
-
-export const listBackups = (profile: string) => invoke<string[]>('list_backups', { profile })
-
-
 
 export interface ContentInstall {
   file: string
   mismatch: string
   warning: string
 }
-
-
 
 export interface DepNode {
   source: 'modrinth' | 'curseforge' | 'epoch'
@@ -406,7 +388,6 @@ export const cfFiles = (modId: number, gameVersion = '') =>
 export const cfInstallWorld = (modId: number, profile: string, force = false) =>
   invoke<WorldInstall>('cf_install_world', { modId, profile, force })
 
-
 export const installCatalogFile = (
   profile: string,
   kind: string,
@@ -431,27 +412,8 @@ export const checkUpdates = (profile: string, kind: string) =>
 
 export const countScreenshots = (profile: string) => invoke<number>('count_screenshots', { profile })
 
-export const createProfile = (
-  name: string,
-  version: string,
-  fabric: boolean,
-  loader: string,
-  icon: string | null,
-  loaderVersion: string | null = null,
-) => invoke<Profile>('create_profile', { name, version, fabric, loader, loaderVersion, icon })
-
 export const deleteContent = (profile: string, kind: string, name: string) =>
   invoke<void>('delete_content', { profile, kind, name })
-
-export const deleteProfile = (name: string) => invoke<Profile[]>('delete_profile', { name })
-
-export const deleteWorld = (profile: string, folder: string) => invoke<void>('delete_world', { profile, folder })
-
-export const renameProfile = (name: string, newName: string) =>
-  invoke<Profile[]>('rename_profile', { name, newName })
-
-export const setProfileLoader = (name: string, version: string, loader: string, loaderVersion: string | null = null) =>
-  invoke<Profile[]>('set_profile_loader', { name, version, loader, loaderVersion })
 
 export const detectJava = () => invoke<JavaInfo[]>('detect_java')
 
@@ -499,14 +461,8 @@ export const discordReconnect = () => invoke<DiscordStatus>('discord_reconnect')
 
 export const discordClear = () => invoke<void>('discord_clear')
 
-export const duplicateProfile = (name: string) => invoke<Profile[]>('duplicate_profile', { name })
-
 export const exportMrpack = (profile: string, name: string, version: string, description: string) =>
   invoke<string>('export_mrpack', { profile, name, version, description })
-
-
-export const hostingSendBuild = (profile: string, serverId: string) =>
-  invoke<string>('hosting_send_build', { profile, serverId })
 
 export const getPlaytime = (profile: string) => invoke<number>('get_playtime', { profile })
 
@@ -546,16 +502,6 @@ export interface ImportedInstance {
   left_behind: string[]
 }
 
-export const importExtras = (path: string) => invoke<ImportExtra[]>('import_extras', { path })
-
-export const importInstance = (path: string, name: string, version: string, loader: string, extras?: string[]) =>
-  invoke<ImportedInstance>('import_instance', { path, name, version, loader, extras: extras ?? null })
-
-export const importPackFile = (path?: string) => invoke<Profile>('import_pack_file', { path: path || null })
-
-export const importDroppedPack = (id: number) => invoke<Profile>('import_dropped_pack', { id })
-
-
 export interface CatalogInstallReq {
   slug: string
   title: string
@@ -581,7 +527,6 @@ export interface CatalogInstall {
 }
 
 export const catalogInstall = (req: CatalogInstallReq) => invoke<CatalogInstall>('catalog_install', { req })
-
 
 export interface CatalogPlanReq {
   slug: string
@@ -618,9 +563,7 @@ export const installModpack = (slug: string) => invoke<Profile>('install_modpack
 export const installModpackVersion = (slug: string, versionId: string) =>
   invoke<Profile>('install_modpack_version', { slug, versionId })
 
-
 export const installCatalogPack = (slug: string) => invoke<Profile>('install_catalog_pack', { slug })
-
 
 export const updateCatalogPack = (profile: string) => invoke<Profile>('update_catalog_pack', { profile })
 
@@ -651,7 +594,6 @@ export interface PackCandidate {
   launchChecked: { ok: boolean; at: string } | null
 }
 
-
 export const packReviewCandidate = (slug: string) =>
   invoke<{ slug: string; title?: string; candidate: PackCandidate | null }>('pack_review_candidate', { slug })
 
@@ -664,18 +606,10 @@ export interface PackReviewItem {
   launchChecked: { ok: boolean; at: string } | null
 }
 
-
 export const packReviewQueue = () => invoke<PackReviewItem[]>('pack_review_queue')
-
 
 export const installPackCandidate = (slug: string) =>
   invoke<Profile>('install_pack_candidate', { slug })
-
-
-export const packBuyUrl = (slug: string) => invoke<string>('pack_buy_url', { slug })
-export const redeemPackKey = (slug: string, code: string) =>
-  invoke<{ ok: boolean; already: boolean }>('redeem_pack_key', { slug, code })
-
 
 export const PACK_ACCESS_PREFIX = 'pack-access: '
 
@@ -702,17 +636,6 @@ export interface MigrateResult {
   failed: string[]
 }
 
-export const migratePlan = (profile: string, version: string, loader: string) =>
-  invoke<MigratePlan>('migrate_plan', { profile, version, loader })
-
-export const migrateProfile = (
-  profile: string,
-  version: string,
-  loader: string,
-  loaderVersion: string | null = null,
-  name: string | null = null,
-) => invoke<MigrateResult>('migrate_profile', { profile, version, loader, loaderVersion, name })
-
 export const installVersion = (
   project: string,
   versionId: string,
@@ -721,7 +644,6 @@ export const installVersion = (
   allowMismatch = false,
 ) => invoke<ContentInstall>('install_version', { project, versionId, profile, kind, allowMismatch })
 
-
 export interface LaunchAuth {
   kind: 'offline' | 'microsoft' | 'epoch'
   accountId?: string
@@ -729,23 +651,15 @@ export interface LaunchAuth {
   xuid?: string
 }
 
-
-
-
 export type LaunchOutcome = 'started' | 'focused' | 'running' | 'starting'
-
 
 export const launchGame = (version: string, nick: string, fabric: boolean, ramMb: number, auth: LaunchAuth, prepMs?: number) =>
   invoke<string>('launch_game', { version, nick, fabric, ramMb, auth, prepMs })
-
-
 
 export const raiseRunning = (profile: string) => invoke<string | null>('raise_running', { profile })
 
 export const launchProfile = (profile: string, nick: string, ramMb: number, auth: LaunchAuth, prepMs?: number) =>
   invoke<string>('launch_profile', { profile, nick, ramMb, auth, prepMs })
-
-
 
 export interface WarmOutcome {
   state: 'ready' | 'cold' | 'skipped'
@@ -753,7 +667,6 @@ export interface WarmOutcome {
   ms: number
   missingDeps: number
 }
-
 
 export const warmLaunch = (profile: string, auth?: LaunchAuth) => invoke<WarmOutcome>('warm_launch', { profile, auth })
 
@@ -779,17 +692,6 @@ export const listVersionsTyped = () => invoke<McVersion[]>('list_versions_typed'
 export const listLoaderVersions = (loader: string, mcVersion: string) =>
   invoke<LoaderBuild[]>('list_loader_versions', { loader, mcVersion })
 
-export const listWorldInstalls = (profile: string) => invoke<string[]>('list_world_installs', { profile })
-
-export const listWorlds = (profile: string) => invoke<WorldEntry[]>('list_worlds', { profile })
-
-
-export const createBuildShortcut = (profile: string, world: string | null = null, server: string | null = null) =>
-  invoke<string>('create_build_shortcut', { profile, world, server })
-
-export const shortcutTrusted = (key: string, profile: string, quickplay: string | null) =>
-  invoke<boolean>('shortcut_trusted', { key, profile, quickplay })
-
 export const loadProfileSettings = (profile: string) =>
   invoke<ProfileSettings>('load_profile_settings', { profile })
 
@@ -812,7 +714,6 @@ export interface FpsBoostState {
 }
 
 export const fpsBoostState = (profile: string) => invoke<FpsBoostState>('fps_boost_state', { profile })
-
 
 export const setFpsBoost = (profile: string, on: boolean, keepOptions = false, video?: [string, string][], vulkan?: boolean) =>
   invoke<FpsBoostState>('set_fps_boost', { profile, on, keepOptions, video: video ?? null, vulkan: vulkan ?? null })
@@ -842,20 +743,10 @@ export interface PackContents {
   totalBytes: number
 }
 
-
 export const modpackContents = (slug: string, versionId: string | null = null) =>
   invoke<PackContents>('modpack_contents', { slug, versionId })
 
 export const catalogPackContents = (slug: string) => invoke<PackContents>('catalog_pack_contents', { slug })
-
-
-export const installServerPackFile = (serverId: string, sha512: string, size: number, name: string) =>
-  invoke<Profile>('install_server_pack_file', { serverId, sha512, size, name })
-
-
-export const installServerModFile = (profile: string, serverId: string, sha512: string, size: number, fileName: string, ticket: string) =>
-  invoke<string>('install_server_mod_file', { profile, serverId, sha512, size, fileName, ticket })
-
 
 export interface CommonShare {
   options: boolean
@@ -916,16 +807,12 @@ export const gpuDriverIssue = () => invoke<DriverIssue | null>('gpu_driver_issue
 
 export const gfxPresetState = (profile: string) => invoke<GfxPresetState>('gfx_preset_state', { profile })
 
-
-
 export const applyGfxPreset = (profile: string, preset: string, video?: [string, string][], source: 'own' | 'global' = 'own', battery = false, auto = false) =>
   invoke<GfxPresetState>('apply_gfx_preset', { profile, preset, video: video ?? null, source, battery, auto })
 
 export const revertGfxPreset = (profile: string) => invoke<GfxPresetState>('revert_gfx_preset', { profile })
 
-
 export const gfxUnchosenBuilds = () => invoke<string[]>('gfx_unchosen_builds')
-
 
 export const chooseGfxPreset = (profile: string, preset: string | null) =>
   invoke<GfxPresetState>('choose_gfx_preset', { profile, preset })
@@ -948,8 +835,6 @@ export const cosmeticsStoreToken = (token: string, expiresAt: string | null) =>
 
 export const cosmeticsClearToken = () => invoke<void>('cosmetics_clear_token')
 
-
-
 export const epochUploadRaw = (path: string, method: string, id: string, bytes: Uint8Array) => {
   const T = tauri()
   if (!T) return Promise.reject(new Error('no tauri'))
@@ -963,7 +848,6 @@ export interface EpochLoginPoll {
   user?: { id: string; email: string; nickname: string | null } | null
   channel?: string
 }
-
 
 export const epochLoginPoll = (deviceCode: string) => invoke<EpochLoginPoll>('epoch_login_poll', { deviceCode })
 
@@ -987,7 +871,6 @@ export const msDevicePoll = (deviceCode: string) => invoke<DevicePoll>('ms_devic
 export const msDeviceStart = () => invoke<DeviceStart>('ms_device_start')
 
 export const mcTextures = (query: string) => invoke<McTextures>('mc_textures', { query })
-
 
 export const msSessionCommit = (deviceCode: string, accountId: string) =>
   invoke<void>('ms_session_commit', { deviceCode, accountId })
@@ -1034,10 +917,6 @@ export const cancelLaunch = () => invoke<void>('cancel_launch')
 export const stopGame = (profile?: string | null) => invoke<void>('stop_game', { profile: profile || null })
 
 export const runningGames = () => invoke<string[]>('running_games')
-
-export const setGameInvite = (slug: string, code: string) => invoke<boolean>('set_game_invite', { slug, code })
-
-export const claimGameInvites = () => invoke<string[]>('claim_game_invites')
 
 export const gameDir = () => invoke<string>('game_dir')
 
@@ -1110,9 +989,7 @@ export interface MusicAdded {
   too_big: string[]
 }
 
-
 export const mediaReady = () => invoke<Record<string, string>>('media_ready')
-
 
 export const mediaFetch = (names: string[]) => invoke<Record<string, string>>('media_fetch', { names })
 
@@ -1134,7 +1011,6 @@ export interface UiSoundFile {
 export const uiSounds = () => invoke<UiSoundFile[]>('ui_sounds')
 
 export const downloadUiSounds = () => invoke<UiSoundFile[]>('download_ui_sounds')
-
 
 export const breakingStages = () => invoke<string[]>('breaking_stages')
 
@@ -1170,7 +1046,6 @@ export interface MilliOptionsReport {
   shader: boolean
 }
 
-
 export const applyMilliOptions = (
   profile: string,
   options: Record<string, string>,
@@ -1202,34 +1077,14 @@ export const liftEpochModQuarantine = (profile: string) =>
 export const setProfileJavaMajor = (profile: string, major: number | null) =>
   invoke<string>('set_profile_java_major', { profile, major })
 
-export const scanImports = () => invoke<FoundInstance[]>('scan_imports')
-
-export const tlauncherNick = () => invoke<string | null>('tlauncher_nick')
-export const planMoves = () => invoke<MoveCandidate[]>('plan_moves')
-export const moveInstance = (path: string) => invoke<MoveOutcome>('move_instance', { path })
-
 export interface MoveBlocker {
   label: string
   game: boolean
 }
-export const moveBlockers = (paths: string[]) => invoke<MoveBlocker[]>('move_blockers', { paths })
-
-export const closeMoveSources = (paths: string[]) => invoke<string[]>('close_move_sources', { paths })
-
-export const pickImportDir = () => invoke<FoundInstance[] | null>('pick_import_dir')
-
-export const setProfileGroup = (name: string, group: string) =>
-  invoke<void>('set_profile_group', { name, group })
-
-export const setProfileIcon = (name: string, icon: string) =>
-  invoke<Profile[]>('set_profile_icon', { name, icon })
-
 export const pickProfileCover = (profile: string) =>
   invoke<Profile[] | null>('pick_profile_cover', { profile })
 
-
 export const pickCoverImage = () => invoke<string | null>('pick_cover_image')
-
 
 export const clearProfileCover = (profile: string) => invoke<Profile[]>('clear_profile_cover', { profile })
 
@@ -1247,14 +1102,11 @@ export interface DependentMod {
   title: string
 }
 
-
 export interface ModDependents {
   name: string
   title: string
   by: DependentMod[]
 }
-
-
 
 export interface BisectView {
   profile: string
@@ -1270,8 +1122,6 @@ export interface BisectView {
   
   left: DependentMod[]
 }
-
-
 
 export const updateAll = (profile: string, kind: string) => invoke<number>('update_all', { profile, kind })
 
@@ -1326,10 +1176,7 @@ export interface DeviceSpecs {
 
 export const deviceSpecs = () => invoke<DeviceSpecs>('device_specs')
 
-
 export const diskKind = () => invoke<string>('disk_kind')
-
-
 
 export interface WebviewFailure {
   kind: string
@@ -1343,11 +1190,7 @@ export const takeWebviewFailure = () => invoke<WebviewFailure | null>('take_webv
 
 export const setWebviewLowMemory = (on: boolean) => invoke<void>('set_webview_low_memory', { on })
 
-
 export const isFlatpak = () => invoke<boolean>('is_flatpak')
-
-
-
 
 export interface FallbackUpdate {
   version: string
@@ -1383,7 +1226,6 @@ export interface DeltaStaged {
   fullBytes: number
 }
 
-
 export const updateDeltaStage = () => invoke<DeltaStaged | null>('update_delta_stage')
 
 export const updateFallbackRun = (path: string, restart = true) =>
@@ -1393,13 +1235,9 @@ export const updateStableReturnStage = () => invoke<FallbackInstall | null>('upd
 
 export const showAfterUpdate = () => invoke<void>('show_after_update')
 
-
 export const uiPrefs = () => invoke<Record<string, string>>('ui_prefs')
 
 export const setUiPref = (key: string, value: string) => invoke<void>('set_ui_pref', { key, value })
-
-
-
 
 export interface PageMode {
   emergency: boolean
@@ -1410,19 +1248,9 @@ export const readCrashes = () => invoke<CrashEntry[]>('read_crashes')
 
 export const clearCrashes = () => invoke<void>('clear_crashes')
 
-export const hostConsoleStart = (id: string) => invoke<void>('host_console_start', { id })
-export const hostConsoleStop = () => invoke<void>('host_console_stop')
-
-
-export const hostDownload = (id: string, path?: string) =>
-  invoke<string | null>('host_download', { id, path: path ?? null })
-export const hostUpload = (id: string, dir: string) => invoke<string | null>('host_upload', { id, dir })
-
 export interface PingResult { online: number; max: number; motd: string; version: string; favicon: string | null; ms: number }
 export const pingServer = (addr: string) => invoke<PingResult>('ping_server', { addr })
 export interface RepairReport { checked: number; restored: number; broken: string[]; refused: string[] }
-export const repairProfile = (profile: string) => invoke<RepairReport>('repair_profile', { profile })
-
 export const setLocalSkin = (skin: string | null, cape: string | null, slim: boolean) =>
   invoke<void>('set_local_skin', { skin, cape, slim })
 
@@ -1464,7 +1292,6 @@ export interface SkinDiagSession {
   textureOk?: boolean
 }
 
-
 export interface SkinDiagFix {
   action: 'enable_mod'
   build: string
@@ -1482,7 +1309,6 @@ export interface SkinDiag {
 export const skinDiagnose = (nick: string, online: boolean, kind: string) =>
   invoke<SkinDiag>('skin_diagnose', { nick, online, kind })
 
-
 export interface TextureEntry {
   file: string
   name: string
@@ -1498,9 +1324,7 @@ export const listTextures = (kind: TextureKind) => invoke<TextureEntry[]>('list_
 export const saveTexture = (kind: TextureKind, name: string, data: string, slim: boolean) =>
   invoke<TextureEntry[]>('save_texture', { kind, name, data, slim })
 
-
 export const fetchTexture = (url: string) => invoke<string>('fetch_texture', { url })
-
 
 export const exportPng = (name: string, data: string) => invoke<string | null>('export_png', { name, data })
 
@@ -1509,7 +1333,6 @@ export const deleteTexture = (kind: TextureKind, file: string) =>
 
 export const setTextureSlim = (kind: TextureKind, file: string, slim: boolean, manual: boolean) =>
   invoke<TextureEntry[]>('set_texture_slim', { kind, file, slim, manual })
-
 
 export const headAvatar = (nick: string, size?: number) => invoke<string>('head_avatar', { nick, size })
 
@@ -1550,26 +1373,12 @@ export interface OverlayCard {
   
   open?: 'chat' | 'room' | 'friends' | 'call' | 'daily'
 }
-export const overlayState = () => invoke<OverlayState>('overlay_state')
-export const overlaySetEnabled = (on: boolean) => invoke<void>('overlay_set_enabled', { on })
-export const overlayNotify = (payload: OverlayCard) => invoke<void>('overlay_notify', { payload })
-export const overlaySetToasts = (on: boolean) => invoke<void>('overlay_set_toasts', { on })
-export const overlaySetCardMs = (ms: number) => invoke<void>('overlay_set_card_ms', { ms })
-export const overlayToast = (payload: OverlayCard) => invoke<void>('overlay_toast', { payload })
-export const overlayHide = () => invoke<void>('overlay_hide')
-export const overlayReady = () => invoke<void>('overlay_ready')
-export const overlayCleared = (seq: number) => invoke<void>('overlay_cleared', { seq })
-export const overlayHitAreas = (rects: number[][]) => invoke<void>('overlay_hit_areas', { rects })
-export const overlayOpen = (payload: OverlayCard) => invoke<void>('overlay_open', { payload })
 export interface RealtimeRelayState {
   relay: boolean
   live: boolean
 }
 export const realtimeRelay = (payload: unknown) => invoke<void>('realtime_relay', { payload })
 export const realtimeRelayState = () => invoke<RealtimeRelayState>('realtime_relay_state')
-
-
-
 
 export interface DedupReport {
   files: number
@@ -1580,7 +1389,6 @@ export interface DedupReport {
   storeBytes: number
   note?: string
 }
-
 
 export interface BuildUsage {
   name: string
@@ -1609,12 +1417,9 @@ export interface DiskUsage {
   game: number
 }
 
-
 export const dedupeScan = () => invoke<DedupReport>('dedupe_scan')
 export const dedupeRun = () => invoke<DedupReport>('dedupe_run')
 export const dedupeGc = () => invoke<number>('dedupe_gc')
-
-
 
 export interface Tuning {
   ramMb: number
@@ -1634,11 +1439,6 @@ export const setAutoTuneGlobal = (on: boolean) => invoke<void>('set_auto_tune_gl
 
 export const setProfileRam = (profile: string, mb: number) => invoke<void>('set_profile_ram', { profile, mb })
 
-
-
-
-
-
 export interface PictureRef {
   url?: string
   path?: string
@@ -1646,8 +1446,6 @@ export interface PictureRef {
 
 export const copyPicture = (src: PictureRef) => invoke<void>('copy_picture', { src })
 export const savePictureAs = (src: PictureRef) => invoke<string | null>('save_picture_as', { src })
-
-
 
 export interface Screenshot {
   profile: string
@@ -1660,7 +1458,6 @@ export interface Screenshot {
   caption: string
   album: string
 }
-
 
 export const screenshotGallery = (profile: string) => invoke<Screenshot[]>('screenshot_gallery', { profile })
 export const deleteScreenshot = (profile: string, name: string) =>
@@ -1679,8 +1476,6 @@ export interface CropRect {
 }
 
 export const cropScreenshot = (profile: string, name: string, rect: CropRect) => invoke<string>('crop_screenshot', { profile, name, rect })
-
-
 
 export interface ModVerdict {
   file: string
@@ -1710,8 +1505,6 @@ export const scanPickedFiles = () => invoke<SafetyReport | null>('scan_picked_fi
 export const quarantineMods = (profile: string, files: string[]) =>
   invoke<number>('quarantine_mods', { profile, files })
 
-
-
 export const applyCrashFix = (profile: string, kind: string, arg: string) =>
   invoke<string>('apply_crash_fix', { profile, kind, arg })
 
@@ -1721,9 +1514,7 @@ export interface LiveLogSnapshot {
   lines: string[]
 }
 
-
 export const gameLogSnapshot = () => invoke<LiveLogSnapshot>('game_log_snapshot')
-
 
 export const gameNotice = (profile: string, title: string, detail: string) => invoke<boolean>('game_notice', { profile, title, detail })
 
@@ -1745,11 +1536,8 @@ export interface RamCheck {
 
 export const ramCheck = (profile: string, requested: number) => invoke<RamCheck>('ram_check', { profile, requested })
 
-
 export const seedVideoOptions = (profile: string, video?: [string, string][]) =>
   invoke<boolean>('seed_video_options', { profile, video: video ?? null })
-
-
 
 export interface SharedPack {
   code: string
@@ -1796,7 +1584,6 @@ export const packPreview = (code: string) => invoke<PackPreview>('pack_preview',
 export const installSharedPack = (code: string, approvedJars: string[] = []) =>
   invoke<Profile>('install_shared_pack', { code, approvedJars })
 
-
 export interface SharedChanges {
   added: string[]
   removed: string[]
@@ -1817,7 +1604,6 @@ export interface SharedSync {
   changes: SharedChanges
 }
 
-
 export const sharedPackSync = (profile: string, apply: boolean, approved: string[] = []) =>
   invoke<SharedSync>('shared_pack_sync', { profile, apply, approved })
 
@@ -1836,9 +1622,6 @@ export const epochModInstall = (profile: string) => invoke<EpochModState>('epoch
 export const epochModEnabled = () => invoke<boolean>('epoch_mod_enabled')
 export const setEpochModEnabled = (on: boolean) => invoke<void>('set_epoch_mod_enabled', { on })
 export const setGameTelemetry = (on: boolean) => invoke<void>('set_game_telemetry', { on })
-export const pvpHudDefault = () => invoke<boolean>('pvp_hud_default')
-export const setPvpHudDefault = (on: boolean) => invoke<void>('set_pvp_hud_default', { on })
-
 export const setContentLocked = (profile: string, kind: string, name: string, on: boolean) =>
   invoke<boolean>('set_content_locked', { profile, kind, name, on })
 
@@ -1855,10 +1638,6 @@ export interface BuildFile {
   service: boolean
 }
 
-export const listBuildFiles = (profile: string, rel: string) => invoke<BuildFile[]>('list_build_files', { profile, rel })
-export const revealBuildFile = (profile: string, rel: string) => invoke<void>('reveal_build_file', { profile, rel })
-export const deleteBuildFile = (profile: string, rel: string) => invoke<void>('delete_build_file', { profile, rel })
-
 export type ExportFormat = 'mrpack' | 'curseforge' | 'multimc'
 export const exportPack = (profile: string, format: ExportFormat, ramMb: number, lockContent: boolean) =>
   invoke<string>('export_pack', { profile, format, ramMb, lockContent })
@@ -1870,12 +1649,6 @@ export interface WorldPack {
   size: number
   folder: boolean
 }
-export const worldDatapacks = (profile: string, world: string) => invoke<WorldPack[]>('world_datapacks', { profile, world })
-export const setWorldDatapack = (profile: string, world: string, name: string, enable: boolean) =>
-  invoke<void>('set_world_datapack', { profile, world, name, enable })
-export const deleteWorldDatapack = (profile: string, world: string, name: string) => invoke<void>('delete_world_datapack', { profile, world, name })
-export const addDatapackToWorld = (profile: string, world: string, name: string) => invoke<void>('add_datapack_to_world', { profile, world, name })
-
 export type JavaVendorId = 'temurin' | 'zulu' | 'semeru'
 
 export const setProfileJavaVendor = (profile: string, vendor: JavaVendorId) => invoke<string>('set_profile_java_vendor', { profile, vendor })
@@ -1891,14 +1664,12 @@ export const linuxToolsState = (profile: string) => invoke<LinuxTools>('linux_to
 export const setLinuxTools = (profile: string, gamemode: boolean, gamescope: boolean) =>
   invoke<LinuxTools>('set_linux_tools', { profile, gamemode, gamescope })
 
-
 export interface HorizonState {
   available: boolean
   enabled: boolean
   reason: string | null
   release: string
 }
-
 
 export const HORIZON_FAIL_PREFIX = 'horizon: '
 
@@ -1919,11 +1690,6 @@ export interface BuildTemplate {
   items: { kind: string; source: string; projectId: string; versionId: string }[]
   created: number
 }
-export const listBuildTemplates = () => invoke<BuildTemplate[]>('list_build_templates')
-export const saveBuildTemplate = (profile: string, name: string) => invoke<BuildTemplate>('save_build_template', { profile, name })
-export const deleteBuildTemplate = (id: string) => invoke<void>('delete_build_template', { id })
-export const applyBuildTemplate = (id: string, profile: string) => invoke<DepReport>('apply_build_template', { id, profile })
-
 export interface PackwizResult {
   profile: string
   added: number
@@ -1936,7 +1702,6 @@ export interface PackwizCheck {
   version: string
   newer: boolean
 }
-export const importPackwiz = (url: string) => invoke<PackwizResult>('import_packwiz', { url })
 export const packwizCheck = (profile: string) => invoke<PackwizCheck>('packwiz_check', { profile })
 export const packwizUpdate = (profile: string) => invoke<PackwizResult>('packwiz_update', { profile })
 
@@ -1963,7 +1728,6 @@ export const ftbUpdate = (profile: string) => invoke<Profile>('ftb_update', { pr
 
 export type PackVisibility = 'link' | 'friends' | 'private'
 export const setPackVisibility = (code: string, visibility: PackVisibility) => invoke<PackVisibility>('set_pack_visibility', { code, visibility })
-
 
 export const restoreRemovedDeps = (profile: string) => invoke<boolean>('restore_removed_deps', { profile })
 

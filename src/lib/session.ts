@@ -13,7 +13,6 @@ import { epochLogout } from '../ipc/commands'
 import { refreshSessionState } from './secure'
 import { playSound } from './sound'
 import { maybeStartOnboarding } from '../state/onboarding'
-import { noteAppRun } from '../state/navHint'
 import { loadPrivacy, usePrivacy } from './privacy'
 import { track } from './telemetry'
 import { errorText } from './errorReport'
@@ -55,7 +54,6 @@ export function enterApp(again = false) {
   void refreshPlayStats()
   void refreshGameNick()
   if (!again) void maybeStartOnboarding()
-  if (!again) noteAppRun()
   
   
   void loadPrivacy(true)

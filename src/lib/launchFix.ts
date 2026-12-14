@@ -1,25 +1,17 @@
-import { clearCache, disableModsNamed, freeDiskSpace, restoreRemovedDeps, setProfileLoader } from '../ipc/commands'
+import { clearCache, disableModsNamed, freeDiskSpace, restoreRemovedDeps } from '../ipc/commands'
 import { hasTauri } from '../ipc/tauri'
 import { t } from '../i18n'
 import { surfaceLaunchFailure } from './launchHold'
 import { uiChoice } from '../state/confirm'
-import { useMcVersionList } from '../state/mcVersionList'
-import { refreshProfiles, useProfiles } from '../state/profiles'
 import { showToast } from '../state/ui'
 import { classifyLaunchError, diskShortage, type LaunchFix } from './launchFixKind'
 
 export { classifyLaunchError }
-import { loaderFallbacks } from './launchFixLoader'
-import { LOADER_IDS, type LoaderId } from './loaderSupport'
-
-const loaderName = (id: LoaderId): string =>
-  id === 'vanilla' ? t('Ванилла') : id === 'legacyfabric' ? 'Legacy Fabric' : id === 'neoforge' ? 'NeoForge' : id[0]!.toUpperCase() + id.slice(1)
 
 
 
 export async function offerLaunchFix(profile: string, fix: LaunchFix): Promise<boolean> {
   if (fix.kind === 'dep') return offerDep(profile, fix.pairs)
-  if (fix.kind === 'loader') return offerLoader(profile, fix.loader)
   return offerDisk(false)
 }
 
@@ -46,26 +38,7 @@ async function offerDep(profile: string, pairs: { dep: string; by: string }[]): 
   return false
 }
 
-async function offerLoader(profile: string, loader: LoaderId): Promise<boolean> {
-  const p = useProfiles.getState().profiles.find((x) => x.name === profile)
-  if (!p) return false
-  const kind = useMcVersionList.getState().list.find((v) => v.id === p.version)?.kind || 'release'
-  const [first, second] = loaderFallbacks(p.version, kind).filter((l) => l !== loader && LOADER_IDS.includes(l))
-  if (!first) return false
-  const choice = await uiChoice(t('{loader} не поддерживает {version}', { loader: loaderName(loader), version: p.version }), {
-    title: t('Нужен другой загрузчик'),
-    confirmLabel: t('Сменить на {loader}', { loader: loaderName(first) }),
-    altLabel: second ? t('Сменить на {loader}', { loader: loaderName(second) }) : undefined,
-    cancelLabel: t('Закрыть'),
-    danger: false,
-  })
-  const to = choice === 'yes' ? first : choice === 'alt' ? second : null
-  if (!to) return false
-  await setProfileLoader(profile, p.version, to, null)
-  await refreshProfiles()
-  showToast(t('Загрузчик сменён на {loader}', { loader: loaderName(to) }))
-  return false
-}
+
 
 
 

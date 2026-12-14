@@ -10,7 +10,6 @@ import { LaunchToast, Toast } from './components/Toast'
 import { ClassicHome, Play, Settings, Skins, preloadScreens } from './screens/registry'
 
 const ClassicSidebar = lazy(() => import('./components/ClassicSidebar').then((m) => ({ default: m.ClassicSidebar })))
-const OnboardingModal = lazy(() => import('./modals/Onboarding').then((m) => ({ default: m.OnboardingModal })))
 import { gameStepPending, hasGameAccount, useFirstRun } from './state/firstRun'
 import { UpdateBanner } from './components/UpdateBanner'
 import {
@@ -24,8 +23,7 @@ import {
 } from './components/hosts'
 import { syncNativeTexts } from './lib/nativeTexts'
 import { getAccount, getEpochAccount, restoreAccounts, useAccounts } from './state/accounts'
-import { markEpochEver, epochEver, useOnboarding } from './state/onboarding'
-import { useEverTrue } from './lib/everTrue'
+import { markEpochEver, epochEver } from './state/onboarding'
 import { initAccent } from './lib/accent'
 import { initDensity } from './lib/density'
 import { refreshGameNick } from './state/gameNick'
@@ -139,8 +137,7 @@ export function App() {
   const screen = useUi((s) => s.screen)
   const navPending = useUi((s) => s.navPending)
   const setScreen = useUi((s) => s.setScreen)
-  const onboardingMounted = useEverTrue(useOnboarding((s) => s.open))
-
+  
   useEffect(() => {
     
     
@@ -497,11 +494,6 @@ export function App() {
         <WallpaperLibrary />
         <ConfirmModal />
         <ImageLightbox />
-        {onboardingMounted && (
-          <Suspense fallback={null}>
-            <OnboardingModal />
-          </Suspense>
-        )}
         <LaunchToast />
         <Toast />
         <PixelTip />
