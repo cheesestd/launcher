@@ -19,7 +19,7 @@ installer/target
 
 cosmetic-source/
 
-build/
+/build/
 
 .idea/
 .vscode/
