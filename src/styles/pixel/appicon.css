@@ -1,0 +1,77 @@
+/* Иконка приложения: плитки выбора в настройках. */
+.ico-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 8px;
+  padding: 14px;
+}
+.ico-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 8px 12px;
+  color: var(--m-fg);
+  background: var(--m-inset);
+  cursor: pointer;
+}
+.ico-pic {
+  position: relative;
+  display: block;
+  width: 96px;
+  height: 96px;
+  margin-bottom: 4px;
+}
+.ico-pic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.16s ease-out;
+}
+.ico-tile:hover .ico-pic img {
+  transform: scale(1.06);
+}
+.ico-tile b {
+  font-size: 14px;
+  font-weight: 900;
+}
+.ico-tile small {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 16px;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+  color: var(--m-fg-muted);
+}
+.ico-tile small svg {
+  width: 12px;
+  height: 12px;
+}
+.ico-tile.on {
+  background: var(--m-accent-soft);
+}
+.ico-tile.on small {
+  color: var(--m-accent);
+}
+.ico-tile:focus-visible {
+  --px-ol: var(--m-fg);
+  --px-ol-w: 2px;
+  outline: 2px solid var(--m-fg);
+  outline-offset: 2px;
+}
+:root:root .ico-tile {
+  border-radius: 0;
+  --px-n: 5px;
+  clip-path: var(--px-5);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ico-pic img {
+    transition: none;
+  }
+  .ico-tile:hover .ico-pic img {
+    transform: none;
+  }
+}

@@ -82,6 +82,7 @@ import { openWallpaperLibrary } from '../components/wallpaperLibStore'
 import { TAB_MS_DEFAULT, useViewPrefs } from '../state/viewPrefs'
 import type { PerfMode } from '../state/viewPrefs'
 import { ThemePicker } from '../components/ThemePicker'
+import { AppIconPicker } from '../components/AppIconPicker'
 
 type SecId = 'look' | 'graphics' | 'sound' | 'game' | 'files' | 'about'
 
@@ -396,6 +397,12 @@ export function Settings({ on }: { on: boolean }) {
               <span>{t('Свой фон')}</span>
             </button>
           </div>
+        </Group>
+      </Block>
+
+      <Block keys="иконка приложения значок ярлык док панель задач изумруд пламя обсидиан">
+        <Group title={t('Иконка приложения')}>
+          <AppIconPicker />
         </Group>
       </Block>
 

@@ -6,9 +6,9 @@ import { setSoundHook, soundVolume, type SoundEvent } from '../../lib/sound'
 
 /** Клики — хруст снега вместо нотного блока. */
 const CRUNCH: ReadonlySet<SoundEvent> = new Set(['click', 'nav', 'toggle'])
-/** Награды — колокольчик поверх звука игры. */
-const BELL: ReadonlySet<SoundEvent> = new Set(['achievement', 'success'])
-const BIG_BELL: ReadonlySet<SoundEvent> = new Set(['launch'])
+/** Награды и сундуки — колокольчик поверх звука игры. */
+const BELL: ReadonlySet<SoundEvent> = new Set(['chest_open', 'case_burst', 'achievement', 'success'])
+const BIG_BELL: ReadonlySet<SoundEvent> = new Set(['chest_gold', 'chest_epic'])
 
 /**
  * Звук новогодней темы. Музыка — не свой плеер: тема ставит <html data-season-track>, и state/music играет

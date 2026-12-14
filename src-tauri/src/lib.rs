@@ -12,6 +12,7 @@ use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager};
 
+mod app_icon;
 mod auth;
 mod content_icons;
 mod cosmetics;
@@ -2917,6 +2918,8 @@ pub fn run() {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.set_icon(icon.clone());
             }
+            #[cfg(debug_assertions)]
+            app_icon::apply_from_env(app.handle());
 
             let show = MenuItem::with_id(app, "show", "Открыть", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Выход", true, None::<&str>)?;
@@ -2953,6 +2956,7 @@ pub fn run() {
             session_status,
             ui_prefs,
             set_ui_pref,
+            app_icon::set_app_icon,
             list_profiles,
             get_profile_groups,
             protected_builds,

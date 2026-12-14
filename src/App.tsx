@@ -258,6 +258,7 @@ export function App() {
     void Promise.all([initSecrets(), hydratePrefs()]).then(([check]) => {
       clearTimeout(safety)
       void import('./lib/theme').then((m) => m.syncTheme())
+      void import('./lib/appIcon').then((m) => m.syncAppIcon())
       syncLocaleFromPrefs()
       
       

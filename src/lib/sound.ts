@@ -19,6 +19,14 @@ export type SoundEvent =
   | 'login'
   | 'launch'
   | 'crash'
+  | 'chest_hit'
+  | 'chest_crack'
+  | 'chest_open'
+  | 'chest_card'
+  | 'chest_rare'
+  | 'chest_epic'
+  | 'chest_gold'
+  | 'case_burst'
 
 const GAIN: Record<SoundEvent, number> = {
   click: 0.5,
@@ -35,6 +43,14 @@ const GAIN: Record<SoundEvent, number> = {
   login: 0.6,
   launch: 0.5,
   crash: 0.45,
+  chest_hit: 0.7,
+  chest_crack: 0.55,
+  chest_open: 0.7,
+  chest_card: 0.55,
+  chest_rare: 0.6,
+  chest_epic: 0.6,
+  chest_gold: 0.6,
+  case_burst: 0.7,
 }
 
 const UI_EVENTS: SoundEvent[] = ['click', 'nav', 'toggle', 'open', 'close']
