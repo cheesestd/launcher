@@ -189,12 +189,6 @@
 .lobby-mode-cover .cover-img.block { padding: 6px; }
 
 .lobby-mode-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.lobby-mode-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
 .lobby-mode-body b {
   font: 700 16px/1.15 var(--m-font);
   color: var(--m-fg);
@@ -805,3 +799,36 @@ body:has(#s-play.on) #toast { bottom: auto; top: 72px; }
 .lco-clock svg { width: 12px; height: 12px; }
 
 .lrec-wrap .lobby-rec.lobby-an.lobby-chat.is-coll { padding-left: 26px; }
+
+/* Строка «NeoForge · 1.21.1 · Изменить»: таблетки не обрезают кнопку */
+.lobby-mode-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.lobby-mode-meta .meta {
+  min-width: 0;
+  overflow: hidden;
+}
+.lobby-edit {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--m-fg-subtle);
+  cursor: pointer;
+}
+.lobby-edit:hover {
+  color: var(--m-accent);
+}
+.lobby-edit svg {
+  width: 15px;
+  height: 15px;
+}

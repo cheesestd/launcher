@@ -222,19 +222,20 @@ export function Play({ on }: { on: boolean }) {
                 <span className="lobby-mode-lab">
                   {t(dayZero ? 'Давай начнём играть на' : 'Сейчас играем')}
                 </span>
-                <span className="lobby-mode-title">
-                  <b>Epoch: Continuum II</b>
-                  <button
-                    type="button"
-                    className="inst-edit"
-                    onClick={() => setBuildOpen(true)}
-                    title={t('Изменить')}
-                    aria-label={t('Изменить')}
-                  >
-                    <Icon id="i-edit" />
-                  </button>
-                </span>
-                {modeMeta ? <span className="meta">{modeMeta}</span> : null}
+                <b>Epoch: Continuum II</b>
+                {modeMeta ? (
+                  <span className="lobby-mode-meta">
+                    <span className="meta">{modeMeta}</span>
+                    <button
+                      type="button"
+                      className="lobby-edit"
+                      onClick={() => setBuildOpen(true)}
+                      title={t('Изменить')}
+                    >
+                      <Icon id="i-edit" />
+                    </button>
+                  </span>
+                ) : null}
                 {packStatus?.update ? (
                   <span className="meta" id="lobbyPackUpdate">
                     <span className="hero-num">
