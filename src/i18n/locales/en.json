@@ -7316,5 +7316,6 @@
   "Доступна новая версия сборки": "A new build version is available",
   "Только включённые": "Enabled only",
   "Папка сборки открывается кнопкой выше": "The build folder opens with the button above",
-  "Статистика": "Statistics"
+  "Статистика": "Statistics",
+  "Не разрешён": "Not allowed"
 }
