@@ -142,7 +142,12 @@ export function BuildPage({ open, profile, onClose }: { open: boolean; profile: 
   const filtered = content.filter((file) => {
     if (onlyEnabled && !file.enabled) return false
     if (!query.trim()) return true
-    return file.name.toLowerCase().includes(query.trim().toLowerCase())
+    const needle = query.trim().toLowerCase()
+    return (
+      file.name.toLowerCase().includes(needle) ||
+      (file.title || '').toLowerCase().includes(needle) ||
+      file.authors.toLowerCase().includes(needle)
+    )
   })
 
   const row = (title: string, children: React.ReactNode, hint?: string) => (
@@ -234,8 +239,11 @@ export function BuildPage({ open, profile, onClose }: { open: boolean; profile: 
             <div className="inst-list">
               {filtered.map((file) => (
                 <div key={file.file} className="inst-item">
-                  <span className="inst-item-name" title={file.file}>
-                    {file.name}
+                  <span className="inst-item-main" title={file.file}>
+                    <span className="inst-item-name">{file.title || file.name.replace(/\.jar$/, '')}</span>
+                    <span className="inst-item-sub">
+                      {[file.authors, file.source, file.version].filter(Boolean).join(' · ')}
+                    </span>
                   </span>
                   <span className="inst-item-size">{mb(file.size)}</span>
                   {file.server ? (

@@ -679,6 +679,10 @@ export interface ContentFile {
   server: boolean
   allowed: boolean
   size: number
+  title: string | null
+  version: string | null
+  authors: string
+  source: string
 }
 
 export const listContent = (profile: string, kind: string) =>

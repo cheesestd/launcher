@@ -1231,6 +1231,110 @@ fn name_matches(pattern: &str, name: &str) -> bool {
     pattern == name
 }
 
+fn jar_text(path: &Path, name: &str) -> Option<String> {
+    use std::io::Read;
+    let file = fs::File::open(path).ok()?;
+    let mut archive = zip::ZipArchive::new(file).ok()?;
+    let mut entry = archive.by_name(name).ok()?;
+    let mut text = String::new();
+    entry.read_to_string(&mut text).ok()?;
+    Some(text)
+}
+
+fn toml_field(text: &str, key: &str) -> Option<String> {
+    for line in text.lines() {
+        let line = line.trim();
+        if line.starts_with('#') {
+            continue;
+        }
+        let Some(rest) = line.strip_prefix(key) else {
+            continue;
+        };
+        let rest = rest.trim_start();
+        if !rest.starts_with('=') {
+            continue;
+        }
+        let value = rest[1..].trim().trim_matches('"').trim();
+        if value.is_empty() || value.starts_with('$') || value.starts_with('{') {
+            continue;
+        }
+        return Some(value.chars().take(80).collect());
+    }
+    None
+}
+
+fn jar_meta(path: &Path) -> Value {
+    if let Some(text) = jar_text(path, "fabric.mod.json") {
+        if let Ok(value) = serde_json::from_str::<Value>(&text) {
+            let authors = value
+                .get("authors")
+                .and_then(|v| v.as_array())
+                .map(|list| {
+                    list.iter()
+                        .filter_map(|item| {
+                            item.as_str()
+                                .map(str::to_string)
+                                .or_else(|| item.get("name").and_then(|n| n.as_str()).map(str::to_string))
+                        })
+                        .take(3)
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                })
+                .unwrap_or_default();
+            return json!({
+                "title": value.get("name").and_then(|v| v.as_str()),
+                "version": value.get("version").and_then(|v| v.as_str()),
+                "authors": authors,
+                "source": "Fabric",
+            });
+        }
+    }
+    for name in ["META-INF/neoforge.mods.toml", "META-INF/mods.toml"] {
+        if let Some(text) = jar_text(path, name) {
+            return json!({
+                "title": toml_field(&text, "displayName"),
+                "version": toml_field(&text, "version"),
+                "authors": toml_field(&text, "authors").unwrap_or_default(),
+                "source": "NeoForge",
+            });
+        }
+    }
+    json!({ "title": Value::Null, "version": Value::Null, "authors": "", "source": "" })
+}
+
+fn content_meta(path: &Path) -> Value {
+    static CACHE: OnceLock<Mutex<HashMap<String, (u64, u64, Value)>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    let meta = fs::metadata(path).ok();
+    let size = meta.as_ref().map(|m| m.len()).unwrap_or(0);
+    let at = meta
+        .and_then(|m| m.modified().ok())
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let key = path.to_string_lossy().to_string();
+    if let Ok(cache) = cache.lock() {
+        if let Some((cached_size, cached_at, value)) = cache.get(&key) {
+            if *cached_size == size && *cached_at == at {
+                return value.clone();
+            }
+        }
+    }
+    let value = if path
+        .extension()
+        .map(|ext| ext.eq_ignore_ascii_case("jar"))
+        .unwrap_or(false)
+    {
+        jar_meta(path)
+    } else {
+        json!({ "title": Value::Null, "version": Value::Null, "authors": "", "source": "" })
+    };
+    if let Ok(mut cache) = cache.lock() {
+        cache.insert(key, (size, at, value.clone()));
+    }
+    value
+}
+
 #[tauri::command]
 async fn list_content(profile: String, kind: String) -> Value {
     let Some((dir, sub)) = content_dir(&profile, &kind) else {
@@ -1251,6 +1355,7 @@ async fn list_content(profile: String, kind: String) -> Value {
             let server = manifest.contains(&relative);
             let own_allowed = !server && allowed.iter().any(|p| name_matches(p, &base));
             let size = entry.metadata().map(|m| m.len()).unwrap_or(0);
+            let meta = content_meta(&entry.path());
             out.push(json!({
                 "name": base,
                 "file": name,
@@ -1259,16 +1364,23 @@ async fn list_content(profile: String, kind: String) -> Value {
                 "server": server,
                 "allowed": own_allowed,
                 "size": size,
+                "title": meta.get("title").cloned().unwrap_or(Value::Null),
+                "version": meta.get("version").cloned().unwrap_or(Value::Null),
+                "authors": meta.get("authors").cloned().unwrap_or_else(|| json!("")),
+                "source": meta.get("source").cloned().unwrap_or_else(|| json!("")),
             }));
         }
     }
-    out.sort_by(|a, b| {
-        a.get("name")
+    let label = |value: &Value| -> String {
+        value
+            .get("title")
             .and_then(|v| v.as_str())
+            .filter(|v| !v.is_empty())
+            .or_else(|| value.get("name").and_then(|v| v.as_str()))
             .unwrap_or("")
             .to_lowercase()
-            .cmp(&b.get("name").and_then(|v| v.as_str()).unwrap_or("").to_lowercase())
-    });
+    };
+    out.sort_by(|a, b| label(a).cmp(&label(b)));
     Value::Array(out)
 }
 
