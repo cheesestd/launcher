@@ -70,8 +70,8 @@ https://cdn.cheesestd.xyz/packs/continuum2/1.0.4/mods/<файл>.jar
 
 ## Как выпустить обновление
 
-Панель: **https://api.cheesestd.xyz/packs-admin**. Вход — админский аккаунт
-(`admins` в MariaDB), тот же, что у панели телеметрии.
+Панель: **https://k7.cheesestd.xyz** → раздел **«Сборки»**. Вход — админский
+аккаунт (`admins` в MariaDB), тот же, что у панели телеметрии.
 
 1. Собрать архив `.rar`/`.zip`/`.7z` с папкой сборки внутри (как экспорт
    CurseForge — можно и корнем).
