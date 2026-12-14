@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Icon } from '../components/Icon'
+import { BuildIcon } from '../components/playhub/BuildIcon'
 import { Slider } from '../components/Slider'
 import { Toggle } from '../components/SetKit'
 import {
@@ -177,65 +178,68 @@ export function BuildPage({ open, profile, onClose }: { open: boolean; profile: 
   return (
     <div className="modal-bg instance-page inst-page open vis" role="dialog" aria-modal="true">
       <div className="instance-shell">
-        <div className="s2 inst-s2">
-          <div className="s2-head">
-            <button className="btn sm ghost" onClick={onClose}>
-              <Icon id="i-chev-l" /> {t('В лобби')}
-            </button>
-            <h1 className="s2-title">Epoch: Continuum II</h1>
-            <span className="inst-sub">
-              NeoForge · 1.21.1
-              {counts.mod ? ` · ${counts.mod} ${t('модов')}` : ''}
-              {status?.version ? ` · ${status.version}` : ''}
-            </span>
-            <span className="bpg-grow" />
-            {status?.update ? (
-              <button className="btn sm primary" onClick={() => void updatePack()}>
-                <Icon id="i-download" /> {t('Обновить')}
-              </button>
-            ) : null}
-            <button
-              className="btn lg primary"
-              onClick={() => {
-                onClose()
-                realLaunch(profile)
-              }}
-            >
-              <Icon id="i-play" /> {t('Играть')}
-            </button>
-          </div>
-
-          {status?.update ? (
-            <div className="bx-audit ok">
-              <div className="bx-audit-row">
-                <Icon id="i-download" />
-                <span className="bx-audit-text">
-                  {t('Доступна новая версия сборки')}
-                  {status.local_version ? ` · ${status.local_version} → ${status.version}` : ` · ${status.version}`}
-                </span>
-                <button className="btn sm primary" onClick={() => void updatePack()}>
-                  {t('Обновить')}
-                </button>
+        <div className="inst-head">
+          <button className="btn sm ghost inst-lobby" onClick={onClose}>
+            <Icon id="i-chev-l" /> {t('В лобби')}
+          </button>
+          <div className="inst-hero">
+            <div className="inst-icon">
+              <BuildIcon icon={null} name={profile} size={60} />
+            </div>
+            <div className="inst-titles">
+              <h1>Epoch: Continuum II</h1>
+              <div className="inst-sub">
+                <span>NeoForge · 1.21.1</span>
+                {counts.mod ? <span>{counts.mod + ' ' + t('модов')}</span> : null}
+                {status?.version ? <span>{status.version}</span> : null}
+                {status?.update ? <span style={{ color: 'var(--m-accent)' }}>{t('Доступна новая версия сборки')}</span> : null}
               </div>
             </div>
-          ) : null}
-
-          <nav className="set-tabs s2-tabs" role="tablist" aria-label={t('Разделы сборки')}>
-            {TABS.map(([id, icon, label]) => (
+            <div className="inst-actions">
+              {status?.update ? (
+                <button className="btn md primary" onClick={() => void updatePack()}>
+                  <Icon id="i-download" /> {t('Обновить')}
+                </button>
+              ) : null}
               <button
-                key={id}
-                role="tab"
-                aria-selected={tab === id}
-                className={'set-tab' + (tab === id ? ' on' : '')}
-                onClick={() => setTab(id)}
+                className="btn lg primary"
+                onClick={() => {
+                  onClose()
+                  realLaunch(profile)
+                }}
               >
+                <Icon id="i-play" /> {t('Играть')}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {status?.update ? (
+          <div className="bx-audit ok" style={{ margin: '10px 30px 0' }}>
+            <div className="bx-audit-row">
+              <Icon id="i-download" />
+              <span className="bx-audit-text">
+                {t('Доступна новая версия сборки')}
+                {status.local_version ? ` · ${status.local_version} → ${status.version}` : ` · ${status.version}`}
+              </span>
+              <button className="btn sm primary" onClick={() => void updatePack()}>
+                {t('Обновить')}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        <div className="inst-body">
+          <nav className="inst-tabs">
+            {TABS.map(([id, icon, label]) => (
+              <button key={id} className={'inst-tab' + (tab === id ? ' on' : '')} onClick={() => setTab(id)}>
                 <Icon id={icon} />
                 {t(label)}
               </button>
             ))}
           </nav>
 
-          <div className="s2-body">
+          <div className="inst-content">
             {tab === 'content' ? (
               <>
                 <div className="bpg-bar">
