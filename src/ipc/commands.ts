@@ -118,6 +118,7 @@ export interface CfHit {
 }
 
 export interface ProfileSettings {
+  fullscreen?: boolean
   jvmArgs?: string
   width?: number
   height?: number
@@ -670,8 +671,18 @@ export interface WarmOutcome {
 
 export const warmLaunch = (profile: string, auth?: LaunchAuth) => invoke<WarmOutcome>('warm_launch', { profile, auth })
 
+export interface ContentFile {
+  name: string
+  file: string
+  kind: string
+  enabled: boolean
+  server: boolean
+  allowed: boolean
+  size: number
+}
+
 export const listContent = (profile: string, kind: string) =>
-  invoke<ModFile[]>('list_content', { profile, kind })
+  invoke<ContentFile[]>('list_content', { profile, kind })
 
 export const scanContentLocal = (profile: string, kind: string) =>
   invoke<ModFile[]>('scan_content_local', { profile, kind })
@@ -679,11 +690,23 @@ export const scanContentLocal = (profile: string, kind: string) =>
 export const scanContent = (profile: string, kind: string) =>
   invoke<ScanResult>('scan_content', { profile, kind })
 
-export const listLogs = (profile: string) => invoke<string[]>('list_logs', { profile })
+export interface LogFile {
+  name: string
+  size: number
+  at: number
+}
+
+export const listLogs = (profile: string) => invoke<LogFile[]>('list_logs', { profile })
 
 export const listProfiles = () => invoke<Profile[]>('list_profiles')
 
-export const listScreenshots = (profile: string) => invoke<string[]>('list_screenshots', { profile })
+export interface ScreenshotFile {
+  name: string
+  size: number
+  at: number
+}
+
+export const listScreenshots = (profile: string) => invoke<ScreenshotFile[]>('list_screenshots', { profile })
 
 export const listVersions = () => invoke<string[]>('list_versions')
 
@@ -1031,13 +1054,8 @@ export const pinServerDat = (profile: string, name: string, ip: string) =>
 export const unpinServerDat = (profile: string, ips: string[]) =>
   invoke<void>('unpin_server_dat', { profile, ips })
 
-export const saveProfileSettings = (
-  profile: string,
-  jvmArgs: string,
-  width: number,
-  height: number,
-  javaPath: string,
-) => invoke<void>('save_profile_settings', { profile, jvmArgs, width, height, javaPath })
+export const saveProfileSettings = (profile: string, settings: Partial<ProfileSettings>) =>
+  invoke<void>('save_profile_settings', { profile, settings })
 
 export interface MilliOptionsReport {
   written: string[]
@@ -1753,6 +1771,16 @@ export interface PackStatus {
   free_bytes: number
 }
 
+export interface PackInfo {
+  pack: string
+  name: string
+  version: string | null
+  files: number
+  gameDir: string
+  installed: boolean
+}
+
+export const packInfo = () => invoke<PackInfo>('pack_info')
 export const packStatus = () => invoke<PackStatus>('pack_status')
 export const packUpdate = () => invoke<string>('pack_update')
 export const packVerify = () => invoke<{ broken: string[]; count: number }>('pack_verify')

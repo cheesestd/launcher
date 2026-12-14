@@ -641,9 +641,20 @@ pub fn launch_version(
     let natives = root.join("versions").join(&id).join("natives");
     let classpath = build_classpath(&root, &id, &version, &natives)?;
     progress("java", at_java, "Ищем Java…");
-    let java = find_java(&root).ok_or_else(|| {
+    let mut java = find_java(&root).ok_or_else(|| {
         "Java не найдена. Установи Java 21 или задай JAVA_HOME / EPOCH_JAVA.".to_string()
     })?;
+    let settings = read_profile_settings(&slot_key);
+    if let Some(path) = settings
+        .get("javaPath")
+        .and_then(|v| v.as_str())
+        .filter(|p| !p.trim().is_empty())
+    {
+        let custom = PathBuf::from(path.trim());
+        if custom.is_file() {
+            java = custom;
+        }
+    }
 
     let asset_index = version
         .get("assetIndex")
@@ -693,7 +704,14 @@ pub fn launch_version(
         .get("type")
         .and_then(|v| v.as_str())
         .unwrap_or("release");
-    let ram = ram_mb.max(512);
+    let saved_ram = settings.get("ramMb").and_then(|v| v.as_u64()).unwrap_or(0) as u32;
+    let ram = if ram_mb >= 1024 {
+        ram_mb
+    } else if saved_ram >= 1024 {
+        saved_ram
+    } else {
+        6144
+    };
 
     let mut ctx: HashMap<&'static str, String> = HashMap::new();
     ctx.insert("auth_player_name", nick.to_string());
@@ -736,6 +754,11 @@ pub fn launch_version(
     if !jvm.iter().any(|a| a.starts_with("-Djava.library.path")) {
         jvm.push(format!("-Djava.library.path={}", natives.display()));
     }
+    if let Some(extra) = settings.get("jvmArgs").and_then(|v| v.as_str()) {
+        for arg in extra.split_whitespace() {
+            jvm.push(arg.to_string());
+        }
+    }
 
     let mut game = if let Some(list) = version
         .get("arguments")
@@ -768,6 +791,23 @@ pub fn launch_version(
     ensure_pair(&mut game, "--assetsDir", &assets.to_string_lossy());
     ensure_pair(&mut game, "--assetIndex", &asset_index);
     ensure_pair(&mut game, "--userProperties", "{}");
+    if let (Some(width), Some(height)) = (
+        settings.get("width").and_then(|v| v.as_u64()),
+        settings.get("height").and_then(|v| v.as_u64()),
+    ) {
+        if width >= 320 && height >= 240 {
+            ensure_pair(&mut game, "--width", &width.to_string());
+            ensure_pair(&mut game, "--height", &height.to_string());
+        }
+    }
+    if settings
+        .get("fullscreen")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false)
+        && !game.iter().any(|a| a == "--fullscreen")
+    {
+        game.push("--fullscreen".into());
+    }
     if let Some(address) = server {
         if !address.trim().is_empty() {
             game.push("--quickPlayMultiplayer".into());
@@ -978,10 +1018,7 @@ fn protected_builds() -> Value {
     json!([])
 }
 
-#[tauri::command]
-fn list_content(_profile: String, _kind: String) -> Value {
-    json!([])
-}
+
 
 #[tauri::command]
 fn get_play_stats() -> Value {
@@ -1002,9 +1039,294 @@ fn get_playtime(_profile: String) -> u64 {
     0
 }
 
+fn profile_settings_path(name: &str) -> PathBuf {
+    let safe: String = name
+        .chars()
+        .map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .collect();
+    data_dir().join("settings").join(format!("{safe}.json"))
+}
+
+fn read_profile_settings(name: &str) -> Value {
+    fs::read_to_string(profile_settings_path(name))
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_else(|| json!({}))
+}
+
+fn write_profile_settings(name: &str, value: &Value) -> Result<(), String> {
+    let path = profile_settings_path(name);
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir).map_err(|e| format!("Не создать {}: {e}", dir.display()))?;
+    }
+    let text = serde_json::to_string_pretty(value).map_err(|e| e.to_string())?;
+    fs::write(&path, text).map_err(|e| format!("Не записать настройки сборки: {e}"))
+}
+
 #[tauri::command]
-fn load_profile_settings(_profile: String) -> Value {
-    json!({ "ramMb": 4096, "autoTune": true, "cds": false })
+fn load_profile_settings(profile: String) -> Value {
+    let v = read_profile_settings(&profile);
+    json!({
+        "ramMb": v.get("ramMb").and_then(|x| x.as_u64()).unwrap_or(0),
+        "jvmArgs": v.get("jvmArgs").and_then(|x| x.as_str()).unwrap_or(""),
+        "javaPath": v.get("javaPath").and_then(|x| x.as_str()).unwrap_or(""),
+        "javaMajor": v.get("javaMajor").and_then(|x| x.as_u64()).unwrap_or(0),
+        "width": v.get("width").and_then(|x| x.as_u64()).unwrap_or(0),
+        "height": v.get("height").and_then(|x| x.as_u64()).unwrap_or(0),
+        "fullscreen": v.get("fullscreen").and_then(|x| x.as_bool()).unwrap_or(false),
+    })
+}
+
+#[tauri::command]
+fn save_profile_settings(profile: String, settings: Value) -> Result<(), String> {
+    let mut current = read_profile_settings(&profile);
+    if let (Some(target), Some(patch)) = (current.as_object_mut(), settings.as_object()) {
+        for (key, value) in patch {
+            target.insert(key.clone(), value.clone());
+        }
+    }
+    write_profile_settings(&profile, &current)
+}
+
+#[tauri::command]
+fn set_profile_ram(profile: String, mb: u32) -> Result<(), String> {
+    let mut current = read_profile_settings(&profile);
+    if let Some(obj) = current.as_object_mut() {
+        obj.insert("ramMb".into(), json!(mb));
+    }
+    write_profile_settings(&profile, &current)
+}
+
+fn content_dir(profile: &str, kind: &str) -> Option<(PathBuf, &'static str)> {
+    let sub = match kind {
+        "mod" => "mods",
+        "resourcepack" => "resourcepacks",
+        "shader" => "shaderpacks",
+        _ => return None,
+    };
+    let root = game_root();
+    let base = if pack::is_managed(profile) {
+        pack::game_dir(&root)
+    } else {
+        root
+    };
+    Some((base.join(sub), sub))
+}
+
+fn pack_manifest_files() -> HashSet<String> {
+    let root = game_root();
+    let dir = pack::game_dir(&root);
+    let Ok(text) = fs::read_to_string(dir.join(".epoch-pack.json")) else {
+        return HashSet::new();
+    };
+    let Ok(value) = serde_json::from_str::<Value>(&text) else {
+        return HashSet::new();
+    };
+    value
+        .get("files")
+        .and_then(|v| v.as_object())
+        .map(|m| m.keys().cloned().collect())
+        .unwrap_or_default()
+}
+
+async fn allowed_extra() -> Vec<String> {
+    let cache = data_dir().join("cache").join("allowed.json");
+    let fresh = fs::metadata(&cache)
+        .and_then(|m| m.modified())
+        .map(|at| at.elapsed().map(|age| age.as_secs() < 3600).unwrap_or(false))
+        .unwrap_or(false);
+    if fresh {
+        if let Ok(text) = fs::read_to_string(&cache) {
+            if let Ok(value) = serde_json::from_str::<Value>(&text) {
+                return allowed_from(&value);
+            }
+        }
+    }
+    let url = "https://cdn.cheesestd.xyz/packs/continuum2/allowed.json";
+    let client = match reqwest::Client::builder().timeout(Duration::from_secs(6)).build() { Ok(c) => c, Err(_) => return Vec::new() };
+    let value = match client.get(url).send().await { Ok(r) if r.status().is_success() => r.json::<Value>().await.ok(), _ => None };
+    let Some(value) = value else {
+        return fs::read_to_string(&cache)
+            .ok()
+            .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+            .map(|v| allowed_from(&v))
+            .unwrap_or_default();
+    };
+    if let Some(dir) = cache.parent() {
+        let _ = fs::create_dir_all(dir);
+    }
+    let _ = fs::write(&cache, serde_json::to_string(&value).unwrap_or_default());
+    allowed_from(&value)
+}
+
+fn allowed_from(value: &Value) -> Vec<String> {
+    value
+        .get("allowed")
+        .and_then(|v| v.as_array())
+        .map(|list| {
+            list.iter()
+                .filter_map(|item| item.as_str().map(|s| s.to_lowercase()))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn name_matches(pattern: &str, name: &str) -> bool {
+    let pattern = pattern.to_lowercase();
+    let name = name.to_lowercase();
+    if let Some(prefix) = pattern.strip_suffix('*') {
+        return name.starts_with(prefix);
+    }
+    pattern == name
+}
+
+#[tauri::command]
+async fn list_content(profile: String, kind: String) -> Value {
+    let Some((dir, sub)) = content_dir(&profile, &kind) else {
+        return json!([]);
+    };
+    let manifest = pack_manifest_files();
+    let allowed = allowed_extra().await;
+    let mut out = vec![];
+    if let Ok(entries) = fs::read_dir(&dir) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name.starts_with('.') {
+                continue;
+            }
+            let enabled = !name.ends_with(".disabled");
+            let base = name.trim_end_matches(".disabled").to_string();
+            let relative = format!("{sub}/{base}");
+            let server = manifest.contains(&relative);
+            let own_allowed = !server && allowed.iter().any(|p| name_matches(p, &base));
+            let size = entry.metadata().map(|m| m.len()).unwrap_or(0);
+            out.push(json!({
+                "name": base,
+                "file": name,
+                "kind": kind,
+                "enabled": enabled,
+                "server": server,
+                "allowed": own_allowed,
+                "size": size,
+            }));
+        }
+    }
+    out.sort_by(|a, b| {
+        a.get("name")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_lowercase()
+            .cmp(&b.get("name").and_then(|v| v.as_str()).unwrap_or("").to_lowercase())
+    });
+    Value::Array(out)
+}
+
+#[tauri::command]
+async fn toggle_content(profile: String, kind: String, name: String, enable: bool) -> Result<(), String> {
+    let Some((dir, _)) = content_dir(&profile, &kind) else {
+        return Err("Неизвестный тип контента".into());
+    };
+    let base = name.trim_end_matches(".disabled").to_string();
+    let current = dir.join(&name);
+    let plain = dir.join(&base);
+    let disabled = dir.join(format!("{base}.disabled"));
+    if !current.is_file() && !plain.is_file() && !disabled.is_file() {
+        return Err(format!("Файл {name} не найден"));
+    }
+    let server = pack_manifest_files().contains(&format!("{}/{}", content_dir(&profile, &kind).map(|(_, s)| s).unwrap_or("mods"), base));
+    if server {
+        return Err("Это мод сборки: его нельзя выключить".into());
+    }
+    if !allowed_extra().await.iter().any(|p| name_matches(p, &base)) {
+        return Err("Этот мод не входит в список разрешённых".into());
+    }
+    if enable {
+        if disabled.is_file() {
+            fs::rename(&disabled, &plain).map_err(|e| e.to_string())?;
+        }
+    } else if plain.is_file() {
+        fs::rename(&plain, &disabled).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn list_screenshots(profile: String) -> Value {
+    let (dir, _) = content_dir(&profile, "mod").unwrap_or((game_root(), "mods"));
+    let base = dir.parent().map(|p| p.join("screenshots")).unwrap_or_default();
+    let mut out = vec![];
+    if let Ok(entries) = fs::read_dir(&base) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if !name.to_lowercase().ends_with(".png") {
+                continue;
+            }
+            let meta = entry.metadata().ok();
+            out.push(json!({
+                "name": name,
+                "size": meta.as_ref().map(|m| m.len()).unwrap_or(0),
+                "at": meta.and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0),
+            }));
+        }
+    }
+    out.sort_by(|a, b| {
+        b.get("at").and_then(|v| v.as_u64()).unwrap_or(0).cmp(&a.get("at").and_then(|v| v.as_u64()).unwrap_or(0))
+    });
+    Value::Array(out)
+}
+
+#[tauri::command]
+fn open_screenshots(profile: String) -> Result<(), String> {
+    let (dir, _) = content_dir(&profile, "mod").unwrap_or((game_root(), "mods"));
+    let base = dir.parent().map(|p| p.join("screenshots")).unwrap_or_default();
+    fs::create_dir_all(&base).ok();
+    #[cfg(windows)]
+    {
+        Command::new("explorer")
+            .arg(&base)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = base;
+        Err("Открыть папку можно только в Windows".into())
+    }
+}
+
+#[tauri::command]
+fn list_logs(profile: String) -> Value {
+    let (dir, _) = content_dir(&profile, "mod").unwrap_or((game_root(), "mods"));
+    let base = dir.parent().map(|p| p.join("logs")).unwrap_or_default();
+    let mut out = vec![];
+    if let Ok(entries) = fs::read_dir(&base) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            let meta = entry.metadata().ok();
+            out.push(json!({
+                "name": name,
+                "size": meta.as_ref().map(|m| m.len()).unwrap_or(0),
+                "at": meta.and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0),
+            }));
+        }
+    }
+    out.sort_by(|a, b| {
+        b.get("at").and_then(|v| v.as_u64()).unwrap_or(0).cmp(&a.get("at").and_then(|v| v.as_u64()).unwrap_or(0))
+    });
+    Value::Array(out)
+}
+
+#[tauri::command]
+fn read_log(profile: String, name: String) -> Result<String, String> {
+    let (dir, _) = content_dir(&profile, "mod").unwrap_or((game_root(), "mods"));
+    let base = dir.parent().map(|p| p.join("logs")).unwrap_or_default();
+    let file = base.join(name.trim_matches(['/', '\\']));
+    let meta = fs::metadata(&file).map_err(|e| format!("Лог не найден: {e}"))?;
+    if meta.len() > 4 * 1024 * 1024 {
+        return Err("Лог слишком большой (больше 4 МБ)".into());
+    }
+    fs::read_to_string(&file).map_err(|e| format!("Не прочитать лог: {e}"))
 }
 
 #[tauri::command]
@@ -1787,6 +2109,13 @@ pub fn run() {
             get_play_stats,
             get_playtime,
             load_profile_settings,
+            save_profile_settings,
+            set_profile_ram,
+            toggle_content,
+            list_screenshots,
+            open_screenshots,
+            list_logs,
+            read_log,
             files::default_java,
             files::detect_java,
             files::java_majors,

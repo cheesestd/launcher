@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect , useState } from 'react'
 import { Icon } from '../components/Icon'
 import { tx, useT } from '../i18n'
 import { Installs } from '../components/Installs'
@@ -15,6 +15,7 @@ import { LOADER_NAME, fmtPlaytime } from '../lib/format'
 import { VIDEOS, videoSrcOf } from '../lib/wallpaper'
 import { hasTauri } from '../ipc/tauri'
 import { useProfiles } from '../state/profiles'
+import { BuildSettings } from '../modals/BuildSettings'
 import type { LobbyMode } from '../state/lobbyMode'
 import { playMode } from '../lib/lobbyPlay'
 
@@ -60,6 +61,7 @@ function LobbyBackdrop({ on }: { on: boolean }) {
 }
 
 export function Play({ on }: { on: boolean }) {
+  const [buildOpen, setBuildOpen] = useState(false)
   const t = useT()
   const profiles = useProfiles((s) => s.profiles)
   const wp = useWallpaper()
@@ -143,7 +145,6 @@ export function Play({ on }: { on: boolean }) {
   
   const warmTarget = on && sel ? sel.name : null
   useEffect(() => scheduleLaunchWarm(warmTarget, launchInProgress), [warmTarget])
-  const packUpdate = null
   const cardKind = mode ? mode.kind : null
   const btn = playButtonState({ modeKind: mode ? mode.kind : null, selected: sel ? sel.name : null, running, prelaunch })
   const selHours = sel ? hoursOf(sel.name) : null
@@ -168,7 +169,9 @@ export function Play({ on }: { on: boolean }) {
     ) : null
 
   return (
-    <section className={'screen lobby' + (on ? ' on' : '')} id="s-play">
+    <>
+      <BuildSettings open={buildOpen} profile={sel?.name || profiles[0]?.name || ''} onClose={() => setBuildOpen(false)} />
+      <section className={'screen lobby' + (on ? ' on' : '')} id="s-play">
       <div className="hero-live-wrap lobby-wrap">
       <div
         className="hero-live"
@@ -209,7 +212,17 @@ export function Play({ on }: { on: boolean }) {
           {}
           <div className="lobby-mode">
             {}
-            <span className={'lobby-mode-card' + (cardKind ? ' kind-' + cardKind : ' empty')}>
+            <span
+              className={'lobby-mode-card' + (cardKind ? ' kind-' + cardKind : ' empty')}
+              role="button"
+              tabIndex={0}
+              style={{ cursor: 'pointer' }}
+              onClick={() => setBuildOpen(true)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') setBuildOpen(true)
+              }}
+              title={t('Настройки сборки')}
+            >
               <span className="lobby-mode-art">
                 <img className="lobby-mode-photo" src="/bg/epoch-card.png" alt="" />
               </span>
@@ -219,14 +232,6 @@ export function Play({ on }: { on: boolean }) {
                 </span>
                 <b>Epoch: Continuum II</b>
                 {modeMeta ? <span className="meta">{modeMeta}</span> : null}
-                {packUpdate ? (
-                  <span className="meta" id="lobbyPackUpdate">
-                    <span className="hero-num">
-                      <Icon id="i-download" />
-                      {t('Доступно обновление сборки')}
-                    </span>
-                  </span>
-                ) : null}
               </span>
             </span>
           </div>
@@ -397,6 +402,7 @@ export function Play({ on }: { on: boolean }) {
         </div>
       </div>
 
-    </section>
+      </section>
+    </>
   )
 }
