@@ -12,6 +12,8 @@ import { ClassicHome, Play, Settings, Skins, preloadScreens } from './screens/re
 const ClassicSidebar = lazy(() => import('./components/ClassicSidebar').then((m) => ({ default: m.ClassicSidebar })))
 import { gameStepPending, hasGameAccount, useFirstRun } from './state/firstRun'
 import { UpdateBanner } from './components/UpdateBanner'
+import { PackBanner } from './components/PackBanner'
+import { usePackInstall } from './state/packInstall'
 import {
   AccountAddModal,
   ConfirmModal,
@@ -141,6 +143,7 @@ export function App() {
   useEffect(() => {
     
     
+    void usePackInstall.getState().check(true)
     void frontendReady().then((mode) => {
       
       if (mode?.emergency) void import('./lib/emergencyMode').then((m) => m.enterEmergencyMode())
@@ -447,6 +450,7 @@ export function App() {
       <div className="window" id="win">
         <Titlebar />
         <UpdateBanner />
+        <PackBanner />
 
         <Login on={!logged} />
 

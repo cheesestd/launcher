@@ -46,6 +46,7 @@ import { autostartOn, setAutostart } from '../lib/autostart'
 import { Slider } from '../components/Slider'
 import { Select } from '../components/Select'
 import { t, useT } from '../i18n'
+import { usePackInstall } from '../state/packInstall'
 import { LangPicker } from '../components/LangPicker'
 import { readPref, writePref } from '../lib/prefs'
 import { musicAutostartOn, setMusicAutostart } from '../state/music'
@@ -137,6 +138,10 @@ const LOG_HIDE_NICK_PREF = 'm-log-hide-nick'
 
 export function Settings({ on }: { on: boolean }) {
   const t = useT()
+  const packStatus = usePackInstall((s) => s.status)
+  const packUpdate = usePackInstall((s) => s.update)
+  const packVerify = usePackInstall((s) => s.verify)
+  const packReinstall = usePackInstall((s) => s.reinstall)
   const [sec, setSecState] = useState<SecId>(initialSec)
   const [query, setQuery] = useState('')
   const memProfiles = useProfiles((s) => s.profiles)
@@ -608,6 +613,32 @@ export function Settings({ on }: { on: boolean }) {
         ) : null}
       </Group>
 
+      <Group title={t('Сборка')}>
+        <Row
+          title={t('Версия сборки')}
+          hint={
+            packStatus
+              ? t('Установлена {local}, на сервере {remote}', {
+                  local: packStatus.local_version || '—',
+                  remote: packStatus.version || '—',
+                })
+              : t('Ещё не проверяли')
+          }
+          keys="сборка версия обновление проверить файлы переустановить"
+        >
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button className="btn sm secondary" onClick={() => void packVerify()}>
+              {t('Проверить файлы')}
+            </button>
+            <button className="btn sm secondary" onClick={() => void packReinstall()}>
+              {t('Переустановить')}
+            </button>
+            <button className="btn sm primary" onClick={() => void packUpdate()}>
+              {t('Обновить')}
+            </button>
+          </div>
+        </Row>
+      </Group>
       <Group title={t('Во время игры')}>
         {}
         <Row

@@ -10,6 +10,43 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use crate::{data_dir, find_java, game_root, installed_versions, slots};
 
 const OLD_LOG_DAYS: u32 = 14;
+
+/// Свободное место рядом с папкой. None, если определить не удалось.
+pub fn free_bytes(dir: &Path) -> Option<u64> {
+    let mut probe = dir.to_path_buf();
+    for _ in 0..8 {
+        if probe.exists() {
+            break;
+        }
+        match probe.parent() {
+            Some(parent) if parent != probe => probe = parent.to_path_buf(),
+            _ => break,
+        }
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        let wide: Vec<u16> = probe
+            .as_os_str()
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+        let mut free = 0u64;
+        let ok = unsafe {
+            windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(
+                wide.as_ptr(),
+                &mut free,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        };
+        if ok != 0 {
+            return Some(free);
+        }
+    }
+    let _ = probe;
+    None
+}
 const LOG_DIRS: [&str; 2] = ["logs", "crash-reports"];
 const OWN_DIRS: [&str; 3] = ["versions", "profiles", "objects"];
 const SHARED_DIRS: [&str; 4] = ["mods", "resourcepacks", "shaderpacks", "datapacks"];

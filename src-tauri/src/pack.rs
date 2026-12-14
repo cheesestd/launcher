@@ -3,8 +3,8 @@ use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 use tauri::AppHandle;
 
 use crate::install;
@@ -24,6 +24,33 @@ const PROTECTED_FILES: [&str; 7] = [
     "realms_persistent.json",
 ];
 const WORKERS: usize = 6;
+const CANCEL_TEXT: &str = "Загрузка сборки отменена";
+
+fn control() -> &'static (AtomicBool, AtomicBool) {
+    static CONTROL: OnceLock<(AtomicBool, AtomicBool)> = OnceLock::new();
+    CONTROL.get_or_init(|| (AtomicBool::new(false), AtomicBool::new(false)))
+}
+
+pub fn cancel() {
+    control().0.store(true, Ordering::Relaxed)
+}
+
+pub fn pause(on: bool) {
+    control().1.store(on, Ordering::Relaxed)
+}
+
+fn busy() -> &'static AtomicBool {
+    static BUSY: OnceLock<AtomicBool> = OnceLock::new();
+    BUSY.get_or_init(|| AtomicBool::new(false))
+}
+
+fn cancelled() -> bool {
+    control().0.load(Ordering::Relaxed)
+}
+
+fn paused() -> bool {
+    control().1.load(Ordering::Relaxed)
+}
 
 #[derive(Serialize, Deserialize, Default, Clone)]
 struct State {
@@ -31,6 +58,18 @@ struct State {
     version: String,
     #[serde(default)]
     files: HashMap<String, String>,
+}
+
+#[derive(Serialize, Clone, Default)]
+pub struct PackStatus {
+    pub version: String,
+    pub local_version: String,
+    pub update: bool,
+    pub files: u64,
+    pub total_bytes: u64,
+    pub missing_files: u64,
+    pub missing_bytes: u64,
+    pub free_bytes: u64,
 }
 
 pub fn game_dir(root: &Path) -> PathBuf {
@@ -56,6 +95,10 @@ fn write_state(dir: &Path, state: &State) -> Result<(), String> {
         .map_err(|e| format!("Не сохранить состояние сборки: {e}"))
 }
 
+pub fn local_version(root: &Path) -> String {
+    read_state(&game_dir(root)).version
+}
+
 fn hash_file(path: &Path) -> Result<String, String> {
     use std::io::Read;
     let file = fs::File::open(path).map_err(|e| format!("Не прочитать {}: {e}", path.display()))?;
@@ -76,6 +119,314 @@ fn hash_file(path: &Path) -> Result<String, String> {
 
 fn local_path(dir: &Path, path: &str) -> PathBuf {
     dir.join(path.replace('/', std::path::MAIN_SEPARATOR_STR))
+}
+
+struct Plan {
+    version: String,
+    base: String,
+    wanted: HashMap<String, String>,
+    queue: Vec<(String, u64, String)>,
+    total_bytes: u64,
+    total_all: u64,
+    files_all: u64,
+}
+
+async fn plan(client: &reqwest::Client, dir: &Path) -> Result<Plan, String> {
+    let latest = install::http_json(client, &format!("{CDN}/{PACK_ID}/latest.json")).await?;
+    let version = latest
+        .get("version")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    if version.is_empty() {
+        return Err("В latest.json нет версии сборки".into());
+    }
+    let manifest =
+        install::http_json(client, &format!("{CDN}/{PACK_ID}/{version}/manifest.json")).await?;
+    let files = manifest
+        .get("files")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    if files.is_empty() {
+        return Err(format!("Манифест сборки {version} пуст"));
+    }
+
+    let state = read_state(dir);
+    let mut wanted: HashMap<String, String> = HashMap::new();
+    let mut queue: Vec<(String, u64, String)> = vec![];
+    let mut total_all = 0u64;
+    for file in &files {
+        let (Some(path), Some(sha)) = (
+            file.get("path").and_then(|v| v.as_str()),
+            file.get("sha256").and_then(|v| v.as_str()),
+        ) else {
+            continue;
+        };
+        let size = file.get("size").and_then(|v| v.as_u64()).unwrap_or(0);
+        total_all += size;
+        wanted.insert(path.to_string(), sha.to_string());
+        let dest = local_path(dir, path);
+        let same = state.files.get(path).map(String::as_str) == Some(sha)
+            && fs::metadata(&dest).map(|m| m.len() == size).unwrap_or(false);
+        if !same {
+            queue.push((path.to_string(), size, sha.to_string()));
+        }
+    }
+    let total_bytes = queue.iter().map(|(_, size, _)| *size).sum();
+    Ok(Plan {
+        base: format!("{CDN}/{PACK_ID}/{version}"),
+        version,
+        wanted,
+        queue,
+        total_bytes,
+        total_all,
+        files_all: files.len() as u64,
+    })
+}
+
+/// Сравнивает локальную сборку с CDN, ничего не скачивая.
+pub async fn check(root: &Path) -> Result<PackStatus, String> {
+    let dir = game_dir(root);
+    let client = install::client()?;
+    let plan = plan(&client, &dir).await?;
+    let state = read_state(&dir);
+    Ok(PackStatus {
+        update: state.version != plan.version || !plan.queue.is_empty(),
+        version: plan.version,
+        local_version: state.version,
+        files: plan.files_all,
+        total_bytes: plan.total_all,
+        missing_files: plan.queue.len() as u64,
+        missing_bytes: plan.total_bytes,
+        free_bytes: crate::files::free_bytes(&dir).unwrap_or(0),
+    })
+}
+
+/// Полная сверка sha256 всех файлов сборки.
+pub async fn verify(app: Option<&AppHandle>, root: &Path) -> Result<Vec<String>, String> {
+    let dir = game_dir(root);
+    let client = install::client()?;
+    let plan = plan(&client, &dir).await?;
+    let total = plan.files_all.max(1);
+    let mut broken = vec![];
+    let mut index = 0u64;
+    for (path, want) in &plan.wanted {
+        if cancelled() {
+            return Err(CANCEL_TEXT.into());
+        }
+        index += 1;
+        if index % 20 == 0 {
+            let pct = 88 + (index * 10 / total).min(10) as u32;
+            install::say(
+                app,
+                "pack",
+                pct.min(99),
+                &format!("Проверяем файлы: {index} из {total}"),
+            );
+        }
+        let dest = local_path(&dir, path);
+        if !dest.is_file() {
+            broken.push(path.clone());
+            continue;
+        }
+        match hash_file(&dest) {
+            Ok(got) if &got == want => {}
+            _ => broken.push(path.clone()),
+        }
+    }
+    install::say(app, "pack", 99, "Сверка файлов закончена");
+    Ok(broken)
+}
+
+/// Удаляет управляемые файлы сборки, сохраняя миры, скриншоты и личные настройки.
+fn wipe(dir: &Path) -> Result<(), String> {
+    let state = read_state(dir);
+    for path in state.files.keys() {
+        let dest = local_path(dir, path);
+        if dest.is_file() {
+            let _ = fs::remove_file(&dest);
+        }
+    }
+    let _ = fs::remove_file(dir.join(STATE_FILE));
+    Ok(())
+}
+
+pub async fn reinstall(app: Option<&AppHandle>, root: &Path) -> Result<String, String> {
+    let dir = game_dir(root);
+    fs::create_dir_all(&dir).map_err(|e| format!("Не создать {}: {e}", dir.display()))?;
+    install::say(app, "pack", 88, "Готовим переустановку сборки…");
+    wipe(&dir)?;
+    sync(app, root).await
+}
+
+/// Скачивает отличия и удаляет лишнее. Уважает паузу и отмену.
+async fn sync_inner(app: Option<&AppHandle>, root: &Path) -> Result<String, String> {
+    let dir = game_dir(root);
+    fs::create_dir_all(&dir).map_err(|e| format!("Не создать {}: {e}", dir.display()))?;
+    control().0.store(false, Ordering::Relaxed);
+    control().1.store(false, Ordering::Relaxed);
+    let client = install::client()?;
+    install::say(app, "pack", 88, "Смотрим версию сборки…");
+
+    let plan = plan(&client, &dir).await?;
+    let Plan {
+        version,
+        base,
+        wanted,
+        queue,
+        total_bytes: total,
+        ..
+    } = plan;
+    let state = read_state(&dir);
+
+    if let Some(free) = crate::files::free_bytes(&dir) {
+        if total > 0 && total + 64 * 1024 * 1024 > free {
+            return Err(format!(
+                "Мало места на диске: нужно {} МБ, свободно {} МБ",
+                (total + 64 * 1024 * 1024) / 1_048_576,
+                free / 1_048_576
+            ));
+        }
+    }
+
+    let done = Arc::new(AtomicU64::new(0));
+    let done_files = Arc::new(AtomicUsize::new(0));
+    let shown = Arc::new(AtomicU64::new(0));
+    let checked = Arc::new(Mutex::new(State {
+        version: version.clone(),
+        files: state.files.clone(),
+    }));
+    let saved_at = Arc::new(AtomicU64::new(0));
+    let count = queue.len();
+    let files_total = queue.len();
+    if count > 0 {
+        install::say(
+            app,
+            "pack",
+            89,
+            &format!("Обновляем сборку: {count} файлов, {} МБ…", total / 1_048_576),
+        );
+        let queue = Arc::new(Mutex::new(queue.into_iter()));
+        let error: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
+        let mut workers = vec![];
+        for _ in 0..WORKERS.min(count.max(1)) {
+            let queue = queue.clone();
+            let client = client.clone();
+            let done = done.clone();
+            let done_files = done_files.clone();
+            let shown = shown.clone();
+            let checked = checked.clone();
+            let saved_at = saved_at.clone();
+            let error = error.clone();
+            let app = app.cloned();
+            let base = base.clone();
+            let dir = dir.clone();
+            workers.push(tauri::async_runtime::spawn(async move {
+                loop {
+                    if error.lock().map(|e| e.is_some()).unwrap_or(true) {
+                        return;
+                    }
+                    while paused() {
+                        if cancelled() {
+                            if let Ok(mut slot) = error.lock() {
+                                if slot.is_none() {
+                                    *slot = Some(CANCEL_TEXT.into());
+                                }
+                            }
+                            return;
+                        }
+                        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+                    }
+                    if cancelled() {
+                        if let Ok(mut slot) = error.lock() {
+                            if slot.is_none() {
+                                *slot = Some(CANCEL_TEXT.into());
+                            }
+                        }
+                        return;
+                    }
+                    let item = queue.lock().ok().and_then(|mut q| q.next());
+                    let Some((path, size, sha)) = item else {
+                        return;
+                    };
+                    let url = format!("{base}/{path}");
+                    let dest = local_path(&dir, &path);
+                    if let Err(e) = download(&client, &url, &dest, size, &sha).await {
+                        if let Ok(mut slot) = error.lock() {
+                            if slot.is_none() {
+                                *slot = Some(e);
+                            }
+                        }
+                        return;
+                    }
+                    if let Ok(mut st) = checked.lock() {
+                        st.files.insert(path.clone(), sha.clone());
+                    }
+                    let now = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_millis() as u64)
+                        .unwrap_or(0);
+                    if now.saturating_sub(saved_at.load(Ordering::Relaxed)) > 3000 {
+                        saved_at.store(now, Ordering::Relaxed);
+                        if let Ok(st) = checked.lock() {
+                            let _ = write_state(&dir, &st);
+                        }
+                    }
+                    let at = done.fetch_add(size, Ordering::Relaxed) + size;
+                    let files = done_files.fetch_add(1, Ordering::Relaxed) + 1;
+                    let before = shown.load(Ordering::Relaxed);
+                    if at < total && at.saturating_sub(before) < 8 * 1024 * 1024 {
+                        continue;
+                    }
+                    shown.store(at, Ordering::Relaxed);
+                    let pct = 89 + ((total.max(1) as f64).min(at as f64) * 10.0 / total.max(1) as f64) as u32;
+                    install::say(
+                        app.as_ref(),
+                        "pack",
+                        pct.min(99),
+                        &format!(
+                            "Сборка: {} из {} файлов · {} из {} МБ",
+                            files,
+                            files_total,
+                            at / 1_048_576,
+                            total / 1_048_576
+                        ),
+                    );
+                }
+            }));
+        }
+        for worker in workers {
+            let _ = worker.await;
+        }
+        if let Some(e) = error.lock().ok().and_then(|e| e.clone()) {
+            return Err(e);
+        }
+    }
+
+    let mut extra = vec![];
+    let wanted_set: HashSet<String> = wanted.keys().cloned().collect();
+    collect_extra(&dir, &dir, &wanted_set, &mut extra);
+    for path in extra {
+        if path.is_dir() {
+            let _ = fs::remove_dir_all(&path);
+        } else {
+            let _ = fs::remove_file(&path);
+        }
+    }
+
+    let mut final_state = checked
+        .lock()
+        .map(|st| st.clone())
+        .unwrap_or_else(|_| State::default());
+    final_state.version = version.clone();
+    for (path, sha) in wanted {
+        final_state.files.insert(path, sha);
+    }
+    final_state.files.retain(|path, _| wanted_set.contains(path));
+    write_state(&dir, &final_state)?;
+    install::say(app, "pack", 99, &format!("Сборка {version} готова"));
+    Ok(version)
 }
 
 async fn try_download(
@@ -183,162 +534,12 @@ fn collect_extra(base: &Path, dir: &Path, wanted: &HashSet<String>, out: &mut Ve
     }
 }
 
-/// Сверяет папку сборки с манифестом: докачивает изменённое, убирает лишнее.
+/// Единая точка входа: не даёт запустить две загрузки одновременно.
 pub async fn sync(app: Option<&AppHandle>, root: &Path) -> Result<String, String> {
-    let dir = game_dir(root);
-    fs::create_dir_all(&dir).map_err(|e| format!("Не создать {}: {e}", dir.display()))?;
-    let client = install::client()?;
-    install::say(app, "pack", 88, "Смотрим версию сборки…");
-
-    let latest = install::http_json(&client, &format!("{CDN}/{PACK_ID}/latest.json")).await?;
-    let version = latest
-        .get("version")
-        .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .to_string();
-    if version.is_empty() {
-        return Err("В latest.json нет версии сборки".into());
+    if busy().swap(true, Ordering::Relaxed) {
+        return Err("Загрузка сборки уже идёт".into());
     }
-    let manifest =
-        install::http_json(&client, &format!("{CDN}/{PACK_ID}/{version}/manifest.json")).await?;
-    let files = manifest
-        .get("files")
-        .and_then(|v| v.as_array())
-        .cloned()
-        .unwrap_or_default();
-    if files.is_empty() {
-        return Err(format!("Манифест сборки {version} пуст"));
-    }
-
-    let state = read_state(&dir);
-    let base = format!("{CDN}/{PACK_ID}/{version}");
-    let mut wanted: HashMap<String, String> = HashMap::new();
-    let mut queue: Vec<(String, u64, String)> = vec![];
-    for file in &files {
-        let (Some(path), Some(sha)) = (
-            file.get("path").and_then(|v| v.as_str()),
-            file.get("sha256").and_then(|v| v.as_str()),
-        ) else {
-            continue;
-        };
-        let size = file.get("size").and_then(|v| v.as_u64()).unwrap_or(0);
-        wanted.insert(path.to_string(), sha.to_string());
-        let dest = local_path(&dir, path);
-        let same = state.files.get(path).map(String::as_str) == Some(sha)
-            && fs::metadata(&dest).map(|m| m.len() == size).unwrap_or(false);
-        if !same {
-            queue.push((path.to_string(), size, sha.to_string()));
-        }
-    }
-
-    let total: u64 = queue.iter().map(|(_, size, _)| *size).sum();
-    let done = Arc::new(AtomicU64::new(0));
-    let shown = Arc::new(AtomicU64::new(0));
-    let checked = Arc::new(std::sync::Mutex::new(State {
-        version: version.clone(),
-        files: state.files.clone(),
-    }));
-    let saved_at = Arc::new(AtomicU64::new(0));
-    let count = queue.len();
-    if count > 0 {
-        install::say(
-            app,
-            "pack",
-            89,
-            &format!("Обновляем сборку: {count} файлов, {} МБ…", total / 1_048_576),
-        );
-        let queue = Arc::new(std::sync::Mutex::new(queue.into_iter()));
-        let error: Arc<std::sync::Mutex<Option<String>>> = Arc::new(std::sync::Mutex::new(None));
-        let mut workers = vec![];
-        for _ in 0..WORKERS.min(count.max(1)) {
-            let queue = queue.clone();
-            let client = client.clone();
-            let done = done.clone();
-            let shown = shown.clone();
-            let checked = checked.clone();
-            let saved_at = saved_at.clone();
-            let error = error.clone();
-            let app = app.cloned();
-            let base = base.clone();
-            let dir = dir.clone();
-            workers.push(tauri::async_runtime::spawn(async move {
-                loop {
-                    if error.lock().map(|e| e.is_some()).unwrap_or(true) {
-                        return;
-                    }
-                    let item = queue.lock().ok().and_then(|mut q| q.next());
-                    let Some((path, size, sha)) = item else {
-                        return;
-                    };
-                    let url = format!("{base}/{path}");
-                    let dest = local_path(&dir, &path);
-                    if let Err(e) = download(&client, &url, &dest, size, &sha).await {
-                        if let Ok(mut slot) = error.lock() {
-                            if slot.is_none() {
-                                *slot = Some(e);
-                            }
-                        }
-                        return;
-                    }
-                    if let Ok(mut st) = checked.lock() {
-                        st.files.insert(path.clone(), sha.clone());
-                    }
-                    let now = std::time::SystemTime::now()
-                        .duration_since(std::time::UNIX_EPOCH)
-                        .map(|d| d.as_millis() as u64)
-                        .unwrap_or(0);
-                    if now.saturating_sub(saved_at.load(Ordering::Relaxed)) > 3000 {
-                        saved_at.store(now, Ordering::Relaxed);
-                        if let Ok(st) = checked.lock() {
-                            let _ = write_state(&dir, &st);
-                        }
-                    }
-                    let at = done.fetch_add(size, Ordering::Relaxed) + size;
-                    let before = shown.load(Ordering::Relaxed);
-                    if at < total && at.saturating_sub(before) < 8 * 1024 * 1024 {
-                        continue;
-                    }
-                    shown.store(at, Ordering::Relaxed);
-                    let pct = 89 + ((total.max(1) as f64).min(at as f64) * 10.0 / total.max(1) as f64) as u32;
-                    install::say(
-                        app.as_ref(),
-                        "pack",
-                        pct.min(99),
-                        &format!("Сборка: скачано {} МБ из {} МБ", at / 1_048_576, total / 1_048_576),
-                    );
-                }
-            }));
-        }
-        for worker in workers {
-            let _ = worker.await;
-        }
-        if let Some(e) = error.lock().ok().and_then(|e| e.clone()) {
-            return Err(e);
-        }
-    }
-
-    let mut extra = vec![];
-    let wanted_set: HashSet<String> = wanted.keys().cloned().collect();
-    collect_extra(&dir, &dir, &wanted_set, &mut extra);
-    for path in extra {
-        if path.is_dir() {
-            let _ = fs::remove_dir_all(&path);
-        } else {
-            let _ = fs::remove_file(&path);
-        }
-    }
-
-    // Итоговое состояние: всё, что уже проверено, плюс файлы, которые не пришлось трогать.
-    let mut final_state = checked
-        .lock()
-        .map(|st| st.clone())
-        .unwrap_or_else(|_| State::default());
-    final_state.version = version.clone();
-    for (path, sha) in wanted {
-        final_state.files.insert(path, sha);
-    }
-    final_state.files.retain(|path, _| wanted_set.contains(path));
-    write_state(&dir, &final_state)?;
-    install::say(app, "pack", 99, &format!("Сборка {version} готова"));
-    Ok(version)
+    let out = sync_inner(app, root).await;
+    busy().store(false, Ordering::Relaxed);
+    out
 }

@@ -1741,3 +1741,21 @@ export interface HorizonModsState {
 export const horizonModsState = (profile: string) => invoke<HorizonModsState>('horizon_mods_state', { profile })
 export const horizonModInstall = (profile: string, id: string) => invoke<HorizonModsState>('horizon_mod_install', { profile, id })
 export const horizonModRemove = (profile: string, id: string) => invoke<HorizonModsState>('horizon_mod_remove', { profile, id })
+
+export interface PackStatus {
+  version: string
+  local_version: string
+  update: boolean
+  files: number
+  total_bytes: number
+  missing_files: number
+  missing_bytes: number
+  free_bytes: number
+}
+
+export const packStatus = () => invoke<PackStatus>('pack_status')
+export const packUpdate = () => invoke<string>('pack_update')
+export const packVerify = () => invoke<{ broken: string[]; count: number }>('pack_verify')
+export const packReinstall = () => invoke<string>('pack_reinstall')
+export const packPause = (on: boolean) => invoke<void>('pack_pause', { on })
+export const packCancel = () => invoke<void>('cancel_launch')

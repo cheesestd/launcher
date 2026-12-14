@@ -1335,6 +1335,7 @@ fn stop_game(profile: Option<String>) -> Result<(), String> {
 
 #[tauri::command]
 fn cancel_launch() -> Result<(), String> {
+    pack::cancel();
     Ok(())
 }
 
@@ -1468,6 +1469,32 @@ async fn quick_play(
         world.as_deref(),
     )
     .await
+}
+
+#[tauri::command]
+async fn pack_status() -> Result<pack::PackStatus, String> {
+    pack::check(&game_root()).await
+}
+
+#[tauri::command]
+async fn pack_update(app: AppHandle) -> Result<String, String> {
+    pack::sync(Some(&app), &game_root()).await
+}
+
+#[tauri::command]
+async fn pack_verify(app: AppHandle) -> Result<Value, String> {
+    let broken = pack::verify(Some(&app), &game_root()).await?;
+    Ok(json!({ "broken": broken, "count": broken.len() }))
+}
+
+#[tauri::command]
+async fn pack_reinstall(app: AppHandle) -> Result<String, String> {
+    pack::reinstall(Some(&app), &game_root()).await
+}
+
+#[tauri::command]
+fn pack_pause(on: bool) {
+    pack::pause(on)
 }
 
 #[tauri::command]
@@ -1838,6 +1865,11 @@ pub fn run() {
             launch_game,
             quick_play,
             pack_info,
+            pack_status,
+            pack_update,
+            pack_verify,
+            pack_reinstall,
+            pack_pause,
             warm_launch,
             epoch_api
         ])
