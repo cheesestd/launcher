@@ -1791,12 +1791,9 @@ export const packVerify = () => invoke<{ broken: string[]; count: number }>('pac
 export const packReinstall = () => invoke<string>('pack_reinstall')
 export const packPause = (on: boolean) => invoke<void>('pack_pause', { on })
 export const packCancel = () => invoke<void>('cancel_launch')
-export interface BuildFile {
-  name: string
-  dir: boolean
-  size: number
-}
-
-export const listBuildFiles = (profile: string) => invoke<BuildFile[]>('list_build_files', { profile })
-export const revealBuildFile = (profile: string, name: string) =>
-  invoke<void>('reveal_build_file', { profile, name })
+export const listBuildFiles = (profile: string, path = '') =>
+  invoke<BuildFile[]>('list_build_files', { profile, path })
+export const revealBuildFile = (profile: string, path: string) =>
+  invoke<void>('reveal_build_file', { profile, name: path })
+export const deleteBuildFile = (profile: string, path: string) =>
+  invoke<void>('delete_build_file', { profile, path })

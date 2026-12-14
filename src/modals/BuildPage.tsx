@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Icon } from '../components/Icon'
+import { FilesTab } from '../components/build/FilesTab'
 import { BuildIcon } from '../components/playhub/BuildIcon'
 import { Slider } from '../components/Slider'
 import { Toggle } from '../components/SetKit'
 import {
   convertFileSrc,
   defaultJava,
-  listBuildFiles,
   listLogs,
   listScreenshots,
   loadProfileSettings,
@@ -17,18 +17,20 @@ import {
   packVerify,
   pickJavaPath,
   readLog,
-  revealBuildFile,
   saveProfileSettings,
   setProfileRam,
-  type BuildFile,
+  shareLog,
   type LogFile,
   type PackStatus,
   type ProfileSettings,
   type ScreenshotFile,
 } from '../ipc/commands'
 import { listContent, toggleContent, type ContentFile } from '../ipc/commands'
+import { copyText } from '../lib/clipboard'
 import { realLaunch } from '../lib/launch'
-import { forgetSentTelemetry, sendLogReport, setTelemetryEnabled, telemetryEnabled } from '../lib/telemetry'
+import { forgetSentTelemetry, setTelemetryEnabled, telemetryEnabled } from '../lib/telemetry'
+import { listenGameLog } from '../ipc/events'
+import type { UnlistenFn } from '../ipc/tauri'
 import { usePackInstall } from '../state/packInstall'
 import { showToast } from '../state/ui'
 import { t, tx } from '../i18n'
@@ -59,7 +61,6 @@ export function BuildPage({ open, profile, onClose }: { open: boolean; profile: 
   const [javaVersion, setJavaVersion] = useState('')
   const [content, setContent] = useState<ContentFile[]>([])
   const [logs, setLogs] = useState<LogFile[]>([])
-  const [files, setFiles] = useState<BuildFile[]>([])
   const [shots, setShots] = useState<ScreenshotFile[]>([])
   const [logText, setLogText] = useState('')
   const [gameDir, setGameDir] = useState('')
@@ -68,6 +69,10 @@ export function BuildPage({ open, profile, onClose }: { open: boolean; profile: 
   const [query, setQuery] = useState('')
   const [onlyEnabled, setOnlyEnabled] = useState(false)
   const [counts, setCounts] = useState<Record<string, number>>({})
+  const [logView, setLogView] = useState<'live' | 'files'>('files')
+  const [live, setLive] = useState<string[]>([])
+  const [logFile, setLogFile] = useState('')
+  const [sharing, setSharing] = useState(false)
 
   const status: PackStatus | null = usePackInstall((s) => s.status)
   const updatePack = usePackInstall((s) => s.update)
@@ -105,6 +110,24 @@ export function BuildPage({ open, profile, onClose }: { open: boolean; profile: 
   }, [open, profile])
 
   useEffect(() => {
+    if (!open) return
+    let off: UnlistenFn | null = null
+    void listenGameLog((lines) => setLive((prev) => [...prev, ...lines].slice(-600))).then((u) => {
+      off = u
+    })
+    return () => {
+      if (off) off()
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (!logFile) return
+    void readLog(profile, logFile)
+      .then(setLogText)
+      .catch(() => setLogText(''))
+  }, [logFile, profile])
+
+  useEffect(() => {
     if (!open || tab !== 'content') return
     void listContent(profile, kind)
       .then(setContent)
@@ -115,7 +138,6 @@ export function BuildPage({ open, profile, onClose }: { open: boolean; profile: 
     if (!open) return
     if (tab === 'logs') void listLogs(profile).then(setLogs).catch(() => setLogs([]))
     if (tab === 'shots') void listScreenshots(profile).then(setShots).catch(() => setShots([]))
-    if (tab === 'files') void listBuildFiles(profile).then(setFiles).catch(() => setFiles([]))
   }, [open, profile, tab])
 
   if (!open) return null
@@ -349,78 +371,111 @@ export function BuildPage({ open, profile, onClose }: { open: boolean; profile: 
             ) : null}
 
             {tab === 'logs' ? (
+          <>
+            <div className="segs" style={{ marginBottom: 10, width: 'auto' }}>
+              <button
+                className={'seg' + (logView === 'live' ? ' on' : '')}
+                style={{ height: 32, fontSize: 12.5 }}
+                onClick={() => setLogView('live')}
+              >
+                <Icon id="i-list" /> {t('Консоль')}
+                {live.length ? <span className="log-live-dot" /> : null}
+              </button>
+              <button
+                className={'seg' + (logView === 'files' ? ' on' : '')}
+                style={{ height: 32, fontSize: 12.5 }}
+                onClick={() => setLogView('files')}
+              >
+                <Icon id="i-book" /> {t('Файлы')}
+              </button>
+            </div>
+
+            {logView === 'live' ? (
               <>
-                <div className="bpg-tools">
-                  <button className="btn sm ghost" onClick={() => void openProfileFolder(profile).catch(() => undefined)}>
-                    {t('Открыть папку')}
+                <pre className="host-console" style={{ height: 300, margin: 0 }}>
+                  {live.length ? (
+                    live.map((line, i) => <div key={i}>{line}</div>)
+                  ) : (
+                    <div className="faint-note">{t('Запусти игру — вывод появится здесь')}</div>
+                  )}
+                </pre>
+                <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                  <button className="btn sm secondary" style={{ flex: 1 }} onClick={() => setLive([])}>
+                    <Icon id="i-trash" /> {t('Очистить')}
                   </button>
                   <button
                     className="btn sm secondary"
-                    disabled={!logText}
-                    onClick={() => {
-                      sendLogReport(logText)
-                      showToast(t('Лог отправлен'))
-                    }}
+                    style={{ flex: 1 }}
+                    onClick={() =>
+                      void copyText(live.join('\n')).then((ok) =>
+                        showToast(ok ? t('Консоль скопирована') : t('Не удалось скопировать консоль')),
+                      )
+                    }
                   >
-                    {t('Отправить лог')}
+                    <Icon id="i-copy" /> {t('Скопировать')}
                   </button>
                 </div>
-                <div className="bpg-list">
-                  {logs.map((log) => (
-                    <div key={log.name} className="bpg-row">
-                      <button
-                        className="bpg-row-main bpg-row-plain"
-                        onClick={() =>
-                          void readLog(profile, log.name)
-                            .then(setLogText)
-                            .catch((e) => showToast(tx(e), 'error'))
-                        }
-                      >
-                        <span className="bpg-title">
-                          <b>{log.name}</b>
-                        </span>
-                        <span className="bpg-ver">
-                          <small>{mb(log.size)}</small>
-                        </span>
-                      </button>
-                    </div>
-                  ))}
-                  {!logs.length ? <div className="bpg-none">{t('Логов пока нет')}</div> : null}
-                </div>
-                {logText ? <pre className="inst-log">{logText}</pre> : null}
               </>
-            ) : null}
-
-            {tab === 'files' ? (
+            ) : (
               <>
                 <div className="bpg-tools">
                   <button className="btn sm ghost" onClick={() => void openProfileFolder(profile).catch(() => undefined)}>
-                    {t('Открыть папку')}
+                    <Icon id="i-ext" /> {t('Открыть папку')}
                   </button>
                 </div>
-                <div className="bpg-list">
-                  {files.map((file) => (
-                    <div key={file.name} className="bpg-row">
+                {logs.length ? (
+                  <div className="log-files">
+                    {logs.map((log) => (
                       <button
-                        className="bpg-row-main bpg-row-plain"
-                        onClick={() => void revealBuildFile(profile, file.name).catch((e: unknown) => showToast(tx(e), 'error'))}
+                        key={log.name}
+                        className={'log-file-chip' + (log.name === logFile ? ' on' : '')}
+                        onClick={() => setLogFile(log.name)}
                       >
-                        <span className="bpg-title">
-                          <Icon id={file.dir ? 'i-folder' : 'i-box'} />
-                          <b>{file.name}</b>
-                        </span>
-                        <span className="bpg-ver">
-                          <small>{mb(file.size)}</small>
-                        </span>
+                        {log.name}
                       </button>
-                    </div>
-                  ))}
-                  {!files.length ? <div className="bpg-none">{t('Пусто')}</div> : null}
+                    ))}
+                  </div>
+                ) : null}
+                <pre className="inst-log">{logText || t('Выбери лог')}</pre>
+                <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                  <button
+                    className="btn sm secondary"
+                    style={{ flex: 1 }}
+                    disabled={!logText}
+                    onClick={() => {
+                      void copyText(logText)
+                      showToast(t('Лог скопирован'))
+                    }}
+                  >
+                    <Icon id="i-copy" /> {t('Скопировать')}
+                  </button>
+                  <button
+                    className="btn sm secondary"
+                    style={{ flex: 1 }}
+                    disabled={!logFile || sharing}
+                    onClick={() => {
+                      if (!logFile) return showToast(t('Нет лога для отправки'))
+                      setSharing(true)
+                      shareLog(profile, logFile)
+                        .then((url) => {
+                          void copyText(url)
+                          showToast(t('Ссылка на лог скопирована: {url}', { url }))
+                        })
+                        .catch((e) => showToast(tx(e), 'error'))
+                        .finally(() => setSharing(false))
+                    }}
+                  >
+                    <Icon id="i-link" /> {sharing ? t('Загружаем…') : t('Поделиться')}
+                  </button>
                 </div>
               </>
-            ) : null}
+            )}
+          </>
+        ) : null}
 
-            {tab === 'opts' ? (
+        {tab === 'files' ? <FilesTab profile={profile} active={tab === 'files'} /> : null}
+
+        {tab === 'opts' ? (
               <div className="bpg-opts">
                 <div className="bpg-sec-h">{t('Параметры')}</div>
                 <div className="bpg-opt-row">

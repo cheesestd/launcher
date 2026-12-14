@@ -1429,23 +1429,42 @@ fn path_size(path: &Path) -> u64 {
     total
 }
 
-#[tauri::command]
-fn list_build_files(profile: String) -> Value {
-    let (dir, _) = content_dir(&profile, "mod").unwrap_or((game_root(), "mods"));
+fn build_file_path(profile: &str, path: &str) -> Result<PathBuf, String> {
+    let (dir, _) = content_dir(profile, "mod").unwrap_or((game_root(), "mods"));
     let base = dir.parent().map(|p| p.to_path_buf()).unwrap_or_default();
+    let clean = path.replace('\\', "/");
+    if clean.starts_with('/') || clean.contains("..") {
+        return Err("Некорректный путь".into());
+    }
+    Ok(base.join(clean.replace('/', std::path::MAIN_SEPARATOR_STR)))
+}
+
+fn service_file(name: &str) -> bool {
+    matches!(name, ".epoch-pack.json" | "launcher_profiles.json") || name.starts_with(".epoch")
+}
+
+#[tauri::command]
+fn list_build_files(profile: String, path: Option<String>) -> Value {
+    let at = path.unwrap_or_default();
+    let Ok(dir) = build_file_path(&profile, &at) else {
+        return json!([]);
+    };
     let mut out = vec![];
-    if let Ok(entries) = fs::read_dir(&base) {
+    if let Ok(entries) = fs::read_dir(&dir) {
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().to_string();
-            if name.starts_with('.') {
-                continue;
-            }
             let meta = entry.metadata().ok();
             let is_dir = meta.as_ref().map(|m| m.is_dir()).unwrap_or(false);
             out.push(json!({
                 "name": name,
                 "dir": is_dir,
-                "size": path_size(&entry.path()),
+                "size": if is_dir { 0 } else { meta.as_ref().map(|m| m.len()).unwrap_or(0) },
+                "modified": meta
+                    .and_then(|m| m.modified().ok())
+                    .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0),
+                "service": !is_dir && service_file(&name),
             }));
         }
     }
@@ -1464,10 +1483,29 @@ fn list_build_files(profile: String) -> Value {
 }
 
 #[tauri::command]
+fn delete_build_file(profile: String, path: String) -> Result<(), String> {
+    let clean = path.replace('\\', "/");
+    let top = clean.split('/').next().unwrap_or("");
+    if matches!(top, "saves" | "screenshots" | "logs" | "backups" | "crash-reports") {
+        return Err("Эту папку лаунчер не удаляет".into());
+    }
+    if service_file(top) {
+        return Err("Служебный файл сборки".into());
+    }
+    let target = build_file_path(&profile, &clean)?;
+    if !target.exists() {
+        return Err("Файл не найден".into());
+    }
+    if target.is_dir() {
+        fs::remove_dir_all(&target).map_err(|e| e.to_string())
+    } else {
+        fs::remove_file(&target).map_err(|e| e.to_string())
+    }
+}
+
+#[tauri::command]
 fn reveal_build_file(profile: String, name: String) -> Result<(), String> {
-    let (dir, _) = content_dir(&profile, "mod").unwrap_or((game_root(), "mods"));
-    let base = dir.parent().map(|p| p.to_path_buf()).unwrap_or_default();
-    let target = base.join(name.trim_matches(['/', '\\']));
+    let target = build_file_path(&profile, &name)?;
     if !target.exists() {
         return Err("Файл не найден".into());
     }
@@ -1484,6 +1522,34 @@ fn reveal_build_file(profile: String, name: String) -> Result<(), String> {
         let _ = target;
         Err("Доступно только в Windows".into())
     }
+}
+
+#[tauri::command]
+async fn share_log(profile: String, name: String) -> Result<String, String> {
+    let (dir, _) = content_dir(&profile, "mod").unwrap_or((game_root(), "mods"));
+    let base = dir.parent().map(|p| p.join("logs")).unwrap_or_default();
+    let file = base.join(name.trim_matches(['/', '\\']));
+    let meta = fs::metadata(&file).map_err(|e| format!("Лог не найден: {e}"))?;
+    if meta.len() > 2 * 1024 * 1024 {
+        return Err("Лог больше 2 МБ".into());
+    }
+    let text = fs::read_to_string(&file).map_err(|e| format!("Не прочитать лог: {e}"))?;
+    let client = api_client();
+    let response = client
+        .post(api_url("/launcher/logs"))
+        .json(&json!({ "text": text, "profile": profile, "name": name }))
+        .send()
+        .await
+        .map_err(|e| format!("Нет связи с сервером: {e}"))?;
+    if !response.status().is_success() {
+        return Err(format!("Сервер ответил {}", response.status().as_u16()));
+    }
+    let value: Value = response.json().await.map_err(|e| e.to_string())?;
+    value
+        .get("url")
+        .and_then(|v| v.as_str())
+        .map(str::to_string)
+        .ok_or_else(|| "Сервер не вернул ссылку".to_string())
 }
 
 #[tauri::command]
@@ -2349,6 +2415,8 @@ pub fn run() {
             set_profile_ram,
             toggle_content,
             list_build_files,
+            delete_build_file,
+            share_log,
             reveal_build_file,
             list_screenshots,
             open_screenshots,

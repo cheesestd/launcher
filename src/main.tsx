@@ -25,6 +25,7 @@ import './styles/pixel/feedback.css'
 import './styles/pixel/gfx-presets.css'
 import './styles/pixel/shell.css'
 import './styles/pixel/build-page.css'
+import './styles/pixel/build-extras.css'
 import { App } from './App'
 import './styles/classic.css'
 
