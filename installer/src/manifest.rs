@@ -6,7 +6,7 @@ use url::{Host, Url};
                                                                                  
                                                                          
                                                                                                                      
-pub const PUBKEY: &str = "ZFc1MGNuVnpkR1ZrSUdOdmJXMWxiblE2SUcxcGJtbHphV2R1SUhCMVlteHBZeUJyWlhrNklEQkNNVGMxUlVWRVJEVTVOakk0TmpJS1VsZFNhVXRLWWxZM1ZqUllRemRZSzJOUVltYzRUQzk2ZWpobkt6TlBNa1JaYVRSQ1owMUdOa051U1RObFEzRm1hV1JOVlc1dmNHa0sK";
+pub const PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDBCMTc1RUVERDU5NjI4NjIKUldSaUtKYlY3VjRYQzdYK2NQYmc4TC96ejhnKzNPMkRZaTRCZ01GNkNuSTNlQ3FmaWRNVW5vcGkK";
 
                                                                           
                                                                            
