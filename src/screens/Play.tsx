@@ -15,7 +15,8 @@ import { LOADER_NAME, fmtPlaytime } from '../lib/format'
 import { VIDEOS, videoSrcOf } from '../lib/wallpaper'
 import { hasTauri } from '../ipc/tauri'
 import { useProfiles } from '../state/profiles'
-import { BuildSettings } from '../modals/BuildSettings'
+import { BuildPage } from '../modals/BuildPage'
+import { usePackInstall } from '../state/packInstall'
 import type { LobbyMode } from '../state/lobbyMode'
 import { playMode } from '../lib/lobbyPlay'
 
@@ -62,6 +63,7 @@ function LobbyBackdrop({ on }: { on: boolean }) {
 
 export function Play({ on }: { on: boolean }) {
   const [buildOpen, setBuildOpen] = useState(false)
+  const packStatus = usePackInstall((s) => s.status)
   const t = useT()
   const profiles = useProfiles((s) => s.profiles)
   const wp = useWallpaper()
@@ -170,7 +172,7 @@ export function Play({ on }: { on: boolean }) {
 
   return (
     <>
-      <BuildSettings open={buildOpen} profile={sel?.name || profiles[0]?.name || ''} onClose={() => setBuildOpen(false)} />
+      <BuildPage open={buildOpen} profile={sel?.name || profiles[0]?.name || ''} onClose={() => setBuildOpen(false)} />
       <section className={'screen lobby' + (on ? ' on' : '')} id="s-play">
       <div className="hero-live-wrap lobby-wrap">
       <div
@@ -231,7 +233,27 @@ export function Play({ on }: { on: boolean }) {
                   {t(dayZero ? 'Давай начнём играть на' : 'Сейчас играем')}
                 </span>
                 <b>Epoch: Continuum II</b>
-                {modeMeta ? <span className="meta">{modeMeta}</span> : null}
+                {modeMeta ? (
+                  <span className="meta">
+                    {modeMeta}
+                    <button
+                      className="inst-edit"
+                      onClick={() => setBuildOpen(true)}
+                      title={t('Изменить')}
+                      aria-label={t('Изменить')}
+                    >
+                      <Icon id="i-edit" />
+                    </button>
+                  </span>
+                ) : null}
+                {packStatus?.update ? (
+                  <span className="meta" id="lobbyPackUpdate">
+                    <span className="hero-num">
+                      <Icon id="i-download" />
+                      {t('Доступна новая версия сборки')}
+                    </span>
+                  </span>
+                ) : null}
               </span>
             </span>
           </div>

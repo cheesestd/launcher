@@ -7311,5 +7311,10 @@
   "Игра вылетела: {reason}": "Game crashed: {reason}",
   "подробности в логе": "see the log",
   "Лог отправлен": "Log sent",
-  "Отправить лог": "Send log"
+  "Отправить лог": "Send log",
+  "В лобби": "To lobby",
+  "Доступна новая версия сборки": "A new build version is available",
+  "Только включённые": "Enabled only",
+  "Папка сборки открывается кнопкой выше": "The build folder opens with the button above",
+  "Статистика": "Statistics"
 }
