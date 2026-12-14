@@ -7307,5 +7307,9 @@
   "Читаем…": "Reading…",
   "Логов пока нет": "No logs yet",
   "Отправлять статистику": "Send usage statistics",
-  "Пароли, токены, файлы и содержимое чата не отправляются.": "Passwords, tokens, files and chat contents are never sent."
+  "Пароли, токены, файлы и содержимое чата не отправляются.": "Passwords, tokens, files and chat contents are never sent.",
+  "Игра вылетела: {reason}": "Game crashed: {reason}",
+  "подробности в логе": "see the log",
+  "Лог отправлен": "Log sent",
+  "Отправить лог": "Send log"
 }

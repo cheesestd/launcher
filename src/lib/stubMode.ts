@@ -5,7 +5,7 @@ const STUB_ACCOUNT = {
   uuid: 'epoch-demo-0001',
 }
 
-try {
+if (import.meta.env.DEV) try {
   if (!localStorage.getItem('m-accounts')) {
     localStorage.setItem('m-accounts', JSON.stringify([STUB_ACCOUNT]))
     localStorage.setItem('m-active', STUB_ACCOUNT.id)

@@ -581,6 +581,51 @@ fn resolve_version_id(root: &Path, requested: &str) -> Result<String, String> {
     ))
 }
 
+/// Последняя причина вылета из crash-reports, иначе — хвост latest.log.
+fn crash_reason(game_dir: &Path) -> Option<String> {
+    let reports = game_dir.join("crash-reports");
+    let newest = fs::read_dir(&reports)
+        .ok()?
+        .flatten()
+        .filter(|entry| {
+            entry
+                .path()
+                .extension()
+                .map(|ext| ext.eq_ignore_ascii_case("txt"))
+                .unwrap_or(false)
+        })
+        .filter_map(|entry| {
+            entry
+                .metadata()
+                .ok()
+                .and_then(|meta| meta.modified().ok())
+                .map(|at| (at, entry.path()))
+        })
+        .max_by_key(|(at, _)| *at)?
+        .1;
+    let text = fs::read_to_string(&newest).ok()?;
+    for line in text.lines() {
+        if let Some(rest) = line.trim().strip_prefix("Description:") {
+            let rest = rest.trim();
+            if !rest.is_empty() {
+                return Some(rest.chars().take(300).collect());
+            }
+        }
+    }
+    let log = game_dir.join("logs").join("latest.log");
+    let tail = fs::read_to_string(log).ok()?;
+    let line = tail
+        .lines()
+        .rev()
+        .find(|line| {
+            let line = line.trim();
+            !line.is_empty() && (line.contains("ERROR") || line.contains("Exception"))
+        })
+        .map(|line| line.trim().to_string())
+        .or_else(|| tail.lines().rev().find(|line| !line.trim().is_empty()).map(|line| line.trim().to_string()));
+    line.map(|line| line.chars().take(300).collect())
+}
+
 fn pump_log<R: Read + Send + 'static>(reader: R, app: Option<AppHandle>, profile: String, shown: Arc<std::sync::atomic::AtomicBool>) {
     std::thread::spawn(move || {
         for line in BufReader::new(reader).lines().map_while(Result::ok) {
@@ -858,6 +903,7 @@ pub fn launch_version(
 
     let handle = app.cloned();
     let profile = slot_key.clone();
+    let crash_dir = game_dir.clone();
     std::thread::spawn(move || loop {
         let finished = {
             let mut child = slot.lock().unwrap_or_else(|e| e.into_inner());
@@ -873,7 +919,12 @@ pub fn launch_version(
                 let _ = handle.emit("game-exit", profile.clone());
             }
             if code.unwrap_or(1) != 0 {
+                let reason = crash_reason(&crash_dir);
                 if let Some(handle) = &handle {
+                    let _ = handle.emit(
+                        "game-crash",
+                        json!({ "profile": profile, "reason": reason.clone() }),
+                    );
                     let _ = handle.emit(
                         "launch-warning",
                         "Игра завершилась с ошибкой. Подробности — в логе игры.",

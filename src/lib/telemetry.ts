@@ -468,6 +468,12 @@ export async function liveBeat(
   } catch {}
 }
 
+// Ручная отправка лога: попадает в телеметрию как событие ошибки.
+export function sendLogReport(excerpt: string) {
+  track('error', { message: excerpt.slice(-4000), where: 'manual_log' })
+  void flushTelemetry()
+}
+
 export function track(
   type: TelemetryEventType,
   data?: Record<string, string | number | boolean>,

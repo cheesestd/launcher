@@ -25,7 +25,7 @@ import {
   type ProfileSettings,
   type ScreenshotFile,
 } from '../ipc/commands'
-import { forgetSentTelemetry, setTelemetryEnabled, telemetryEnabled } from '../lib/telemetry'
+import { forgetSentTelemetry, sendLogReport, setTelemetryEnabled, telemetryEnabled } from '../lib/telemetry'
 import { showToast } from '../state/ui'
 import { t, tx } from '../i18n'
 
@@ -333,6 +333,16 @@ export function BuildSettings({
               <div style={{ display: 'flex', gap: 8 }}>
                 <button className="btn sm ghost" onClick={() => void openProfileFolder(profile).catch(() => undefined)}>
                   {t('Открыть папку')}
+                </button>
+                <button
+                  className="btn sm secondary"
+                  disabled={!logText}
+                  onClick={() => {
+                    sendLogReport(logText)
+                    showToast(t('Лог отправлен'))
+                  }}
+                >
+                  {t('Отправить лог')}
                 </button>
               </div>
               {logs.length ? (

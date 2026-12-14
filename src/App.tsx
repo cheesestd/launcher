@@ -47,8 +47,8 @@ import { initAutostart } from './lib/autostart'
 import { refreshMsAccounts } from './state/msLogin'
 import { enterApp, noAccountReason, showLogin } from './lib/session'
 import { hasEpochSession, initSecrets, refreshSessionState, type SessionCheck } from './lib/secure'
-import { listenEarlyWindow, listenGameExit, listenGameServer, listenGameWindow, listenLaunchWarning, listenDepSteps, listenTrayExit } from './ipc/events'
-import { fixMark, forgetCrash } from './lib/repair'
+import { listenEarlyWindow, listenGameExit, listenGameCrash, listenGameServer, listenGameWindow, listenLaunchWarning, listenDepSteps, listenTrayExit } from './ipc/events'
+import { fixMark, forgetCrash, rememberCrash } from './lib/repair'
 import { exitToastWithFps } from './lib/gfxFpsToast'
 import { syncRunningGame, useGame } from './state/game'
 import { hideBoot } from './lib/boot'
@@ -386,6 +386,13 @@ export function App() {
     
     watchPlaytimeWhileRunning(() => useGame.getState().list.length > 0)
     void listenGameWindow(gameWindowShown)
+    void listenGameCrash((info) => {
+      const profile = String(info?.profile || '')
+      const reason = String(info?.reason || '')
+      if (!profile) return
+      rememberCrash({ profile, reason, tail: '', actions: [] })
+      showToast(t('Игра вылетела: {reason}', { reason: reason || t('подробности в логе') }), 'error')
+    })
     void listenGameExit((profile) => {
       gameWindowNever(profile)
       

@@ -208,7 +208,7 @@ export const invoke = <T>(cmd: string, args?: Record<string, unknown>): Promise<
   const T = tauri()
   if (!T) return Promise.reject(new Error('no tauri'))
   return T.core.invoke<T>(cmd, args).catch((err: unknown) => {
-    const stub = stubAnswer(cmd, args)
+    const stub = import.meta.env.DEV ? stubAnswer(cmd, args) : undefined
     if (stub !== undefined) return stub as T
     const report = coreFailureReporter
     if (report) void Promise.resolve().then(() => report(cmd, err, args))
