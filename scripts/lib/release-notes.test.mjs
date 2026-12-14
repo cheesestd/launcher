@@ -65,7 +65,7 @@ describe('releaseNotes', () => {
   test('download buttons point at the site and at images pinned to the tag', () => {
     const body = releaseNotes({ version: '2.0.1' })
     for (const os of ['windows', 'macos', 'linux']) {
-      expect(body, `${os} button must lead to the always-fresh installer`).toContain(`https://epoch.net/launcher/dl/${os}`)
+      expect(body, `${os} button must lead to the always-fresh installer`).toContain(`https://cheesestd.xyz/launcher/dl/${os}`)
       expect(body, `${os} image must not change after the release`).toContain(`/v2.0.1/.github/readme/download-${os}-en.png`)
     }
   })

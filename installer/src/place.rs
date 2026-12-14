@@ -142,7 +142,7 @@ pub fn desktop_entry(target: &Path, icon: Option<&Path>, extract: bool) -> Strin
     entry.push_str("Type=Application\n");
     entry.push_str("Version=1.0\n");
     entry.push_str("Name=Epoch Launcher\n");
-    entry.push_str("Comment=Лаунчер Minecraft от Epoch\n");
+    entry.push_str("Comment=Лаунчер Minecraft от Cheese Studio\n");
                                                                                  
                                                                                
     let prefix = if extract {

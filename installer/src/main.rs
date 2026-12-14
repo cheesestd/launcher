@@ -17,7 +17,7 @@ mod console;
 mod ui;
 
 const HELP: &str = "Проверьте подключение к интернету и антивирус, затем запустите установщик ещё раз. \
-Если не помогает — скачайте полный установщик на странице epoch.net/launcher.";
+Если не помогает — скачайте полный установщик на странице github.com/cheesestd/launcher/releases.";
 
 #[cfg(windows)]
 const STUCK_COPY: &str = "Установщик Epoch Launcher уже запущен, но не отвечает.\n\n\

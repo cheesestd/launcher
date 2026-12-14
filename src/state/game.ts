@@ -50,7 +50,14 @@ export function stopRunningGame(profile?: string | null) {
   if (!list.length || stopping) return
   useGame.getState().setStopping(true)
   void stopGame(profile || null)
-    .then(() => showToast(t('Останавливаем игру…')))
+    .then(() => {
+      showToast(t('Останавливаем игру…'))
+      // Процесс мог умереть сам: подчищаем состояние, чтобы кнопка не залипала.
+      setTimeout(() => {
+        useGame.getState().setStopping(false)
+        void syncRunningGame()
+      }, 1200)
+    })
     .catch((e) => {
       useGame.getState().setStopping(false)
       showToast(t('Не удалось остановить игру: {error}', { error: tx(e) }), 'error')

@@ -16,10 +16,9 @@ pub const PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6ID
                                                                
                                                                                               
 const ALLOWED: &[(&str, &str)] = &[
-    ("launcher-storage.epoch.net", "/"),
-    ("epoch.net", "/launcher/"),
-    ("github.com", "/epoch/launcher/releases/download/"),
-    ("github.com", "/epoch/launcher/releases/latest/download/"),
+    ("cdn.cheesestd.xyz", "/launcher/"),
+    ("github.com", "/cheesestd/launcher/releases/download/"),
+    ("github.com", "/cheesestd/launcher/releases/latest/download/"),
     ("release-assets.githubusercontent.com", "/github-production-release-asset"),
     ("objects.githubusercontent.com", "/github-production-release-asset"),
 ];
@@ -45,11 +44,8 @@ const ALLOWED: &[(&str, &str)] = &[
 pub const GITHUB_MANIFEST_URL: &str = "https://github.com/cheesestd/launcher/releases/latest/download/latest.json";
 
 pub const MANIFEST_URLS: &[&str] = &[
+    "https://cdn.cheesestd.xyz/launcher/latest.json?from=setup",
     GITHUB_MANIFEST_URL,
-    "https://launcher-storage.epoch.net/v2/gh/latest.json?from=setup",
-    "https://launcher-storage.epoch.net/v2/install.json?from=setup",
-    "https://launcher-storage.epoch.net/v2/latest.json?from=setup",
-    "https://epoch.net/launcher/v2/install.json?from=setup",
 ];
 
                                                                                 
@@ -112,6 +108,9 @@ pub fn parse(doc: &str) -> Result<Build, String> {
     if version.is_empty() {
         return Err("в списке сборок нет версии".into());
     }
+    if version.contains('-') {
+        return Err("в списке dev/бета-сборка — установщик ставит только стабильные".into());
+    }
     let entry = &value["platforms"][PLATFORM_KEY];
     let url = entry["url"].as_str().unwrap_or("").trim().to_string();
     let signature = entry["signature"].as_str().unwrap_or("").trim().to_string();
@@ -133,7 +132,7 @@ mod tests {
     fn parse_ignores_other_platforms() {
         let other = if PLATFORM_KEY == "linux-x86_64" { "windows-x86_64" } else { "linux-x86_64" };
         let doc = format!(
-            r#"{{"version":"1.0.9","platforms":{{"{}":{{"url":"https://launcher-storage.epoch.net/a","signature":"c2ln"}}}}}}"#,
+            r#"{{"version":"1.0.9","platforms":{{"{}":{{"url":"https://cdn.cheesestd.xyz/launcher/a","signature":"c2ln"}}}}}}"#,
             other
         );
         assert!(
@@ -145,16 +144,23 @@ mod tests {
                                                                               
                                                                               
     #[test]
-    fn manifests_come_from_the_v2_channel() {
-                                                                                
-                       
-        for url in MANIFEST_URLS.iter().filter(|u| **u != GITHUB_MANIFEST_URL) {
+    fn manifests_come_from_the_stable_channel() {
+        for url in MANIFEST_URLS {
             assert!(
-                url.contains("/v2/"),
-                "источник {} лежит вне канала v2 — он подписан другим ключом",
+                *url == GITHUB_MANIFEST_URL || url.starts_with("https://cdn.cheesestd.xyz/launcher/"),
+                "источник {} не из стабильного канала Cheese Studio",
                 url
             );
         }
+    }
+
+    #[test]
+    fn parse_rejects_dev_version() {
+        let doc = doc("https://cdn.cheesestd.xyz/launcher/a").replace("1.0.9", "1.0.9-dev.1");
+        assert!(
+            parse(&doc).is_err(),
+            "dev-сборка обязана отклоняться: установщик ставит только стабильные версии"
+        );
     }
 
                                                                     
@@ -180,15 +186,15 @@ mod tests {
     #[test]
     fn url_verdicts() {
         let cases: &[(&str, bool)] = &[
-            ("https://launcher-storage.epoch.net/1.0.9/x/a-setup.exe", true),
-            ("https://epoch.net/launcher/a-setup.exe", true),
-            ("https://epoch.net/uploads/a-setup.exe", false),
-            ("https://launcher-storage.epoch.net:8443/a.exe", false),
-            ("https://LAUNCHER-STORAGE.EPOCH.NET/a.exe", true),
-            ("http://launcher-storage.epoch.net/a.exe", false),
+            ("https://cdn.cheesestd.xyz/launcher/1.0.9/x/a-setup.exe", true),
+            ("https://cdn.cheesestd.xyz/launcher/a-setup.exe", true),
+            ("https://cdn.cheesestd.xyz/uploads/a-setup.exe", false),
+            ("https://cdn.cheesestd.xyz:8443/launcher/a.exe", false),
+            ("https://CDN.CHEESESTD.XYZ/launcher/a.exe", true),
+            ("http://cdn.cheesestd.xyz/launcher/a.exe", false),
             ("https://evil.example/a.exe", false),
-            ("https://launcher-storage.epoch.net.evil.example/a.exe", false),
-            ("https://user:pass@launcher-storage.epoch.net/a.exe", false),
+            ("https://cdn.cheesestd.xyz.evil.example/launcher/a.exe", false),
+            ("https://user:pass@cdn.cheesestd.xyz/launcher/a.exe", false),
             ("https://127.0.0.1/a.exe", false),
             ("https://[::1]/a.exe", false),
             ("https://github.com/cheesestd/launcher/releases/download/v2.0.203/a-setup.exe", true),
@@ -200,6 +206,8 @@ mod tests {
             ("https://objects.githubusercontent.com/github-production-release-asset-2e65be/1/x", true),
             ("https://objects.githubusercontent.com/other/x.exe", false),
             ("https://raw.githubusercontent.com/cheesestd/launcher/main/a.exe", false),
+            ("https://launcher-storage.epoch.net/a.exe", false),
+            ("https://epoch.net/launcher/a.exe", false),
             ("file:///C:/a.exe", false),
             ("не адрес", false),
         ];
@@ -216,7 +224,7 @@ mod tests {
 
     #[test]
     fn parse_takes_own_platform_build() {
-        let b = parse(&doc("https://launcher-storage.epoch.net/1.0.9/x/a-setup.exe"))
+        let b = parse(&doc("https://cdn.cheesestd.xyz/launcher/1.0.9/x/a-setup.exe"))
             .expect("манифест должен разбираться");
         assert_eq!(b.version, "1.0.9", "версия берётся из манифеста");
         assert_eq!(b.signature, "c2ln", "подпись берётся из манифеста");
@@ -225,12 +233,12 @@ mod tests {
     #[test]
     fn parse_keeps_cdn_mirror_of_github_build() {
         let doc = format!(
-            r#"{{"version":"2.0.203","platforms":{{"{}":{{"url":"https://github.com/cheesestd/launcher/releases/download/v2.0.203/a-setup.exe","mirror":"https://launcher-storage.epoch.net/2.0.203/x/a-setup.exe","signature":"c2ln"}}}}}}"#,
+            r#"{{"version":"2.0.203","platforms":{{"{}":{{"url":"https://github.com/cheesestd/launcher/releases/download/v2.0.203/a-setup.exe","mirror":"https://cdn.cheesestd.xyz/launcher/2.0.203/x/a-setup.exe","signature":"c2ln"}}}}}}"#,
             PLATFORM_KEY
         );
         let b = parse(&doc).expect("манифест с GitHub должен разбираться");
-        assert_eq!(b.mirror.as_deref(), Some("https://launcher-storage.epoch.net/2.0.203/x/a-setup.exe"));
-        let evil = doc.replace("https://launcher-storage.epoch.net/2.0.203/x/a-setup.exe", "https://evil.example/a.exe");
+        assert_eq!(b.mirror.as_deref(), Some("https://cdn.cheesestd.xyz/launcher/2.0.203/x/a-setup.exe"));
+        let evil = doc.replace("https://cdn.cheesestd.xyz/launcher/2.0.203/x/a-setup.exe", "https://evil.example/a.exe");
         assert_eq!(parse(&evil).expect("чужое зеркало не ломает основной адрес").mirror, None, "зеркало с чужого хоста отбрасывается");
     }
 
@@ -245,9 +253,9 @@ mod tests {
     #[test]
     fn parse_rejects_missing_pieces() {
         let cases = [
-            format!(r#"{{"platforms":{{"{}":{{"url":"https://epoch.net/launcher/a","signature":"c2ln"}}}}}}"#, PLATFORM_KEY),
-            r#"{"version":"1.0.9","platforms":{"solaris-sparc":{"url":"https://epoch.net/launcher/a","signature":"c2ln"}}}"#.to_string(),
-            format!(r#"{{"version":"1.0.9","platforms":{{"{}":{{"url":"https://epoch.net/launcher/a"}}}}}}"#, PLATFORM_KEY),
+            format!(r#"{{"platforms":{{"{}":{{"url":"https://cdn.cheesestd.xyz/launcher/a","signature":"c2ln"}}}}}}"#, PLATFORM_KEY),
+            r#"{"version":"1.0.9","platforms":{"solaris-sparc":{"url":"https://cdn.cheesestd.xyz/launcher/a","signature":"c2ln"}}}"#.to_string(),
+            format!(r#"{{"version":"1.0.9","platforms":{{"{}":{{"url":"https://cdn.cheesestd.xyz/launcher/a"}}}}}}"#, PLATFORM_KEY),
             "не json".to_string(),
         ];
         for case in cases {

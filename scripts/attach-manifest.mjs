@@ -16,11 +16,11 @@ import { execFileSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
-const REPO = process.env.GITHUB_REPOSITORY || 'epoch/launcher'
-const SOURCE = 'https://launcher-storage.epoch.net/v2/gh/latest.json'
+const REPO = process.env.GITHUB_REPOSITORY || 'cheesestd/launcher'
+const SOURCE = 'https://cdn.cheesestd.xyz/launcher/latest.json'
 const WAIT_MS = Number(process.env.MANIFEST_WAIT_MS || 15 * 60_000)
 const STEP_MS = 15_000
-const UA = { 'User-Agent': 'epoch-attach-manifest (+https://github.com/cheesestd/launcher)' }
+const UA = { 'User-Agent': 'cheese-studio-attach-manifest (+https://github.com/cheesestd/launcher)' }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const gh = (...args) => execFileSync('gh', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim()

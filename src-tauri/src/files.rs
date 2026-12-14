@@ -757,6 +757,10 @@ fn java_version(path: &Path) -> Option<String> {
     None
 }
 
+pub(crate) fn managed_java(major: u32) -> Option<PathBuf> {
+    find_managed_java(Some(major))
+}
+
 fn find_managed_java(major: Option<u32>) -> Option<PathBuf> {
     let root = managed_java_dir();
     let Ok(rd) = fs::read_dir(&root) else {

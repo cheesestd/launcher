@@ -9,6 +9,9 @@ installer/target
 .env.*
 !.env.example
 
+# signing keys: never commit
+.tauri/
+
 *.log
 *.pdb
 *.dmp

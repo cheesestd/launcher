@@ -598,8 +598,8 @@ mod tests {
 
     #[test]
     fn manifest_failures_continue_to_a_valid_source() {
-        let urls = ["https://github.com/cheesestd/launcher/releases/latest/download/latest.json", "https://launcher-storage.epoch.net/v2/install.json", "https://launcher-storage.epoch.net/v2/latest.json"];
-        let doc = format!(r#"{{"version":"2.0.300","platforms":{{"{}":{{"url":"https://launcher-storage.epoch.net/setup.exe","signature":"c2ln"}}}}}}"#, manifest::PLATFORM_KEY);
+        let urls = ["https://github.com/cheesestd/launcher/releases/latest/download/latest.json", "https://cdn.cheesestd.xyz/launcher/install.json", "https://cdn.cheesestd.xyz/launcher/latest.json"];
+        let doc = format!(r#"{{"version":"2.0.300","platforms":{{"{}":{{"url":"https://cdn.cheesestd.xyz/launcher/setup.exe","signature":"c2ln"}}}}}}"#, manifest::PLATFORM_KEY);
         let mut seen = Vec::new();
         let build = first_valid_manifest(&urls, |url| {
             seen.push(url.to_string());
@@ -617,15 +617,15 @@ mod tests {
                    
     #[test]
     fn redirect_verdicts() {
-        let start = url::Url::parse("https://launcher-storage.epoch.net/1.0.9/x/a-setup.exe").expect("адрес");
+        let start = url::Url::parse("https://cdn.cheesestd.xyz/launcher/1.0.9/x/a-setup.exe").expect("адрес");
         let cases: &[(&str, bool)] = &[
-            ("/1.0.9/y/b-setup.exe", true),
+            ("/launcher/1.0.9/y/b-setup.exe", true),
             ("b-setup.exe", true),
-            ("https://launcher-storage.epoch.net/other.exe", true),
-            ("https://epoch.net/launcher/other.exe", true),
-            ("https://epoch.net/uploads/other.exe", false),
+            ("https://cdn.cheesestd.xyz/launcher/other.exe", true),
+            ("https://github.com/cheesestd/launcher/releases/download/v1.0.9/other.exe", true),
+            ("https://cdn.cheesestd.xyz/uploads/other.exe", false),
             ("//evil.example/x.exe", false),
-            ("http://launcher-storage.epoch.net/x.exe", false),
+            ("http://cdn.cheesestd.xyz/launcher/x.exe", false),
             ("https://evil.example/x.exe", false),
             ("javascript:alert(1)", false),
             ("file:///C:/x.exe", false),

@@ -66,6 +66,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "cheese-studio-setup"
+version = "1.0.0"
+dependencies = [
+ "base64",
+ "minisign-verify",
+ "reqwest",
+ "serde_json",
+ "url",
+ "windows-sys 0.61.2",
+ "winresource",
+]
+
+[[package]]
 name = "core-foundation"
 version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -109,19 +122,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.4",
-]
-
-[[package]]
-name = "epoch-setup"
-version = "1.0.0"
-dependencies = [
- "base64",
- "minisign-verify",
- "reqwest",
- "serde_json",
- "url",
- "windows-sys 0.61.2",
- "winresource",
 ]
 
 [[package]]

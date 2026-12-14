@@ -13,8 +13,8 @@ fn main() {
         res.set_manifest_file("setup.manifest");
         res.set("ProductName", "Epoch Launcher");
         res.set("FileDescription", "Установщик Epoch Launcher");
-        res.set("CompanyName", "Roman Babaskin");
-        res.set("LegalCopyright", "© 2026 Epoch (Roman Babaskin)");
+        res.set("CompanyName", "Cheese Studio");
+        res.set("LegalCopyright", "© 2026 Cheese Studio");
         res.set("OriginalFilename", "EpochLauncherSetup.exe");
         res.set_version_info(winresource::VersionInfo::FILEVERSION, 1 << 48);
         res.set_version_info(winresource::VersionInfo::PRODUCTVERSION, 1 << 48);

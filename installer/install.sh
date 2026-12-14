@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-base="https://launcher-storage.epoch.net/setup"
+base="https://github.com/cheesestd/launcher/releases/latest/download"
 
 fail() {
 	echo "$1" >&2
@@ -16,18 +16,18 @@ Linux)
 	case "$arch" in
 	x86_64 | amd64) name="epoch-launcher-setup-linux-x86_64" ;;
 	aarch64 | arm64) name="epoch-launcher-setup-linux-aarch64" ;;
-	*) fail "Epoch Launcher is built for x86_64 and ARM64, but this machine is $arch. Contact us: epoch.net/support" ;;
+	*) fail "Epoch Launcher is built for x86_64 and ARM64, but this machine is $arch. Contact us: github.com/cheesestd/launcher/issues" ;;
 	esac
 	;;
 Darwin)
 	case "$arch" in
 	arm64 | aarch64) name="epoch-launcher-setup-darwin-aarch64" ;;
 	x86_64) name="epoch-launcher-setup-darwin-x86_64" ;;
-	*) fail "Unknown Mac processor: $arch. Contact us: epoch.net/support" ;;
+	*) fail "Unknown Mac processor: $arch. Contact us: github.com/cheesestd/launcher/issues" ;;
 	esac
 	;;
 *)
-	fail "This system is not supported: $os. The Windows installer is at epoch.net/launcher"
+	fail "This system is not supported: $os. The Windows installer is at github.com/cheesestd/launcher/releases"
 	;;
 esac
 
@@ -47,7 +47,7 @@ else
 	fail "sha256sum or shasum is required, but neither is installed"
 fi
 
-work=$(mktemp -d 2>/dev/null || mktemp -d -t epoch-setup)
+work=$(mktemp -d 2>/dev/null || mktemp -d -t cheese-studio-setup)
 trap 'rm -rf "$work"' EXIT INT TERM HUP
 
 echo "Downloading the Epoch Launcher installer..."

@@ -17,10 +17,10 @@
 import { createHash } from 'node:crypto'
 import { appendFileSync, readFileSync } from 'node:fs'
 
-const CDN = 'https://launcher-storage.epoch.net'
-const REPO = 'epoch/launcher'
+const CDN = 'https://cdn.cheesestd.xyz'
+const REPO = 'cheesestd/launcher'
 const SHA = /^[0-9a-f]{64}$/
-const UA = { 'User-Agent': 'epoch-verify-downloads (+https://github.com/cheesestd/launcher)' }
+const UA = { 'User-Agent': 'cheese-studio-verify-downloads (+https://github.com/cheesestd/launcher)' }
 
 const problems = []
 const rows = []
@@ -70,7 +70,7 @@ const fail = (what) => {
 }
 
 async function verifyRelease() {
-  const manifest = await (await get(`${CDN}/v2/latest.json?t=${Date.now()}`)).json()
+  const manifest = await (await get(`${CDN}/launcher/latest.json?t=${Date.now()}`)).json()
   const version = String(manifest.version || '')
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`the manifest has no version: ${version}`)
   const sums = parseSums(await (await get(`https://github.com/${REPO}/releases/download/v${version}/SHA256SUMS`)).text())
@@ -96,6 +96,10 @@ async function verifyRelease() {
 async function verifySite() {
   const list = JSON.parse(readFileSync(new URL('../installer/site-files.json', import.meta.url), 'utf8'))
   for (const file of list.files) {
+    if (!file.sha256) {
+      console.log(`… ${file.name}: hash is not filled yet`)
+      continue
+    }
     const got = await digest(list.base + file.name)
     let ok = got.sha256 === file.sha256
     if (!ok) fail(`setup/${file.name}: storage has ${got.sha256}, the list has ${file.sha256}`)

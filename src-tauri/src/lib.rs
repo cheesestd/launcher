@@ -15,8 +15,10 @@ use tauri::{AppHandle, Emitter, Manager};
 mod auth;
 mod cosmetics;
 mod files;
+pub mod install;
 #[cfg(windows)]
 mod oauth_window;
+pub mod pack;
 mod secrets;
 
 type Slot = Arc<Mutex<Child>>;
@@ -184,7 +186,7 @@ fn merge_version(base: &mut Value, child: Value) {
     }
 }
 
-fn merged_version(root: &Path, id: &str, depth: u32) -> Result<Value, String> {
+pub(crate) fn merged_version(root: &Path, id: &str, depth: u32) -> Result<Value, String> {
     if depth > 8 {
         return Err("Слишком длинная цепочка inheritsFrom в профиле версии".into());
     }
@@ -213,7 +215,7 @@ fn os_matches(os: &Value) -> bool {
     true
 }
 
-fn rules_allow(item: &Value) -> bool {
+pub(crate) fn rules_allow(item: &Value) -> bool {
     let Some(rules) = item.get("rules").and_then(|v| v.as_array()) else {
         return true;
     };
@@ -259,7 +261,7 @@ fn maven_path(name: &str, classifier: Option<&str>) -> Option<String> {
     ))
 }
 
-fn artifact_path(lib: &Value) -> Option<String> {
+pub(crate) fn artifact_path(lib: &Value) -> Option<String> {
     if let Some(path) = lib
         .get("downloads")
         .and_then(|d| d.get("artifact"))
@@ -271,7 +273,7 @@ fn artifact_path(lib: &Value) -> Option<String> {
     maven_path(lib.get("name").and_then(|v| v.as_str())?, None)
 }
 
-fn native_artifact(lib: &Value) -> Option<String> {
+pub(crate) fn native_artifact(lib: &Value) -> Option<String> {
     let key = lib.get("natives")?.get("windows")?.as_str()?;
     let arch = if cfg!(target_pointer_width = "64") {
         "64"
@@ -291,7 +293,7 @@ fn native_artifact(lib: &Value) -> Option<String> {
     maven_path(lib.get("name").and_then(|v| v.as_str())?, Some(&classifier))
 }
 
-fn extract_natives(root: &Path, relative: &str, out: &Path) -> Result<(), String> {
+pub(crate) fn extract_natives(root: &Path, relative: &str, out: &Path) -> Result<(), String> {
     let file = root
         .join("libraries")
         .join(relative.replace('/', std::path::MAIN_SEPARATOR_STR));
@@ -486,7 +488,7 @@ fn which(name: &str) -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
-fn find_java(root: &Path) -> Option<PathBuf> {
+pub(crate) fn find_java(root: &Path) -> Option<PathBuf> {
     if let Ok(path) = std::env::var("EPOCH_JAVA") {
         let path = PathBuf::from(path);
         if path.is_file() {
@@ -579,39 +581,66 @@ fn resolve_version_id(root: &Path, requested: &str) -> Result<String, String> {
     ))
 }
 
-fn pump_log<R: Read + Send + 'static>(reader: R, app: AppHandle) {
+fn pump_log<R: Read + Send + 'static>(reader: R, app: Option<AppHandle>, profile: String, shown: Arc<std::sync::atomic::AtomicBool>) {
     std::thread::spawn(move || {
         for line in BufReader::new(reader).lines().map_while(Result::ok) {
-            let _ = app.emit("game-log", line);
+            let window_up = line.contains("Sound engine started")
+                || line.contains("Backend library:")
+                || line.contains("OpenAL initialized");
+            match &app {
+                Some(app) => {
+                    let _ = app.emit("game-log", line.clone());
+                    if window_up && !shown.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                        let _ = app.emit("game-window", profile.clone());
+                    }
+                }
+                None => println!("{line}"),
+            }
         }
     });
 }
 
-fn launch_version(
-    app: &AppHandle,
+pub fn launch_version(
+    app: Option<&AppHandle>,
     requested: &str,
     nick: &str,
     ram_mb: u32,
     auth: &Value,
+    dir: Option<&Path>,
+    server: Option<&str>,
+    world: Option<&str>,
+    label: Option<&str>,
 ) -> Result<String, String> {
     let root = game_root();
     let id = resolve_version_id(&root, requested)?;
-    if slots().lock().map(|m| m.contains_key(&id)).unwrap_or(false) {
+    // Имя, под которым сборка живёт в интерфейсе: по нему приходят game-exit и game-window.
+    let slot_key = label.map(str::to_string).unwrap_or_else(|| id.clone());
+    if slots()
+        .lock()
+        .map(|m| m.contains_key(&slot_key))
+        .unwrap_or(false)
+    {
         return Ok("running".into());
     }
+    let game_dir = dir.map(|p| p.to_path_buf()).unwrap_or_else(|| root.clone());
 
     let progress = |stage: &str, pct: u32, msg: &str| {
+        let Some(app) = app else {
+            println!("[{stage}] {pct}% {msg}");
+            return;
+        };
         let _ = app.emit(
             "launch-progress",
             json!({ "stage": stage, "pct": pct, "msg": msg }),
         );
     };
-    progress("prepare", 8, "Читаем профиль версии…");
+    let (at_prepare, at_java, at_launch) = if dir.is_some() { (92, 94, 98) } else { (8, 35, 75) };
+    progress("prepare", at_prepare, "Читаем профиль версии…");
     let version = merged_version(&root, &id, 0)?;
 
     let natives = root.join("versions").join(&id).join("natives");
     let classpath = build_classpath(&root, &id, &version, &natives)?;
-    progress("java", 35, "Ищем Java…");
+    progress("java", at_java, "Ищем Java…");
     let java = find_java(&root).ok_or_else(|| {
         "Java не найдена. Установи Java 21 или задай JAVA_HOME / EPOCH_JAVA.".to_string()
     })?;
@@ -677,7 +706,7 @@ fn launch_version(
     ctx.insert("user_properties", "{}".into());
     ctx.insert("version_name", id.clone());
     ctx.insert("version_type", version_type.into());
-    ctx.insert("game_directory", root.to_string_lossy().to_string());
+    ctx.insert("game_directory", game_dir.to_string_lossy().to_string());
     ctx.insert("assets_root", assets.to_string_lossy().to_string());
     ctx.insert("game_assets", game_assets.to_string_lossy().to_string());
     ctx.insert("assets_index_name", asset_index.clone());
@@ -735,18 +764,29 @@ fn launch_version(
     ensure_pair(&mut game, "--accessToken", &access_token);
     ensure_pair(&mut game, "--userType", user_type);
     ensure_pair(&mut game, "--version", &id);
-    ensure_pair(&mut game, "--gameDir", &root.to_string_lossy());
+    ensure_pair(&mut game, "--gameDir", &game_dir.to_string_lossy());
     ensure_pair(&mut game, "--assetsDir", &assets.to_string_lossy());
     ensure_pair(&mut game, "--assetIndex", &asset_index);
     ensure_pair(&mut game, "--userProperties", "{}");
+    if let Some(address) = server {
+        if !address.trim().is_empty() {
+            game.push("--quickPlayMultiplayer".into());
+            game.push(address.trim().to_string());
+        }
+    } else if let Some(name) = world {
+        if !name.trim().is_empty() {
+            game.push("--quickPlaySingleplayer".into());
+            game.push(name.trim().to_string());
+        }
+    }
 
-    progress("launch", 75, "Запускаем Minecraft…");
+    progress("launch", at_launch, "Запускаем Minecraft…");
     let mut command = Command::new(&java);
     command
         .args(&jvm)
         .arg(&main_class)
         .args(&game)
-        .current_dir(&root)
+        .current_dir(&game_dir)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -762,21 +802,22 @@ fn launch_version(
         )
     })?;
 
+    let shown_window = Arc::new(std::sync::atomic::AtomicBool::new(false));
     if let Some(stdout) = child.stdout.take() {
-        pump_log(stdout, app.clone());
+        pump_log(stdout, app.cloned(), slot_key.clone(), shown_window.clone());
     }
     if let Some(stderr) = child.stderr.take() {
-        pump_log(stderr, app.clone());
+        pump_log(stderr, app.cloned(), slot_key.clone(), shown_window);
     }
 
     let slot: Slot = Arc::new(Mutex::new(child));
     slots()
         .lock()
         .map_err(|_| "Список запущенных игр занят".to_string())?
-        .insert(id.clone(), slot.clone());
+        .insert(slot_key.clone(), slot.clone());
 
-    let handle = app.clone();
-    let profile = id.clone();
+    let handle = app.cloned();
+    let profile = slot_key.clone();
     std::thread::spawn(move || loop {
         let finished = {
             let mut child = slot.lock().unwrap_or_else(|e| e.into_inner());
@@ -788,21 +829,46 @@ fn launch_version(
         };
         if let Some(code) = finished {
             let _ = slots().lock().map(|mut map| map.remove(&profile));
-            let _ = handle.emit("game-exit", profile.clone());
+            if let Some(handle) = &handle {
+                let _ = handle.emit("game-exit", profile.clone());
+            }
             if code.unwrap_or(1) != 0 {
-                let _ = handle.emit(
-                    "launch-warning",
-                    "Игра завершилась с ошибкой. Подробности — в логе игры.",
-                );
+                if let Some(handle) = &handle {
+                    let _ = handle.emit(
+                        "launch-warning",
+                        "Игра завершилась с ошибкой. Подробности — в логе игры.",
+                    );
+                }
             }
             break;
         }
         std::thread::sleep(Duration::from_millis(500));
     });
 
-    let _ = app.emit("game-log-start", id.clone());
+    if let Some(app) = app {
+        let _ = app.emit("game-log-start", id.clone());
+    }
     progress("done", 100, "Игра запущена");
     Ok("started".into())
+}
+
+#[tauri::command]
+fn page_boot_note(text: Option<String>) -> Result<(), String> {
+    use std::io::Write;
+    let dir = data_dir().join("logs");
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let line = format!(
+        "{} {}\n",
+        chrono::Local::now().format("%Y-%m-%d %H:%M:%S"),
+        text.unwrap_or_else(|| "boot".into()).replace(['\r', '\n'], " ")
+    );
+    let mut file = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(dir.join("boot.log"))
+        .map_err(|e| format!("Не записать boot.log: {e}"))?;
+    file.write_all(line.as_bytes())
+        .map_err(|e| format!("Не записать boot.log: {e}"))
 }
 
 #[tauri::command]
@@ -870,8 +936,20 @@ fn set_ui_pref(key: String, value: String) -> Result<(), String> {
 #[tauri::command]
 fn list_profiles() -> Value {
     let root = game_root();
-    let mut out = vec![];
-    for id in installed_versions(&root) {
+    let installed = installed_versions(&root).collect::<Vec<_>>();
+    let mut out = vec![json!({
+        "name": pack::PACK_NAME,
+        "version": install::MC_VERSION,
+        "fabric": false,
+        "loader": "neoforge",
+        "icon": Value::Null,
+        "pack": pack::PACK_ID,
+        "installed": installed.iter().any(|id| id == install::NEOFORGE_ID),
+    })];
+    for id in installed {
+        if id == install::NEOFORGE_ID {
+            continue;
+        }
         let version = read_version_json(&root, &id).unwrap_or_else(|_| json!({}));
         let loader = loader_of(&id, &version);
         let game_version = version
@@ -1309,8 +1387,42 @@ fn unload_main_window(
 #[tauri::command]
 fn set_restore_on_exit(_on: bool) {}
 
+fn effective_ram(ram_mb: u32) -> u32 {
+    if ram_mb >= 1024 {
+        ram_mb
+    } else {
+        6144
+    }
+}
+
+async fn launch_managed(
+    app: &AppHandle,
+    nick: &str,
+    ram_mb: u32,
+    auth: &Value,
+    server: Option<&str>,
+    world: Option<&str>,
+) -> Result<String, String> {
+    let root = game_root();
+    install::ensure(Some(app), &root).await?;
+    pack::sync(Some(app), &root).await?;
+    let dir = pack::game_dir(&root);
+    fs::create_dir_all(&dir).map_err(|e| format!("Не создать {}: {e}", dir.display()))?;
+    launch_version(
+        Some(app),
+        install::NEOFORGE_ID,
+        nick,
+        effective_ram(ram_mb),
+        auth,
+        Some(&dir),
+        server,
+        world,
+        Some(pack::PACK_NAME),
+    )
+}
+
 #[tauri::command]
-fn launch_profile(
+async fn launch_profile(
     app: AppHandle,
     profile: String,
     nick: String,
@@ -1318,11 +1430,66 @@ fn launch_profile(
     auth: Value,
     _prep_ms: Option<u64>,
 ) -> Result<String, String> {
-    launch_version(&app, &profile, &nick, ram_mb, &auth)
+    if pack::is_managed(&profile) {
+        return launch_managed(&app, &nick, ram_mb, &auth, None, None).await;
+    }
+    launch_version(
+        Some(&app),
+        &profile,
+        &nick,
+        effective_ram(ram_mb),
+        &auth,
+        None,
+        None,
+        None,
+        Some(&profile),
+    )
 }
 
 #[tauri::command]
-fn launch_game(
+async fn quick_play(
+    app: AppHandle,
+    profile: String,
+    nick: String,
+    ram_mb: u32,
+    world: Option<String>,
+    server: Option<String>,
+    auth: Option<Value>,
+    _prep_ms: Option<u64>,
+) -> Result<String, String> {
+    let auth = auth.unwrap_or_else(|| json!({ "kind": "offline" }));
+    let _ = profile;
+    launch_managed(
+        &app,
+        &nick,
+        ram_mb,
+        &auth,
+        server.as_deref(),
+        world.as_deref(),
+    )
+    .await
+}
+
+#[tauri::command]
+fn pack_info() -> Value {
+    let root = game_root();
+    let dir = pack::game_dir(&root);
+    let state: Value = fs::read_to_string(dir.join(".epoch-pack.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_else(|| json!({}));
+    json!({
+        "pack": pack::PACK_ID,
+        "name": pack::PACK_NAME,
+        "version": state.get("version").cloned().unwrap_or(Value::Null),
+        "files": state.get("files").and_then(|v| v.as_object()).map(|m| m.len()).unwrap_or(0),
+        "gameDir": dir.to_string_lossy(),
+        "installed": dir.join(".epoch-pack.json").is_file(),
+    })
+}
+
+#[tauri::command]
+async fn launch_game(
     app: AppHandle,
     version: String,
     nick: String,
@@ -1331,7 +1498,17 @@ fn launch_game(
     auth: Value,
     _prep_ms: Option<u64>,
 ) -> Result<String, String> {
-    launch_version(&app, &version, &nick, ram_mb, &auth)
+    launch_version(
+        Some(&app),
+        &version,
+        &nick,
+        effective_ram(ram_mb),
+        &auth,
+        None,
+        None,
+        None,
+        None,
+    )
 }
 
 #[tauri::command]
@@ -1522,6 +1699,8 @@ async fn epoch_api(
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/icon.png"))?;
             if let Some(window) = app.get_webview_window("main") {
@@ -1569,6 +1748,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_version,
             core_version,
+            page_boot_note,
             frontend_ready,
             session_status,
             ui_prefs,
@@ -1656,6 +1836,8 @@ pub fn run() {
             set_restore_on_exit,
             launch_profile,
             launch_game,
+            quick_play,
+            pack_info,
             warm_launch,
             epoch_api
         ])

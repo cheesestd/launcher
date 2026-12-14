@@ -23,7 +23,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     WS_VISIBLE,
 };
 
-const CLASS_NAME: &str = "EpochSetupWindow";
+const CLASS_NAME: &str = "EpochLauncherSetupWindow";
 const WINDOW_TITLE: &str = "Установка Epoch Launcher";
 const WM_APP_UPDATE: u32 = WM_APP + 1;
 const PROGRESS_CLASS: &str = "msctls_progress32";

@@ -17,7 +17,7 @@ import { uiChoice, uiConfirm } from '../state/confirm'
 import { useProfiles } from '../state/profiles'
 import { setVerifiedSeconds } from '../state/playStats'
 import { showToast, useUi } from '../state/ui'
-import { stopRunningGame, useGame } from '../state/game'
+import { stopRunningGame, syncRunningGame, useGame } from '../state/game'
 import { applyLaunchWindowMode } from './window'
 import { setLaunchBusy, surfaceLaunchFailure } from './launchHold'
 import { liveBeat, liveBeatPayload, rememberLiveBeat, trackFailure, trackTimed } from './telemetry'
@@ -491,6 +491,11 @@ export function awaitGameWindow(profile: string, card: boolean) {
     applyLaunchWindowMode()
     return
   }
+  // Игра могла упасть раньше, чем мы дошли сюда: тогда карточку не открываем.
+  if (!useGame.getState().list.includes(profile)) {
+    applyLaunchWindowMode()
+    return
+  }
   waitingWindow = profile
   if (card) {
     useUi.getState().setPrelaunch({
@@ -682,6 +687,19 @@ function doLaunch(name: string) {
       showToast(t('Игра запущена'))
       
       awaitGameWindow(prof || 'default', true)
+      
+      setTimeout(() => {
+        if (!launching) void syncRunningGame()
+      }, 3000)
+      
+      
+      setTimeout(() => {
+        const ui = useUi.getState()
+        if (ui.prelaunch.waiting === (prof || 'default')) {
+          ui.setPrelaunch({ open: false, waiting: '' })
+          applyLaunchWindowMode()
+        }
+      }, 90_000)
     })
     .catch((err) => {
       stopProgress()

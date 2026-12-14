@@ -1,5 +1,5 @@
 const PUBLIC_REPO_RAW = 'https://raw.githubusercontent.com/cheesestd/launcher'
-const SITE = 'https://epoch.net/launcher'
+const SITE = 'https://cheesestd.xyz/launcher'
 const MAX_CHANGES = 20
 
 const CHANGE_SUBJECT = /^(?:feat|fix|perf)(?:\([^)]*\))?!?:\s*(.+)$/i
@@ -62,8 +62,9 @@ export function releaseNotes({ version, changes = [], platforms = {} }) {
 
   const parts = [
     `<p>\n${buttons}\n</p>`,
-    `GitHub Actions built every file in this release from the code under tag \`v${version}\`. Nobody touched them by hand. To check any file: \`gh attestation verify <file> -R epoch/launcher\`. Details: [SAFETY.md](https://github.com/cheesestd/launcher/blob/v${version}/SAFETY.md).`,
-    `The installer always installs the latest version. Antivirus scan results: [epoch.net/launcher/antivirus](${SITE}/antivirus).`,
+    `GitHub Actions built every file in this release from the code under tag \`v${version}\`. Nobody touched them by hand. To check any file: \`gh attestation verify <file> -R cheesestd/launcher\`. Details: [SAFETY.md](https://github.com/cheesestd/launcher/blob/v${version}/SAFETY.md).`,
+    `The installer always installs the latest version. Antivirus scan results: [cheesestd.xyz/launcher/antivirus](${SITE}/antivirus).`,
+    `Windows builds are code signed through the SignPath Foundation open-source program.`,
   ]
 
   if (changes.length) {

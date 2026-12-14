@@ -1,0 +1,344 @@
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::collections::{HashMap, HashSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+use tauri::AppHandle;
+
+use crate::install;
+
+pub const PACK_ID: &str = "continuum2";
+pub const PACK_NAME: &str = "FTB Continuum 2";
+const CDN: &str = "https://cdn.cheesestd.xyz/packs";
+const STATE_FILE: &str = ".epoch-pack.json";
+const PROTECTED: [&str; 5] = ["saves", "screenshots", "logs", "crash-reports", "backups"];
+const PROTECTED_FILES: [&str; 7] = [
+    "options.txt",
+    "optionsof.txt",
+    "servers.dat",
+    "servers.dat_old",
+    "usercache.json",
+    "usernamecache.json",
+    "realms_persistent.json",
+];
+const WORKERS: usize = 6;
+
+#[derive(Serialize, Deserialize, Default, Clone)]
+struct State {
+    #[serde(default)]
+    version: String,
+    #[serde(default)]
+    files: HashMap<String, String>,
+}
+
+pub fn game_dir(root: &Path) -> PathBuf {
+    root.join("packs").join(PACK_ID)
+}
+
+pub fn is_managed(name: &str) -> bool {
+    name == PACK_ID || name == PACK_NAME
+}
+
+fn read_state(dir: &Path) -> State {
+    fs::read_to_string(dir.join(STATE_FILE))
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+fn write_state(dir: &Path, state: &State) -> Result<(), String> {
+    let text = serde_json::to_string(state).map_err(|e| e.to_string())?;
+    let part = dir.join(format!("{STATE_FILE}.part"));
+    fs::write(&part, text).map_err(|e| format!("Не записать состояние сборки: {e}"))?;
+    fs::rename(&part, dir.join(STATE_FILE))
+        .map_err(|e| format!("Не сохранить состояние сборки: {e}"))
+}
+
+fn hash_file(path: &Path) -> Result<String, String> {
+    use std::io::Read;
+    let file = fs::File::open(path).map_err(|e| format!("Не прочитать {}: {e}", path.display()))?;
+    let mut reader = std::io::BufReader::with_capacity(1 << 20, file);
+    let mut hash = Sha256::new();
+    let mut buffer = vec![0u8; 1 << 20];
+    loop {
+        let read = reader
+            .read(&mut buffer)
+            .map_err(|e| format!("Не прочитать {}: {e}", path.display()))?;
+        if read == 0 {
+            break;
+        }
+        hash.update(&buffer[..read]);
+    }
+    Ok(hex::encode(hash.finalize()))
+}
+
+fn local_path(dir: &Path, path: &str) -> PathBuf {
+    dir.join(path.replace('/', std::path::MAIN_SEPARATOR_STR))
+}
+
+async fn try_download(
+    client: &reqwest::Client,
+    url: &str,
+    part: &Path,
+    dest: &Path,
+    size: u64,
+    sha256: &str,
+) -> Result<(), String> {
+    use std::io::Write;
+    let resume = fs::metadata(part).map(|m| m.len()).unwrap_or(0);
+    let mut request = client.get(url);
+    if resume > 0 && resume < size {
+        request = request.header(reqwest::header::RANGE, format!("bytes={resume}-"));
+    }
+    let response = request.send().await.map_err(|e| e.to_string())?;
+    let status = response.status();
+    if !status.is_success() && status.as_u16() != 206 {
+        return Err(format!("HTTP {status}"));
+    }
+    let append = resume > 0 && status.as_u16() == 206;
+    let bytes = response.bytes().await.map_err(|e| e.to_string())?;
+    let mut file = if append {
+        fs::OpenOptions::new().append(true).open(part)
+    } else {
+        fs::File::create(part)
+    }
+    .map_err(|e| format!("Не записать {}: {e}", part.display()))?;
+    file.write_all(&bytes)
+        .map_err(|e| format!("Не записать {}: {e}", part.display()))?;
+    drop(file);
+    let got = fs::metadata(part).map(|m| m.len()).unwrap_or(0);
+    if got != size {
+        let _ = fs::remove_file(part);
+        return Err(format!("ожидали {size} байт, получили {got}"));
+    }
+    if hash_file(part)? != sha256 {
+        let _ = fs::remove_file(part);
+        return Err("хэш не совпал".into());
+    }
+    fs::rename(part, dest).map_err(|e| format!("Не переименовать {}: {e}", dest.display()))
+}
+
+async fn download(
+    client: &reqwest::Client,
+    url: &str,
+    dest: &Path,
+    size: u64,
+    sha256: &str,
+) -> Result<(), String> {
+    if let Some(parent) = dest.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("Не создать {}: {e}", parent.display()))?;
+    }
+    if dest.is_file() {
+        let good = fs::metadata(dest).map(|m| m.len() == size).unwrap_or(false)
+            && hash_file(dest).map(|h| h == sha256).unwrap_or(false);
+        if good {
+            return Ok(());
+        }
+        let _ = fs::remove_file(dest);
+    }
+    let part = dest.with_extension("part");
+    let mut last = String::new();
+    for attempt in 1..=3u32 {
+        match try_download(client, url, &part, dest, size, sha256).await {
+            Ok(()) => return Ok(()),
+            Err(e) => {
+                last = e;
+                let _ = fs::remove_file(&part);
+                tokio::time::sleep(std::time::Duration::from_millis(400 * u64::from(attempt))).await;
+            }
+        }
+    }
+    Err(format!("Не скачалось {url}: {last}"))
+}
+
+fn collect_extra(base: &Path, dir: &Path, wanted: &HashSet<String>, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().to_string();
+        let relative = path
+            .strip_prefix(base)
+            .map(|p| p.to_string_lossy().replace('\\', "/"))
+            .unwrap_or_default();
+        if entry.file_type().map(|t| t.is_dir()).unwrap_or(false) {
+            if !relative.contains('/') && PROTECTED.contains(&name.as_str()) {
+                continue;
+            }
+            collect_extra(base, &path, wanted, out);
+            continue;
+        }
+        if name == STATE_FILE || name.ends_with(".part") {
+            continue;
+        }
+        if !relative.contains('/') && PROTECTED_FILES.contains(&name.as_str()) {
+            continue;
+        }
+        if !wanted.contains(&relative) {
+            out.push(path);
+        }
+    }
+}
+
+/// Сверяет папку сборки с манифестом: докачивает изменённое, убирает лишнее.
+pub async fn sync(app: Option<&AppHandle>, root: &Path) -> Result<String, String> {
+    let dir = game_dir(root);
+    fs::create_dir_all(&dir).map_err(|e| format!("Не создать {}: {e}", dir.display()))?;
+    let client = install::client()?;
+    install::say(app, "pack", 88, "Смотрим версию сборки…");
+
+    let latest = install::http_json(&client, &format!("{CDN}/{PACK_ID}/latest.json")).await?;
+    let version = latest
+        .get("version")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    if version.is_empty() {
+        return Err("В latest.json нет версии сборки".into());
+    }
+    let manifest =
+        install::http_json(&client, &format!("{CDN}/{PACK_ID}/{version}/manifest.json")).await?;
+    let files = manifest
+        .get("files")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    if files.is_empty() {
+        return Err(format!("Манифест сборки {version} пуст"));
+    }
+
+    let state = read_state(&dir);
+    let base = format!("{CDN}/{PACK_ID}/{version}");
+    let mut wanted: HashMap<String, String> = HashMap::new();
+    let mut queue: Vec<(String, u64, String)> = vec![];
+    for file in &files {
+        let (Some(path), Some(sha)) = (
+            file.get("path").and_then(|v| v.as_str()),
+            file.get("sha256").and_then(|v| v.as_str()),
+        ) else {
+            continue;
+        };
+        let size = file.get("size").and_then(|v| v.as_u64()).unwrap_or(0);
+        wanted.insert(path.to_string(), sha.to_string());
+        let dest = local_path(&dir, path);
+        let same = state.files.get(path).map(String::as_str) == Some(sha)
+            && fs::metadata(&dest).map(|m| m.len() == size).unwrap_or(false);
+        if !same {
+            queue.push((path.to_string(), size, sha.to_string()));
+        }
+    }
+
+    let total: u64 = queue.iter().map(|(_, size, _)| *size).sum();
+    let done = Arc::new(AtomicU64::new(0));
+    let shown = Arc::new(AtomicU64::new(0));
+    let checked = Arc::new(std::sync::Mutex::new(State {
+        version: version.clone(),
+        files: state.files.clone(),
+    }));
+    let saved_at = Arc::new(AtomicU64::new(0));
+    let count = queue.len();
+    if count > 0 {
+        install::say(
+            app,
+            "pack",
+            89,
+            &format!("Обновляем сборку: {count} файлов, {} МБ…", total / 1_048_576),
+        );
+        let queue = Arc::new(std::sync::Mutex::new(queue.into_iter()));
+        let error: Arc<std::sync::Mutex<Option<String>>> = Arc::new(std::sync::Mutex::new(None));
+        let mut workers = vec![];
+        for _ in 0..WORKERS.min(count.max(1)) {
+            let queue = queue.clone();
+            let client = client.clone();
+            let done = done.clone();
+            let shown = shown.clone();
+            let checked = checked.clone();
+            let saved_at = saved_at.clone();
+            let error = error.clone();
+            let app = app.cloned();
+            let base = base.clone();
+            let dir = dir.clone();
+            workers.push(tauri::async_runtime::spawn(async move {
+                loop {
+                    if error.lock().map(|e| e.is_some()).unwrap_or(true) {
+                        return;
+                    }
+                    let item = queue.lock().ok().and_then(|mut q| q.next());
+                    let Some((path, size, sha)) = item else {
+                        return;
+                    };
+                    let url = format!("{base}/{path}");
+                    let dest = local_path(&dir, &path);
+                    if let Err(e) = download(&client, &url, &dest, size, &sha).await {
+                        if let Ok(mut slot) = error.lock() {
+                            if slot.is_none() {
+                                *slot = Some(e);
+                            }
+                        }
+                        return;
+                    }
+                    if let Ok(mut st) = checked.lock() {
+                        st.files.insert(path.clone(), sha.clone());
+                    }
+                    let now = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_millis() as u64)
+                        .unwrap_or(0);
+                    if now.saturating_sub(saved_at.load(Ordering::Relaxed)) > 3000 {
+                        saved_at.store(now, Ordering::Relaxed);
+                        if let Ok(st) = checked.lock() {
+                            let _ = write_state(&dir, &st);
+                        }
+                    }
+                    let at = done.fetch_add(size, Ordering::Relaxed) + size;
+                    let before = shown.load(Ordering::Relaxed);
+                    if at < total && at.saturating_sub(before) < 8 * 1024 * 1024 {
+                        continue;
+                    }
+                    shown.store(at, Ordering::Relaxed);
+                    let pct = 89 + ((total.max(1) as f64).min(at as f64) * 10.0 / total.max(1) as f64) as u32;
+                    install::say(
+                        app.as_ref(),
+                        "pack",
+                        pct.min(99),
+                        &format!("Сборка: скачано {} МБ из {} МБ", at / 1_048_576, total / 1_048_576),
+                    );
+                }
+            }));
+        }
+        for worker in workers {
+            let _ = worker.await;
+        }
+        if let Some(e) = error.lock().ok().and_then(|e| e.clone()) {
+            return Err(e);
+        }
+    }
+
+    let mut extra = vec![];
+    let wanted_set: HashSet<String> = wanted.keys().cloned().collect();
+    collect_extra(&dir, &dir, &wanted_set, &mut extra);
+    for path in extra {
+        if path.is_dir() {
+            let _ = fs::remove_dir_all(&path);
+        } else {
+            let _ = fs::remove_file(&path);
+        }
+    }
+
+    // Итоговое состояние: всё, что уже проверено, плюс файлы, которые не пришлось трогать.
+    let mut final_state = checked
+        .lock()
+        .map(|st| st.clone())
+        .unwrap_or_else(|_| State::default());
+    final_state.version = version.clone();
+    for (path, sha) in wanted {
+        final_state.files.insert(path, sha);
+    }
+    final_state.files.retain(|path, _| wanted_set.contains(path));
+    write_state(&dir, &final_state)?;
+    install::say(app, "pack", 99, &format!("Сборка {version} готова"));
+    Ok(version)
+}

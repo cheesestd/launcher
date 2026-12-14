@@ -58,7 +58,7 @@ fn mib(bytes: u64) -> f64 {
                                                                                 
                                                                         
 pub fn run(job: impl FnOnce(&Report) -> Result<(), String>) -> Option<Result<(), String>> {
-    println!("Epoch Launcher — установка");
+    println!("Epoch Launcher — установка (Cheese Studio)");
     let report = Report::new();
     let outcome = job(&report);
     report.clear_line();

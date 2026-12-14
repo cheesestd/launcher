@@ -80,15 +80,27 @@
       }
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI5MzUwRDVGRUE4NUI5NzcKUldSM3VZWHFYdzAxS1VyamhaeUdwQkRTNzZwN3U2WXRjaDFpWDZ6b3FvLzN0bkFvY3JwWEFQeCsK",
+      "endpoints": [
+        "https://cdn.cheesestd.xyz/launcher/latest.json"
+      ]
+    }
+  },
   "bundle": {
     "active": true,
     "targets": [
       "nsis"
     ],
-    "publisher": "Epoch",
+    "publisher": "Cheese Studio",
+    "windows": {
+      "digestAlgorithm": "sha256",
+      "timestampUrl": "http://timestamp.digicert.com"
+    },
     "category": "Game",
     "shortDescription": "Лаунчер Minecraft",
-    "longDescription": "Epoch Launcher — лаунчер Minecraft для проекта Epoch.",
+    "longDescription": "Epoch Launcher — лаунчер Minecraft от Cheese Studio.",
     "icon": [
       "icons/32x32.png",
       "icons/64x64.png",

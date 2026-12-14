@@ -10,11 +10,24 @@
 setTimeout(function () {
   var boot = document.getElementById('boot');
   if (!boot || boot.className.indexOf('gone') !== -1) return;
+  if (document.getElementById('boot-recovery')) return;
   var note = document.createElement('p');
   note.id = 'boot-recovery';
   note.textContent = 'The launcher window is taking long to open. It will try to fix this by itself in a minute, please wait. / Окно лаунчера долго открывается. Через минуту лаунчер попробует исправить это сам, подожди.';
   boot.appendChild(note);
 }, 30000);
+
+setTimeout(function () {
+  var boot = document.getElementById('boot');
+  if (!boot || boot.className.indexOf('gone') !== -1) return;
+  try {
+    var tries = Number(sessionStorage.getItem('m-boot-reload') || 0);
+    if (tries >= 2) return;
+    sessionStorage.setItem('m-boot-reload', String(tries + 1));
+  } catch (e) {}
+  location.reload();
+}, 60000);
+
 </script>
 <meta name="color-scheme" content="dark">
 <link rel="preload" href="/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>

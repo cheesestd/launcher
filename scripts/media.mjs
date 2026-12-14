@@ -19,7 +19,7 @@ export const ROOT = join(import.meta.dirname, '..')
 export const MEDIA = join(ROOT, 'media')
 export const MANIFEST = join(MEDIA, 'manifest.json')
 
-export const BASES = ['https://launcher-storage.epoch.net/media/', 'https://github.com/cheesestd/launcher/releases/download/media/']
+export const BASES = ['https://cdn.cheesestd.xyz/media/', 'https://github.com/cheesestd/launcher/releases/download/media/']
 
                                                                                                                      
                                                                                                      
