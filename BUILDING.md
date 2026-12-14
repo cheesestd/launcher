@@ -1,142 +1,87 @@
-# Сборка Epoch Launcher
+# How to build Epoch Launcher yourself
 
-Для работы нужны Windows 10/11, Node.js 20+, Rust stable и WebView2. Tauri
-ставится вместе с зависимостями проекта. Bun нужен только для тестов и
-проверок — сама сборка без него обходится.
+Russian version: [BUILDING.ru.md](BUILDING.ru.md)
+
+The main platform is Windows 10/11. The first Rust build takes a few minutes; later builds rebuild only what changed.
+
+## 1. Install the tools
+
+- **Node.js 20+** with npm (the repository has `package-lock.json`).
+- **Rust stable** from [rustup.rs](https://rustup.rs) with the `clippy` component.
+- **Visual Studio Build Tools** with the "Desktop development with C++" workload (the MSVC linker).
+- **WebView2 Runtime** — included in Windows 11, install it separately on Windows 10.
+- **Bun** — needed only for `npm test` and the `build:web` gates; the launcher itself builds without it.
 
 ```powershell
 npm install
 ```
 
-## Два режима
-
-`npm run dev` поднимает Vite на `http://127.0.0.1:5173`. Это браузер. Команд
-Tauri здесь нет: аккаунты, файлы, Java и запуск игры не работают. Зато удобно
-править вёрстку и смотреть гардероб.
-
-`npm run tauri dev` открывает окно лаунчера. Vite запускается сам. Вот здесь
-уже работают команды ядра, лобби и настройки. Если проверяете не только CSS,
-запускайте этот режим.
-
-## Косметика
-
-Гардероб не тянет вещи из сети. Ему нужна распакованная папка:
-
-```
-cosmetic-source/
-  assets/
-    millida/
-      cosmetics/
-        manifest.json
-        models/
-        textures/
-      previews/
-      masks/
-      emissive/
-      catalog.json
-```
-
-Путь по умолчанию — `cosmetic-source/assets/millida`. Другой можно задать
-через `EPOCH_COSMETICS_DIR`.
-
-В разработке файлы отдаёт плагин `scripts/dev-cosmetic-models.mjs` по
-`/cosmetics-local/`. При сборке те же папки копируются в
-`dist/cosmetics-local/`. Если папки нет, в консоли будет
-`[local-cosmetics] каталог не найден`, а гардероб останется пустым.
-
-`cosmetic-source/` в `.gitignore`. Это локальные ресурсы, в репозиторий они не
-попадают.
-
-## Сборка
+## 2. Run and build
 
 ```powershell
-npm run build:epoch
+npm run dev            # Vite on http://127.0.0.1:5173, browser only, no core commands
+npm run tauri dev      # the launcher window with the Rust core
 ```
 
-Сначала идёт `tsc`, потом Vite. Результат — в `dist/`.
-
-Установщик Tauri:
+Build the frontend and installer:
 
 ```powershell
-npm run build:release
+npm run build:epoch     # tsc + Vite → dist/
+npm run build:release   # Tauri NSIS installer
 ```
 
-Конфигурация релиза лежит в `src-tauri/tauri.release.conf.json`, основная — в
-`src-tauri/tauri.conf.json`.
+`build:web` additionally runs the frontend and startup-budget gates; it needs Bun. The release configuration lives in `src-tauri/tauri.release.conf.json`, the main one in `src-tauri/tauri.conf.json`.
 
-Есть ещё `npm run build:web`: она добавляет проверки бюджета и фронтенд-гейта.
-Для неё нужен Bun.
+## 3. Get the result
 
-## Проверки
+| What | Where |
+| --- | --- |
+| Frontend | `dist/` |
+| Launcher (debug) | `npm run tauri dev` |
+| Tauri installer | `src-tauri\target\release\bundle\nsis\Epoch Launcher_<version>_x64-setup.exe` and its `.sig` |
+| Bootstrap installer | `installer\target\release\EpochLauncherSetup.exe` (`cargo build --release --manifest-path installer/Cargo.toml`) |
+
+## Checks
 
 ```powershell
 npm run typecheck
-cargo fmt --check
+npm test
+cd src-tauri
 cargo check
 cargo clippy
-npm test
 ```
 
-`npm test` запускает `scripts/test.mjs`, а тот гоняет `*.test.ts` через Bun.
-Если Bun нет, тесты просто не стартуют. Это не падение кода.
+`npm test` runs `scripts/test.mjs` through Bun. Translations are checked by `scripts/i18n-extract.mjs`: every `t('...')` key must exist in `src/i18n/locales/en.json` and `uk.json`.
 
-Переводы проверяются отдельно:
+## Environment variables
 
-```powershell
-node -e "import('./scripts/i18n-extract.mjs').then(m => m.extractKeys())"
-```
-
-`src/i18n/coverage.test.ts` требует, чтобы каждый ключ из `t('...')` был в
-`en.json` и `uk.json`. Добавили строку — добавьте перевод.
-
-## Переменные окружения
-
-| Переменная | Зачем |
+| Variable | Purpose |
 | --- | --- |
-| `EPOCH_DATA_DIR` | свой каталог данных вместо `%APPDATA%\Epoch Launcher` |
-| `EPOCH_GAME_DIR` | свой каталог игры |
-| `EPOCH_COSMETICS_DIR` | папка с локальной косметикой |
-| `EPOCH_JAVA` | конкретный путь к Java |
-| `JAVA_HOME` | стандартный JDK/JRE |
-| `EPOCH_MS_CLIENT_ID` | свой client id Microsoft |
+| `EPOCH_DATA_DIR` | launcher data folder instead of `%APPDATA%\Epoch Launcher` |
+| `EPOCH_GAME_DIR` | game folder instead of `data_dir/game` or `.minecraft` |
+| `EPOCH_COSMETICS_DIR` | local cosmetics folder |
+| `EPOCH_JAVA` | explicit Java executable |
+| `JAVA_HOME` | standard JDK/JRE lookup |
+| `EPOCH_MS_CLIENT_ID` | custom Microsoft client id |
+| `EPOCH_API_BASE` | custom API base instead of `https://api.cheesestd.xyz/v2` |
+| `TAURI_SIGNING_PRIVATE_KEY` / `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | release update signature, see [CODE_SIGNING.md](CODE_SIGNING.md) |
 
-## Если не работает
+## Release checklist
 
-Порт 5173 занят. Убейте старый `npm run dev` или `npm run tauri dev` и
-запустите снова. Tauri ждёт именно этот порт.
+1. Bump the version in `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/tauri.conf.json`, `installer/Cargo.toml` and `installer/Cargo.lock`.
+2. Build the Tauri installer with the updater signing key: `npm run build:release`.
+3. Build `EpochLauncherSetup.exe` and update its SHA-256 in `installer/site-files.json`.
+4. Create the GitHub release `Epoch Launcher vX.Y.Z` and upload `Epoch.Launcher_X.Y.Z_x64-setup.exe` and `EpochLauncherSetup.exe`.
+5. Update `https://cdn.cheesestd.xyz/launcher/latest.json` with the version, URL, signature and SHA-256.
 
-Нет косметики. Проверьте `cosmetic-source/assets/millida/cosmetics/manifest.json`
-и `catalog.json`. Если папка лежит в другом месте, задайте
-`EPOCH_COSMETICS_DIR`.
+## If the build fails
 
-В браузере не работают аккаунты и игра. Так и должно быть. Нужен
-`npm run tauri dev`.
-
-API отвечает 502 или `ENOTFOUND`. В офлайне это нормально: лаунчер и локальный
-гардероб работают, сетевые экраны — нет.
-
-Тесты не запускаются. Установите Bun.
-
-## Чего в сборке нет
-
-Магазина, рубинов, кейсов, платных наборов и серверного каталога косметики.
-Плащи и эмоции из гардероба тоже вырезаны. Если в интерфейсе появится что-то
-из этого списка, значит, в рабочее дерево попал лишний код.
-
-## Проверка установщика на чистой машине
-
-Ставим `EpochLauncherSetup.exe` на ПК (или виртуалку), где лаунчера раньше не было.
-
-| Шаг | Что должно быть |
+| Problem | What to do |
 | --- | --- |
-| Запуск | окно установщика, без UAC-ошибок и без второго экземпляра |
-| Сеть | манифест берётся с `cdn.cheesestd.xyz/launcher/latest.json`, при недоступности — с GitHub |
-| Подпись | при подмене `setup.exe` установщик отказывается ставить и пишет причину |
-| Установка | ярлык на рабочем столе и в меню «Пуск», приложение запускается |
-| Первый запуск | окно лаунчера, вход, «Играть» начинает загрузку сборки |
-| Обновление | поверх старой версии: настройки и миры остаются |
-| Удаление | «Параметры → Приложения»: удаляется, данные (миры, сборки) не стираются без согласия |
-| Антивирус | Defender не жалуется на подпись и поведение |
+| `linker 'link.exe' not found` | Install Visual Studio Build Tools with the C++ workload |
+| `npm` or `cargo` is not recognized | Restart the terminal after installing the tools |
+| Port 5173 is busy | Stop the previous dev server and start again |
+| In the browser accounts and the game do not work | This is expected: use `npm run tauri dev` |
+| Tests do not start | Install Bun |
 
-Если подпись не проходит — проверь, что релиз собран с `TAURI_SIGNING_PRIVATE_KEY`,
-соответствующим `pubkey` в `src-tauri/tauri.conf.json`.
+Want to send a fix? See [CONTRIBUTING.md](CONTRIBUTING.md). Want a fork under your own name? See [TRADEMARK.md](TRADEMARK.md).

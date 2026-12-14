@@ -1,180 +1,101 @@
-# Как устроен Epoch Launcher
+# How Epoch Launcher is built
 
-Epoch — настольный лаунчер Minecraft. Сверху React 19 и TypeScript, снизу
-небольшое Rust-ядро на Tauri 2. Между ними — команды и события.
+Russian version: [ARCHITECTURE.ru.md](ARCHITECTURE.ru.md)
 
-## Где проходит граница
+This document is for people who are going to change the code. It describes the actual state of the repository: the layers, the borders between them, the security rules, the way the game starts, and the steps to add a new IPC command.
 
-Webview рисует интерфейс и собирает ввод. Токены он не читает. По произвольным
-путям на диске не ходит. Всё, что связано с файлами, процессами и секретами,
-делает Rust. Фронтенд знает имена сборок, id аккаунтов и ключи задач, а не
-содержимое токенов.
+## Two layers and the border
 
-Отсюда и странность: в браузере `npm run dev` половина кнопок ничего не умеет.
-Команд Tauri там просто нет. Для настоящей проверки нужен `npm run tauri dev`.
+```
+src/**                  React 19 + TypeScript. Display, input, local UI state.
+   |  invoke(cmd, args) ^  events (game-log, launch-progress, window-visibility…)
+   v                    |
+src-tauri/src/lib.rs    Tauri app, tray, commands, settings, launch, API proxy
+src-tauri/src/*.rs      files, install, pack, content_icons, auth, cosmetics, secrets
+```
 
-## Ядро
+The rule of the border: the webview does not know secrets and does not work with file system paths directly. Anything that needs the disk, processes or tokens is a core command. The frontend works with profile names, account IDs and settings keys.
 
-| Файл | Чем занят |
+Top-level files of the core:
+
+- [src-tauri/src/main.rs](src-tauri/src/main.rs): the entry point, calls `run()` and hides the console in release builds.
+- [src-tauri/src/lib.rs](src-tauri/src/lib.rs): builds the Tauri app: the updater and process plugins, the tray, `AppState`-free commands in `generate_handler!`, launch pipeline, profile settings, pack update commands, content listing, logs, screenshots and `epoch_api`.
+- [src-tauri/src/files.rs](src-tauri/src/files.rs): game folders, disk usage, cache, Java lookup/download (Temurin, Zulu, Semeru), logs, dedupe, backups, game folder moving.
+- [src-tauri/src/install.rs](src-tauri/src/install.rs): Minecraft 1.21.1 client, libraries, assets, Java 21 and NeoForge 21.1.268 installation.
+- [src-tauri/src/pack.rs](src-tauri/src/pack.rs): synchronization of the managed `continuum2` build from `cdn.cheesestd.xyz/packs`, SHA-256 verification, resume, pause/cancel, verify and reinstall.
+- [src-tauri/src/content_icons.rs](src-tauri/src/content_icons.rs): icons from local jars/zips, Modrinth by sha1/sha512 and CurseForge by fingerprint, disk cache.
+- [src-tauri/src/auth.rs](src-tauri/src/auth.rs): Epoch device login, Microsoft device flow, Xbox Live/XSTS/Minecraft session chain.
+- [src-tauri/src/cosmetics.rs](src-tauri/src/cosmetics.rs): cosmetics asset envelope and token helpers.
+- [src-tauri/src/secrets.rs](src-tauri/src/secrets.rs): local secret storage in `secrets.json`, encrypted with Windows DPAPI on Windows.
+- [src-tauri/src/oauth_window.rs](src-tauri/src/oauth_window.rs): separate OAuth window on Windows.
+
+## Services and network
+
+| Address | Purpose |
 | --- | --- |
-| `src-tauri/src/lib.rs` | окно, трей, `config.json`, каталоги данных и игры, запуск, команды, `epoch_api` |
-| `src-tauri/src/auth.rs` | вход Epoch и Microsoft, сессии, профиль, плащи |
-| `src-tauri/src/files.rs` | папки игры, кэш, диск, Java, логи, дедупликация |
-| `src-tauri/src/secrets.rs` | токены и чувствительные строки |
-| `src-tauri/src/oauth_window.rs` | отдельное окно OAuth в Windows |
+| `https://api.cheesestd.xyz/v2` | Epoch API: auth, telemetry, logs, content icons proxy, CurseForge proxy |
+| `https://auth.cheesestd.xyz` | Epoch sign-in page |
+| `https://cdn.cheesestd.xyz/packs/continuum2` | build manifest and files |
+| `https://cdn.cheesestd.xyz/launcher/latest.json` | launcher update manifest |
+| `https://k7.cheesestd.xyz` | admin console (telemetry, packs, cosmetics, MariaDB) |
 
-`data_dir()` умеет три вещи. Берёт `EPOCH_DATA_DIR`, если он задан. Иначе на
-Windows смотрит в `%APPDATA%\Epoch Launcher`. На других системах — в
-`~/.epoch-launcher`. Каталог игры ищется похожим образом: `EPOCH_GAME_DIR`,
-потом `config.json`, потом `data_dir/game`, потом `.minecraft`.
+`epoch_api` in Rust adds the Epoch token and locale headers before calling the API; the webview never sees the token. Direct requests to Modrinth/CurseForge CDNs are used where possible; `sharedFetch` and `mirrorAsset` route Modrinth/CurseForge API and CDN requests through the Epoch API when needed.
 
-`epoch_api` проксирует запросы в `https://api.cheesestd.xyz/v2`: добавляет
-токен Epoch из `secrets.json`, заголовки языка и рынка. Вход Epoch идёт через
-`epoch_login_poll` и `https://auth.cheesestd.xyz`; токен остаётся в Rust и в
-webview не попадает. Панель телеметрии — `https://k7.cheesestd.xyz`.
+## Frontend
 
-## Фронтенд
+- There is no router. A screen is switched with the class `on` on `<section class="screen">`. The active screen is stored in `useUi().screen` ([src/state/ui.ts](src/state/ui.ts), `ScreenId`). Screen components are lazy-loaded in [src/screens/registry.ts](src/screens/registry.ts).
+- State is zustand, one store per area: accounts, profiles, pack install, game, wallpapers, UI, and others under [src/state](src/state).
+- CSS is plain files without preprocessors or CSS frameworks. The import order in [src/main.tsx](src/main.tsx) matters: `01-base` → `13-lite` → `epoch-theme`, then screen styles in their own components. Do not reorder them without checking the cascade.
+- [src/ipc/tauri.ts](src/ipc/tauri.ts) is the bridge to Tauri. The global is turned off (`withGlobalTauri: false`), so XSS cannot reach IPC. `hasTauri()` tells the app from a browser; without the core screens show placeholders.
+- [src/ipc/commands.ts](src/ipc/commands.ts): typed wrappers over `invoke`. [src/ipc/events.ts](src/ipc/events.ts): subscriptions to core events (`game-log`, `launch-progress`, `game-exit`, `game-crash`, `launch-warning`, `game-window`, `launcher-log`, `tray-exit`, `window-visibility`).
+- [src/lib](src/lib): helpers such as `api.ts`, `launch.ts`, `telemetry.ts`, `secure.ts`, `window.ts`, `renderGate.ts`, `clipboard.ts`, `ramPref.ts`, `telemetryPrivacy.ts`, `errorReport.ts`.
+- The build page lives in [src/modals/BuildPage.tsx](src/modals/BuildPage.tsx) with [FilesTab](src/components/build/FilesTab.tsx), [OptionsTab](src/components/build/OptionsTab.tsx) and [LaunchHooksBlock](src/components/build/LaunchHooksBlock.tsx).
 
-Экранов немного: `ClassicHome`, `Play`, `Skins`, `Login`. Остальное — модалки
-и компоненты оболочки.
+## Build page and options
 
-```
-src/screens        экраны
-src/components     общие компоненты
-src/components/lobby     персонаж, фон, амбиент
-src/components/character гардероб
-src/modals         настройки, онбординг, аккаунты
-src/state          zustand-хранилища
-src/lib            логика, API, 3D, кэш, формат
-src/i18n           ключи и таблицы en/uk
-src/styles         тема, пиксельный язык, плотность
-src/vendor/mine3d  локальная 3D-сцена
-src/ipc            invoke и типы команд
-```
+- Content tab lists mods, resource packs and shaders for the managed profile (`list_content`) and allows toggling only files explicitly allowed by `allowed.json` from the CDN; files from the pack manifest are locked.
+- Icons come from `list_content`: local jar/zip icon first is kept in metadata, then Modrinth by file sha1 (fallback sha512), then CurseForge fingerprints through the server proxy; otherwise the local data URI or the category icon in the UI. The cache is `data_dir/cache/content_icons.json`.
+- Files tab uses `list_build_files`, `delete_build_file` and `reveal_build_file`; the path is checked against `..` and service files are protected.
+- Logs tab has live `game-log` output and log files with copy/share (`share_log` uploads through the Epoch API; the result is a CDN URL).
+- Options tab edits profile settings stored in `data_dir/settings/<profile>.json`: name/icon/group/note, memory, GPU preference, Java version/vendor/path, JVM args, window size/fullscreen, launch hooks, verify/reinstall and telemetry switch. `set_profile_*` and `launch_hooks`/`set_launch_hooks` commands own those values; hooks are stored outside the pack folder and changes are confirmed in a native dialog.
 
-Стили лежат слоями. `02-kit.css` задаёт базовые переменные и тёмную тему.
-`epoch-theme.css` перекрашивает её в медь и латунь. `12-pixel.css` добавляет
-срезанные углы. Дальше идут плотность, ширина, лайт-режим и отдельные файлы
-экранов.
+## Security as an architecture principle
 
-## Команды
+1. **Secrets only in Rust.** Tokens live in `secrets.json` encrypted with Windows DPAPI by `secrets.rs`; the frontend only learns whether a session exists (`session_status`). Tokens from old versions that lived in `localStorage` are dropped.
+2. **The webview does not see tokens.** Commands that need the token (API proxy, Microsoft/Epoch sessions, profiles) resolve it in the core. `epoch_api` returns the API response only.
+3. **Paths from external data.** File names and paths are validated before use: `build_file_path` rejects absolute paths and `..`, `safe_name` checks file names in files, `pack.rs` keeps the state in the pack folder, and `install.rs` uses fixed official URLs.
+4. **Downloads are verified.** Pack files are checked by SHA-256 from `manifest.json` before rename, Java client/libraries by Mojang hashes, Java archives by the vendor response, the launcher update by the minisign signature from `tauri.conf.json`.
+5. **Webview permissions are cut down.** [src-tauri/capabilities/default.json](src-tauri/capabilities/default.json) allows only core defaults, window controls, zoom, updater and process restart. No filesystem or shell permissions.
+6. **CSP.** In [tauri.conf.json](src-tauri/tauri.conf.json), `default-src` is `'self'`, `script-src` is `'self'` and `blob:`, `object-src` is `'none'`, `frame-ancestors` is `'none'`. External image/media hosts are limited to HTTPS data/blob.
+7. **No console flash.** Internal console utilities (`reg`, `where`, Java version/installer) are spawned through `hidden_command` with `CREATE_NO_WINDOW` on Windows. User-configured launch hooks are the only place where an external command is started on purpose, after confirmation.
 
-`src/ipc/commands.ts` — тонкая обёртка над `invoke`. Команд много, но группы
-понятные:
+## How the game starts
 
-- версия и запуск: `app_version`, `core_version`, `frontend_ready`;
-- аккаунты и сессии: `session_status`, `ms_*`, `epoch_logout`;
-- сборки: `list_profiles`, `get_profile_groups`, `launch_profile`, `launch_game`;
-- контент: `list_content`, `modpack_info`, `modpack_versions`;
-- файлы: `files::*`, `cache_size`, `disk_usage`, `open_game_folder`;
-- Java: `files::default_java`, `detect_java`, `download_java_runtime`;
-- игра: `running_games`, `stop_game`, `cancel_launch`;
-- интерфейс: `ui_prefs`, `set_ui_pref`, `set_ui_texts`;
-- музыка, обновления, трей, окно.
+`launch_managed` in [lib.rs](src-tauri/src/lib.rs) handles the single managed build:
 
-В webview данные лежат в localStorage. Часть ключей стоит держать в голове:
+1. **Install**: `install::ensure` makes sure Java 21 is available, then installs Minecraft 1.21.1 client, libraries, assets and NeoForge 21.1.268 (`--installClient`). Progress goes through `launch-progress`.
+2. **Pack sync**: `pack::sync` reads `latest.json` and `manifest.json`, downloads only changed files into `*.part`, checks SHA-256, renames them and removes stale files (keeping `saves`, `screenshots`, `logs`, `crash-reports`, `backups` and personal files).
+3. **Profile settings**: `launch_version` reads `data_dir/settings/<profile>.json`: custom JVM args, window size/fullscreen, Java path/major/vendor, GPU preference, CDS and launch hooks.
+4. **Arguments and JVM**: builds the classpath and Minecraft arguments from the version JSON, adds `-Xmx`, optional CDS flags (`-XX:+AutoCreateSharedArchive`, `-XX:SharedArchiveFile`), Java quick-start, GPU preference (`reg add` on Windows, env on Linux), wrapper/pre-launch hooks and environment variables.
+5. **Process**: JVM starts in the pack folder with stdout/stderr streamed to the UI as `game-log`; the window is hidden to tray during the game if configured. An instant exit counts as a crash and emits `game-crash`; post-exit hooks run after the process ends.
 
-| Ключ | Что внутри |
-| --- | --- |
-| `m-accounts` | список аккаунтов |
-| `epoch.account.v1`, `epoch.account.v2` | активный аккаунт |
-| `epoch-worn:<account>` | надетые вещи |
-| `epoch-outfits:<account>` | сохранённые образы |
-| `m-cosmetic-stars` | избранное |
-| `m-anim-char`, `m-anim-bg` | анимации персонажа и фона |
-| `m-ms-cape` | плащ Microsoft в лобби |
-| `m-text-scale`, `m-density` | масштаб и плотность |
-| `m-telemetry-queue`, `m-telemetry-off` | очередь телеметрии и отказ |
+## How to add an IPC command
 
-Плащи и эмоции из гардероба вырезаны. Старые записи с `CAPE` и `EMOTE`
-отфильтровываются при чтении и перезаписываются.
+1. **Logic in the core.** Add a function in a fitting module (`lib.rs`, `files.rs`, `pack.rs`) returning `Result<T, String>`. Errors are shown to the user; keep them clear and short.
+2. **Command wrapper.** Add `#[tauri::command]` in `lib.rs` (or `files.rs`). Mark `async fn` for long work and move blocking work to `tauri::async_runtime::spawn_blocking`.
+3. **Register** the command in `tauri::generate_handler![...]` in [lib.rs](src-tauri/src/lib.rs). Without this, `invoke` returns an unknown-command error.
+4. **Frontend wrapper.** Add a typed `invoke` wrapper in [src/ipc/commands.ts](src/ipc/commands.ts). Argument names are camelCase on the JS side.
+5. **Events** if needed go into [src/ipc/events.ts](src/ipc/events.ts) and return `null` outside Tauri.
+6. **Check**: `npm run typecheck`, `npm test`, and in `src-tauri`: `cargo check` and `cargo test`.
 
-## Косметика
+## Tests and checks
 
-Магазина здесь нет. Каталог и файлы лежат в `cosmetic-source/`, а Vite-плагин
-из `scripts/dev-cosmetic-models.mjs` отдаёт их по `/cosmetics-local/`. При
-сборке те же папки копируются в `dist/cosmetics-local/`. Путь можно
-переопределить через `EPOCH_COSMETICS_DIR`.
+- **Frontend tests**: `npm test` runs `scripts/test.mjs` through Bun. Tests live next to modules as `*.test.ts`; translation coverage is checked by `src/i18n/coverage.test.ts`.
+- **Rust checks**: `cargo check` in `src-tauri`, plus unit tests in `installer/src`.
+- **Build gate**: `npm run build:web` adds `scripts/check-frontend-gate.mjs` and `scripts/check-startup-budget.mjs`.
 
-`src/lib/wardrobeCatalog.ts` читает `catalog.json`. Дальше `Skins.tsx` строит
-ленту, `SkinStage3D.tsx` собирает вещь на фигуре, `itemShot.ts` делает снимок
-для карточки. Маски, частицы и emissive подключаются отдельными модулями.
+## Data on disk
 
-Если папки с ресурсами нет, гардероб просто останется пустым. Ошибка не
-валит лаунчер.
-
-## Лобби
-
-`LobbyKeeper.tsx` держит сцену в портале и не даёт ей пересоздаваться при
-каждом переходе. `LobbyCharacter.tsx` ставит скин, слим-модель, надетые вещи,
-маски, частицы и плащ аккаунта.
-
-Эмоции берутся из `CURATED_EMOTES` в `src/lib/lobbyEmotes.ts`. Там 28 записей,
-остальные эмоции лежат в каталоге и в лобби сами не играются. Для парных
-эмоций есть `duoEmotes`, `duoScenes`, `duoStage`, `duoPreview` и `duoClips.json`.
-
-Плащ Microsoft показывается только для аккаунта Microsoft и только если
-включён `m-ms-cape`.
-
-## Тексты
-
-Русские строки в коде — источник ключей. `en.json` и `uk.json` содержат
-переводы. `t(key, vars)` подставляет значения, `tx(raw)` переводит сообщения
-ядра.
-
-`scripts/i18n-extract.mjs` собирает все `t('...')` и русские строки Rust.
-`src/i18n/coverage.test.ts` падает, если в публичной локали нет ключа. Так что
-новый текст без перевода не проходит проверку.
-
-## Тормоза и деградация
-
-На слабых машинах включается `liteMode` или `gpuLite`. Тогда часть эффектов
-отключается, а карточки гардероба остаются с плоскими превью.
-
-`useIdle3d` и `glPool` следят за числом 3D-контекстов. `itemShot` рендерит
-снимки по одному, с кэшем на 120 штук и таймаутом. Если снимок не успел,
-карточка показывает обычную картинку.
-
-`prefers-reduced-motion` выключает анимации персонажа и фона. Проверка стоит в
-нескольких местах. Одного глобального флага для этого нет.
-
-## Если что-то упало
-
-`Guard` ловит ошибки отдельных React-блоков. `BootUpdate` и `earlyWindow`
-показывают загрузку и обновление. `webviewHealth` и `crash` помогают поднять
-webview, если он не ответил. Необратимые действия идут через `ConfirmModal`.
-
-Ошибки API попадают в тосты через `apiError`. Молча глотать их не нужно: потом
-невозможно понять, почему у человека ничего не произошло.
-
-## Проверки
-
-```powershell
-npx tsc --noEmit
-cargo check
-cargo clippy
-cargo fmt --check
-npm test
-```
-
-Тесты лежат рядом с модулями и называются `*.test.ts`. `scripts/test.mjs`
-запускает их через Bun. Если Bun не установлен, тесты не стартуют — это
-ограничение окружения.
-
-Сборка:
-
-```powershell
-npm run build:epoch
-npm run build:release
-```
-
-## Что делать с новой функцией
-
-Сначала решить, нужна ли команда ядра. Если нужна — добавить её в `lib.rs` или
-`files.rs` и обёртку в `src/ipc/commands.ts`.
-
-Состояние, которое переживает экран, лучше держать в zustand-сторе. Локальный
-`useState` подходит для открытой модалки, но не для надетого скина.
-
-Потом русские строки и переводы. И проверка на узком окне, в лайт-режиме и с
-выключенными анимациями. В конце — `tsc`, тесты и сборка.
+- Launcher data is `data_dir()`: `EPOCH_DATA_DIR`, otherwise `%APPDATA%\Epoch Launcher` on Windows (`~/.epoch-launcher` on Unix). It contains `secrets.json`, `ui-prefs.json`, `settings/<profile>.json`, `cache/`, `java/`, `logs/`, `tmp/`, `launch-hooks.json` and `game/`.
+- Game files are in `game_root()`: `EPOCH_GAME_DIR`, then `config.json` `gameDir`, then `data_dir/game`, then an installed `.minecraft`. The build is in `game/packs/continuum2/` with `.epoch-pack.json` state; `versions/`, `libraries/`, `assets/` are shared.
+- The game folder can be moved by the user (`set_game_dir`); the path is stored in `config.json`.

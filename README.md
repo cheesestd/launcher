@@ -1,63 +1,73 @@
-## Требования
+<p align="center">
+  <img src="screenshots/launcher-preview.png" alt="Epoch Launcher">
+</p>
 
-- Windows 10/11 (основная платформа);
-- Node.js 20+ и npm;
-- Rust stable и компоненты Tauri для Windows;
-- WebView2 (обычно уже установлен в Windows).
+<p align="center">
+  <a href="https://github.com/cheesestd/launcher/releases/latest"><img src="https://img.shields.io/github/v/release/cheesestd/launcher?label=version&color=9B6BFF" alt="Latest version"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-555" alt="License GPL-3.0"></a>
+</p>
 
-## Установка
+*English | Russian version: [README.ru.md](README.ru.md)*
 
-```powershell
-npm install
-```
+Epoch Launcher is a Windows desktop Minecraft launcher built with Tauri 2 (Rust) and React. It installs, updates and launches a single managed build — FTB Continuum 2 on Minecraft 1.21.1 with NeoForge — and keeps Java, game files and updates in one place.
 
-## Запуск интерфейса
+## Install
 
-```powershell
-npm run dev
-```
+1. Download [EpochLauncherSetup.exe](https://github.com/cheesestd/launcher/releases/latest/download/EpochLauncherSetup.exe) or the Windows installer from [Releases](https://github.com/cheesestd/launcher/releases/latest).
+2. Run the installer. The launcher opens by itself.
+3. Press Play: the launcher downloads the build, Java and game files on first start and launches Minecraft.
 
-Открывает Vite на `http://127.0.0.1:5173`. Это только браузерный интерфейс: команды Tauri в нём недоступны.
+The launcher updates itself and the build automatically. You can also verify or reinstall the build from the build page.
 
-## Запуск приложения
+## What it does
 
-```powershell
-npm run tauri dev
-```
+- One ready-to-play build: mods, resource packs, configs and updates are downloaded from our CDN and checked by SHA-256.
+- Build page with five tabs: Content, Screenshots, Logs, Files and Options.
+- Mod and shader icons are found by file hash in Modrinth and CurseForge, with icons from local jars and zips as fallback.
+- Java 21 is downloaded automatically; the Java version, vendor (Temurin, Zulu, Semeru), path, memory and graphics card can be changed in Options.
+- Launch hooks for advanced users: wrapper, pre-launch and post-exit commands, environment variables.
+- Epoch account, Microsoft licence and offline nickname sign-in.
 
-## Сборка
+## FAQ
 
-```powershell
-npm run build:epoch
-npm run build:release
-```
+<details>
+<summary><b>Is it free?</b></summary>
 
-`build:epoch` собирает фронтенд в `dist`. `build:release` собирает установщик Tauri.
+Yes. There are no ads and no extra software in the installer.
+</details>
 
-## Проверки
+<details>
+<summary><b>Do I need to install Java?</b></summary>
 
-```powershell
-npm run typecheck
-cargo fmt --check
-cargo check
-cargo clippy
-npm test
-```
+No. The launcher downloads the right Java itself. If you prefer a custom Java, choose it in the build page under Options.
+</details>
 
-Тесты запускаются через Bun (`npm test`). Если Bun не установлен, тесты не выполнятся.
+<details>
+<summary><b>Do I need a Microsoft account?</b></summary>
 
-## Структура
+No. You can sign in with an Epoch account or play with a nickname. If you own Minecraft, you can use a Microsoft account; the password is entered only on Microsoft's site.
+</details>
 
-- `src/` — React-интерфейс;
-- `src-tauri/` — Rust-ядро и конфигурация Tauri;
-- `scripts/` — служебные скрипты сборки и проверок;
-- `public/` — статические ресурсы интерфейса.
+<details>
+<summary><b>Something does not work</b></summary>
 
-## Подпись Windows
+Write to [Telegram](https://t.me/siiam96) or open an issue. Attach the game log from the build page (Logs → Files) to your report.
+</details>
 
-Windows-сборки Epoch Launcher подписываются через программу SignPath Foundation
-для open-source проектов.
+<details>
+<summary><b>How do I uninstall it?</b></summary>
 
-## Лицензия
+Windows: "Settings" → "Apps" → "Epoch Launcher" → Uninstall. Your worlds and screenshots stay in the launcher data folder unless you delete it yourself.
+</details>
 
-GPL-3.0-only. Полный текст в `LICENSE`.
+## For developers
+
+Rust core (Tauri 2) and a React 19 interface. License: [GPL-3.0-only](LICENSE).
+
+[How to build it yourself](BUILDING.md) · [Architecture](ARCHITECTURE.md) · [How to send a fix](CONTRIBUTING.md) · [Vulnerabilities](SECURITY.md) · [Telemetry](TELEMETRY.md) · [Name and logo](TRADEMARK.md)
+
+## Copyright / DMCA
+
+Copyright and DMCA takedown notices: [dmca@cheesestd.xyz](mailto:dmca@cheesestd.xyz). What a notice must contain: [DMCA.md](DMCA.md).
+
+<sub>NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT. Minecraft is a trademark of Mojang Synergies AB / Microsoft; all rights to the game belong to their owners.</sub>
