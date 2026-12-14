@@ -20,6 +20,7 @@ import {
 } from '../ipc/commands'
 import { listContent, toggleContent, type ContentFile } from '../ipc/commands'
 import { copyText } from '../lib/clipboard'
+import { mirrorAsset } from '../lib/api'
 import { realLaunch } from '../lib/launch'
 import { listenGameLog } from '../ipc/events'
 import type { UnlistenFn } from '../ipc/tauri'
@@ -40,10 +41,33 @@ const TABS: [Tab, string, string][] = [
 const KINDS: [string, string, string][] = [
   ['mod', 'i-blocks', 'Моды'],
   ['resourcepack', 'i-image', 'Ресурспаки'],
-  ['shader', 'i-sun', 'Шейдеры'],
+  ['shader', 'i-eye', 'Шейдеры'],
 ]
 
 const mb = (size: number) => (size / 1048576).toFixed(1) + ' МБ'
+
+/** Значок контента: картинка из каталога/архива, а если её нет — значок раздела. */
+function ModArt({ src, icon }: { src?: string | null; icon: string }) {
+  const [step, setStep] = useState(0)
+  useEffect(() => setStep(0), [src])
+  const candidates = !src
+    ? []
+    : src.startsWith('data:')
+      ? [src]
+      : [src, mirrorAsset(src)].filter(
+          (value, index, list): value is string => !!value && list.indexOf(value) === index,
+        )
+  const url = candidates[step]
+  return (
+    <span className="bpg-art">
+      {url ? (
+        <img src={url} alt="" loading="lazy" onError={() => setStep((v) => v + 1)} />
+      ) : (
+        <Icon id={icon} />
+      )}
+    </span>
+  )
+}
 
 export function BuildPage({ open, profile, onClose }: { open: boolean; profile: string; onClose: () => void }) {
   const [tab, setTab] = useState<Tab>('content')
@@ -267,12 +291,10 @@ export function BuildPage({ open, profile, onClose }: { open: boolean; profile: 
                     filtered.map((file) => (
                       <div className={'bpg-row' + (file.enabled ? '' : ' off')} key={file.file}>
                         <div className="bpg-row-main bpg-row-nosel">
-                          <span className="bpg-art">
-                            <Icon id={activeKind ? activeKind[1] : 'i-blocks'} />
-                          </span>
+                          <ModArt src={file.icon} icon={activeKind ? activeKind[1] : 'i-blocks'} />
                           <span className="bpg-body">
                             <span className="bpg-title">
-                              <b>{file.title || file.name.replace(/\.jar$/, '')}</b>
+                              <b>{file.title || file.name.replace(/\.(jar|zip)$/i, '')}</b>
                               {file.server ? <span className="bpg-tag">{t('Сборка')}</span> : null}
                               {!file.server && !file.allowed ? <span className="bpg-tag bad">{t('Не разрешён')}</span> : null}
                               {!file.enabled ? <span className="bpg-tag">{t('выключен')}</span> : null}

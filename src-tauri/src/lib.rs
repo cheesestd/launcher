@@ -13,6 +13,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Emitter, Manager};
 
 mod auth;
+mod content_icons;
 mod cosmetics;
 mod files;
 pub mod install;
@@ -1792,7 +1793,7 @@ fn jar_meta(path: &Path) -> Value {
     json!({ "title": Value::Null, "version": Value::Null, "authors": "", "source": "" })
 }
 
-fn content_meta(path: &Path) -> Value {
+fn content_meta(path: &Path, kind: &str) -> Value {
     static CACHE: OnceLock<Mutex<HashMap<String, (u64, u64, Value)>>> = OnceLock::new();
     let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
     let meta = fs::metadata(path).ok();
@@ -1810,7 +1811,7 @@ fn content_meta(path: &Path) -> Value {
             }
         }
     }
-    let value = if path
+    let mut value = if path
         .extension()
         .map(|ext| ext.eq_ignore_ascii_case("jar"))
         .unwrap_or(false)
@@ -1819,6 +1820,10 @@ fn content_meta(path: &Path) -> Value {
     } else {
         json!({ "title": Value::Null, "version": Value::Null, "authors": "", "source": "" })
     };
+    let icon = content_icons::local_icon(path, kind);
+    if let Some(obj) = value.as_object_mut() {
+        obj.insert("icon".into(), json!(icon));
+    }
     if let Ok(mut cache) = cache.lock() {
         cache.insert(key, (size, at, value.clone()));
     }
@@ -1832,7 +1837,7 @@ async fn list_content(profile: String, kind: String) -> Value {
     };
     let manifest = pack_manifest_files();
     let allowed = allowed_extra().await;
-    let mut out = vec![];
+    let mut rows: Vec<(Value, PathBuf)> = vec![];
     if let Ok(entries) = fs::read_dir(&dir) {
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().to_string();
@@ -1845,20 +1850,24 @@ async fn list_content(profile: String, kind: String) -> Value {
             let server = manifest.contains(&relative);
             let own_allowed = !server && allowed.iter().any(|p| name_matches(p, &base));
             let size = entry.metadata().map(|m| m.len()).unwrap_or(0);
-            let meta = content_meta(&entry.path());
-            out.push(json!({
-                "name": base,
-                "file": name,
-                "kind": kind,
-                "enabled": enabled,
-                "server": server,
-                "allowed": own_allowed,
-                "size": size,
-                "title": meta.get("title").cloned().unwrap_or(Value::Null),
-                "version": meta.get("version").cloned().unwrap_or(Value::Null),
-                "authors": meta.get("authors").cloned().unwrap_or_else(|| json!("")),
-                "source": meta.get("source").cloned().unwrap_or_else(|| json!("")),
-            }));
+            let meta = content_meta(&entry.path(), &kind);
+            rows.push((
+                json!({
+                    "name": base,
+                    "file": name,
+                    "kind": kind,
+                    "enabled": enabled,
+                    "server": server,
+                    "allowed": own_allowed,
+                    "size": size,
+                    "title": meta.get("title").cloned().unwrap_or(Value::Null),
+                    "version": meta.get("version").cloned().unwrap_or(Value::Null),
+                    "authors": meta.get("authors").cloned().unwrap_or_else(|| json!("")),
+                    "source": meta.get("source").cloned().unwrap_or_else(|| json!("")),
+                    "icon": meta.get("icon").cloned().unwrap_or_else(|| json!("")),
+                }),
+                entry.path(),
+            ));
         }
     }
     let label = |value: &Value| -> String {
@@ -1870,7 +1879,22 @@ async fn list_content(profile: String, kind: String) -> Value {
             .unwrap_or("")
             .to_lowercase()
     };
-    out.sort_by(|a, b| label(a).cmp(&label(b)));
+    rows.sort_by(|a, b| label(&a.0).cmp(&label(&b.0)));
+    let paths: Vec<PathBuf> = rows.iter().map(|(_, path)| path.clone()).collect();
+    let catalog = content_icons::resolve_catalog_icons(&paths).await;
+    let out: Vec<Value> = rows
+        .into_iter()
+        .enumerate()
+        .map(|(idx, (mut row, _))| {
+            let icon = catalog.get(idx).cloned().unwrap_or_default();
+            if !icon.is_empty() {
+                if let Some(obj) = row.as_object_mut() {
+                    obj.insert("icon".into(), json!(icon));
+                }
+            }
+            row
+        })
+        .collect();
     Value::Array(out)
 }
 
@@ -2664,7 +2688,7 @@ fn api_base() -> String {
         .unwrap_or_else(|| "https://api.cheesestd.xyz/v2".to_string())
 }
 
-fn api_url(path: &str) -> String {
+pub(crate) fn api_url(path: &str) -> String {
     if path.starts_with("http://") || path.starts_with("https://") {
         return path.to_string();
     }
@@ -2740,7 +2764,7 @@ fn system_proxy() -> Option<String> {
     None
 }
 
-fn api_client() -> reqwest::Client {
+pub(crate) fn api_client() -> reqwest::Client {
     static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
     CLIENT
         .get_or_init(|| {

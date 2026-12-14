@@ -689,6 +689,7 @@ export interface ContentFile {
   version: string | null
   authors: string
   source: string
+  icon?: string | null
 }
 
 export const listContent = (profile: string, kind: string) =>
