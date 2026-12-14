@@ -427,3 +427,26 @@
     grid-template-columns: 40px minmax(0, 1fr) 120px;
   }
 }
+
+.inst-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--m-border);
+  border-radius: 6px;
+  background: var(--m-surface-2);
+  color: var(--m-fg-muted);
+  cursor: pointer;
+}
+.inst-edit:hover {
+  color: var(--m-fg);
+  border-color: var(--m-accent);
+}
+.inst-edit svg {
+  width: 14px;
+  height: 14px;
+}

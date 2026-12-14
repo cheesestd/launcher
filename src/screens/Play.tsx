@@ -214,17 +214,7 @@ export function Play({ on }: { on: boolean }) {
           {}
           <div className="lobby-mode">
             {}
-            <span
-              className={'lobby-mode-card' + (cardKind ? ' kind-' + cardKind : ' empty')}
-              role="button"
-              tabIndex={0}
-              style={{ cursor: 'pointer' }}
-              onClick={() => setBuildOpen(true)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') setBuildOpen(true)
-              }}
-              title={t('Настройки сборки')}
-            >
+            <span className={'lobby-mode-card' + (cardKind ? ' kind-' + cardKind : ' empty')}>
               <span className="lobby-mode-art">
                 <img className="lobby-mode-photo" src="/bg/epoch-card.png" alt="" />
               </span>
@@ -232,20 +222,19 @@ export function Play({ on }: { on: boolean }) {
                 <span className="lobby-mode-lab">
                   {t(dayZero ? 'Давай начнём играть на' : 'Сейчас играем')}
                 </span>
-                <b>Epoch: Continuum II</b>
-                {modeMeta ? (
-                  <span className="meta">
-                    {modeMeta}
-                    <button
-                      className="inst-edit"
-                      onClick={() => setBuildOpen(true)}
-                      title={t('Изменить')}
-                      aria-label={t('Изменить')}
-                    >
-                      <Icon id="i-edit" />
-                    </button>
-                  </span>
-                ) : null}
+                <span className="lobby-mode-title">
+                  <b>Epoch: Continuum II</b>
+                  <button
+                    type="button"
+                    className="inst-edit"
+                    onClick={() => setBuildOpen(true)}
+                    title={t('Изменить')}
+                    aria-label={t('Изменить')}
+                  >
+                    <Icon id="i-edit" />
+                  </button>
+                </span>
+                {modeMeta ? <span className="meta">{modeMeta}</span> : null}
                 {packStatus?.update ? (
                   <span className="meta" id="lobbyPackUpdate">
                     <span className="hero-num">
