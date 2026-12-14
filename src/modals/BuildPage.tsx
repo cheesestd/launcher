@@ -176,7 +176,7 @@ export function BuildPage({ open, profile, onClose }: { open: boolean; profile: 
   const activeKind = KINDS.find((entry) => entry[0] === kind)
 
   return (
-    <div className="modal-bg instance-page inst-page" role="dialog" aria-modal="true">
+    <div className="modal-bg instance-page inst-page open vis" role="dialog" aria-modal="true">
       <div className="instance-shell">
         <div className="inst-head">
           <button className="inst-back" onClick={onClose}>
