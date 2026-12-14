@@ -777,7 +777,7 @@ fn java_bin(dir: &Path) -> Option<PathBuf> {
     None
 }
 
-fn java_version(path: &Path) -> Option<String> {
+pub(crate) fn java_version(path: &Path) -> Option<String> {
     let out = Command::new(path).arg("-version").output().ok()?;
     let text = String::from_utf8_lossy(&out.stderr);
     for line in text.lines() {
@@ -809,7 +809,11 @@ fn find_managed_java(major: Option<u32>) -> Option<PathBuf> {
             continue;
         }
         let name = e.file_name().to_string_lossy().to_string();
-        let Some(parsed) = name.split('~').next().and_then(|n| n.parse::<u32>().ok()) else {
+        let Some(parsed) = name
+            .split(['~', '-'])
+            .next()
+            .and_then(|n| n.parse::<u32>().ok())
+        else {
             continue;
         };
         if let Some(want) = major {
@@ -930,7 +934,7 @@ pub fn remove_java_runtime(major: u32) -> Result<u64, String> {
             e.path().is_dir()
                 && e.file_name()
                     .to_string_lossy()
-                    .split('~')
+                    .split(['~', '-'])
                     .next()
                     .and_then(|n| n.parse::<u32>().ok())
                     == Some(major)
@@ -1039,8 +1043,7 @@ fn extract_zip(zip_path: &Path, dest: &Path) -> Result<(), String> {
     Ok(())
 }
 
-#[tauri::command]
-pub async fn download_java_runtime(major: u32) -> Result<String, String> {
+fn java_target() -> Result<(&'static str, &'static str), String> {
     let os = if cfg!(windows) {
         "windows"
     } else if cfg!(target_os = "macos") {
@@ -1053,10 +1056,12 @@ pub async fn download_java_runtime(major: u32) -> Result<String, String> {
         "aarch64" => "aarch64",
         other => return Err(format!("Нет Java для архитектуры {other}")),
     };
-    let url = format!(
-        "https://api.adoptium.net/v3/binary/latest/{major}/ga/{os}/{arch}/jre/hotspot/normal/eclipse"
-    );
-    let response = reqwest::get(&url)
+    Ok((os, arch))
+}
+
+/// Скачивает архив по ссылке, распаковывает и кладёт рантайм в data/java/<folder>.
+async fn install_java_archive(url: &str, major: u32, folder: &str) -> Result<String, String> {
+    let response = reqwest::get(url)
         .await
         .map_err(|e| format!("Не удалось скачать Java: {e}"))?;
     if !response.status().is_success() {
@@ -1069,9 +1074,9 @@ pub async fn download_java_runtime(major: u32) -> Result<String, String> {
 
     let tmp = data_dir().join("tmp");
     fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
-    let zip_path = tmp.join(format!("java-{major}.zip"));
+    let zip_path = tmp.join(format!("java-{major}-{folder}.zip"));
     fs::write(&zip_path, &bytes).map_err(|e| e.to_string())?;
-    let unpack = tmp.join(format!("java-{major}-unpack"));
+    let unpack = tmp.join(format!("java-{major}-{folder}-unpack"));
     let _ = fs::remove_dir_all(&unpack);
     fs::create_dir_all(&unpack).map_err(|e| e.to_string())?;
     extract_zip(&zip_path, &unpack)?;
@@ -1084,7 +1089,7 @@ pub async fn download_java_runtime(major: u32) -> Result<String, String> {
         .ok_or_else(|| "Не удалось найти корень Java".to_string())?
         .to_path_buf();
 
-    let dest = managed_java_dir().join(major.to_string());
+    let dest = managed_java_dir().join(folder);
     if dest.exists() {
         fs::remove_dir_all(&dest).map_err(|e| format!("Не удалось заменить Java: {e}"))?;
     }
@@ -1106,4 +1111,107 @@ pub async fn download_java_runtime(major: u32) -> Result<String, String> {
             .join(if cfg!(windows) { "java.exe" } else { "java" }),
     )
     .unwrap_or_else(|| format!("Java {major}")))
+}
+
+fn java_vendor_folder(major: u32, vendor: &str) -> String {
+    if vendor == "temurin" {
+        major.to_string()
+    } else {
+        format!("{major}-{vendor}")
+    }
+}
+
+pub(crate) fn managed_java_for(major: u32, vendor: &str) -> Option<PathBuf> {
+    let root = managed_java_dir();
+    let folder = java_vendor_folder(major, vendor);
+    let exact = root.join(&folder);
+    if let Some(bin) = java_bin(&exact) {
+        return Some(bin);
+    }
+    let prefix = format!("{folder}~");
+    if let Ok(rd) = fs::read_dir(&root) {
+        for entry in rd.flatten() {
+            if entry.path().is_dir()
+                && entry.file_name().to_string_lossy().starts_with(&prefix)
+            {
+                if let Some(bin) = java_bin(&entry.path()) {
+                    return Some(bin);
+                }
+            }
+        }
+    }
+    None
+}
+
+/// Ставит Java выбранного вендора: temurin (Adoptium), zulu (Azul) или semeru (IBM).
+pub(crate) async fn install_java_vendor(major: u32, vendor: &str) -> Result<String, String> {
+    let folder = java_vendor_folder(major, vendor);
+    if let Some(bin) = managed_java_for(major, vendor) {
+        return Ok(java_version(&bin).unwrap_or_else(|| format!("Java {major}")));
+    }
+    let (os, arch) = java_target()?;
+    let os = if os == "mac" { "macos" } else { os };
+    let url = match vendor {
+        "zulu" => {
+            let list_url = format!(
+                "https://api.azul.com/metadata/v1/zulu/packages/?java_version={major}&os={os}&arch={arch}&archive_type=zip&java_package_type=jre&javafx_bundled=false&release_status=ga&latest=true&availability_types=CA&page_size=1"
+            );
+            let list: Value = reqwest::get(&list_url)
+                .await
+                .map_err(|e| format!("Каталог Azul недоступен: {e}"))?
+                .json()
+                .await
+                .map_err(|e| e.to_string())?;
+            let uuid = list
+                .as_array()
+                .and_then(|a| a.first())
+                .and_then(|p| p.get("package_uuid"))
+                .and_then(|v| v.as_str())
+                .filter(|u| u.len() <= 64 && u.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
+                .ok_or_else(|| "У Azul нет JRE для этой Java".to_string())?
+                .to_string();
+            let detail: Value = reqwest::get(format!(
+                "https://api.azul.com/metadata/v1/zulu/packages/{uuid}"
+            ))
+            .await
+            .map_err(|e| format!("Каталог Azul недоступен: {e}"))?
+            .json()
+            .await
+            .map_err(|e| e.to_string())?;
+            detail
+                .get("download_url")
+                .and_then(|v| v.as_str())
+                .filter(|u| u.starts_with("https://cdn.azul.com/"))
+                .ok_or_else(|| "У Azul нет ссылки на архив".to_string())?
+                .to_string()
+        }
+        "semeru" => {
+            let url = format!(
+                "https://api.adoptopenjdk.net/v3/assets/latest/{major}/openj9?architecture={arch}&image_type=jre&os={os}&vendor=ibm"
+            );
+            let assets: Value = reqwest::get(&url)
+                .await
+                .map_err(|e| format!("Каталог Semeru недоступен: {e}"))?
+                .json()
+                .await
+                .map_err(|e| e.to_string())?;
+            assets
+                .as_array()
+                .and_then(|a| a.first())
+                .and_then(|p| p.pointer("/binary/package/link"))
+                .and_then(|v| v.as_str())
+                .filter(|u| u.starts_with("https://"))
+                .ok_or_else(|| "У Semeru нет JRE для этой Java".to_string())?
+                .to_string()
+        }
+        _ => format!(
+            "https://api.adoptium.net/v3/binary/latest/{major}/ga/{os}/{arch}/jre/hotspot/normal/eclipse"
+        ),
+    };
+    install_java_archive(&url, major, &folder).await
+}
+
+#[tauri::command]
+pub async fn download_java_runtime(major: u32) -> Result<String, String> {
+    install_java_vendor(major, "temurin").await
 }

@@ -117,7 +117,8 @@
   background: var(--m-inset);
 }
 .inst-page .bpg-opts {
-  max-width: 680px;
+  max-width: none;
+  padding-bottom: 32px;
 }
 .inst-page .bpg-opt-row {
   display: grid;
@@ -450,3 +451,6 @@
   width: 14px;
   height: 14px;
 }
+
+/* Параметры: подпись максимума памяти у слайдера */
+.set-range { font: 700 12px/1 var(--m-font); color: var(--m-fg-muted); opacity: 0.8; white-space: nowrap; }

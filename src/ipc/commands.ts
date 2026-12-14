@@ -143,6 +143,8 @@ export interface ProfileSettings {
   
   authorLocked?: boolean | null
   javaVendor?: JavaVendorId
+  icon?: string
+  group?: string
   
   embeddedJars?: string[] | null
 }
@@ -491,6 +493,10 @@ export const getPlayStats = () => invoke<PlayStats>('get_play_stats')
 export const labelServer = (addr: string, name: string) => invoke<void>('label_server', { addr, name })
 
 export const getProfileGroups = () => invoke<ProfileGroups>('get_profile_groups')
+export const setProfileGroup = (name: string, group: string) =>
+  invoke<void>('set_profile_group', { name, group })
+export const setProfileIcon = (name: string, icon: string) =>
+  invoke<Profile[]>('set_profile_icon', { name, icon })
 
 export interface ImportExtra {
   name: string

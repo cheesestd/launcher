@@ -1,34 +1,26 @@
 import { useEffect, useState } from 'react'
 import { Icon } from '../components/Icon'
 import { FilesTab } from '../components/build/FilesTab'
+import { OptionsTab } from '../components/build/OptionsTab'
 import { BuildIcon } from '../components/playhub/BuildIcon'
-import { Slider } from '../components/Slider'
 import { Toggle } from '../components/SetKit'
 import {
   convertFileSrc,
-  defaultJava,
   listLogs,
   listScreenshots,
   loadProfileSettings,
   openProfileFolder,
   openScreenshots,
   packInfo,
-  packReinstall,
-  packVerify,
-  pickJavaPath,
   readLog,
-  saveProfileSettings,
-  setProfileRam,
   shareLog,
   type LogFile,
   type PackStatus,
-  type ProfileSettings,
   type ScreenshotFile,
 } from '../ipc/commands'
 import { listContent, toggleContent, type ContentFile } from '../ipc/commands'
 import { copyText } from '../lib/clipboard'
 import { realLaunch } from '../lib/launch'
-import { forgetSentTelemetry, setTelemetryEnabled, telemetryEnabled } from '../lib/telemetry'
 import { listenGameLog } from '../ipc/events'
 import type { UnlistenFn } from '../ipc/tauri'
 import { usePackInstall } from '../state/packInstall'
@@ -56,16 +48,12 @@ const mb = (size: number) => (size / 1048576).toFixed(1) + ' МБ'
 export function BuildPage({ open, profile, onClose }: { open: boolean; profile: string; onClose: () => void }) {
   const [tab, setTab] = useState<Tab>('content')
   const [kind, setKind] = useState('mod')
-  const [settings, setSettings] = useState<ProfileSettings | null>(null)
-  const [ram, setRam] = useState(0)
-  const [javaVersion, setJavaVersion] = useState('')
+  const [headerIcon, setHeaderIcon] = useState('')
   const [content, setContent] = useState<ContentFile[]>([])
   const [logs, setLogs] = useState<LogFile[]>([])
   const [shots, setShots] = useState<ScreenshotFile[]>([])
   const [logText, setLogText] = useState('')
   const [gameDir, setGameDir] = useState('')
-  const [stats, setStats] = useState(true)
-  const [busy, setBusy] = useState('')
   const [query, setQuery] = useState('')
   const [onlyEnabled, setOnlyEnabled] = useState(false)
   const [counts, setCounts] = useState<Record<string, number>>({})
@@ -79,15 +67,8 @@ export function BuildPage({ open, profile, onClose }: { open: boolean; profile: 
 
   useEffect(() => {
     if (!open) return
-    setStats(telemetryEnabled())
     void loadProfileSettings(profile)
-      .then((s) => {
-        setSettings(s)
-        setRam(Math.round((s.ramMb || 0) / 1024))
-      })
-      .catch(() => setSettings({}))
-    void defaultJava()
-      .then((j) => setJavaVersion(j?.version ?? ''))
+      .then((s) => setHeaderIcon(s.icon || ''))
       .catch(() => undefined)
     void packInfo()
       .then((p) => setGameDir(String(p.gameDir || '')))
@@ -142,11 +123,6 @@ export function BuildPage({ open, profile, onClose }: { open: boolean; profile: 
 
   if (!open) return null
 
-  const patch = (next: Partial<ProfileSettings>) => {
-    setSettings((prev) => ({ ...(prev ?? {}), ...next }))
-    void saveProfileSettings(profile, next).catch(() => showToast(t('Не удалось сохранить настройки'), 'error'))
-  }
-
   const toggle = async (file: ContentFile) => {
     if (file.server) {
       showToast(t('Это мод сборки: его нельзя выключить'), 'error')
@@ -161,26 +137,6 @@ export function BuildPage({ open, profile, onClose }: { open: boolean; profile: 
       setContent(await listContent(profile, kind))
     } catch (e) {
       showToast(tx(e), 'error')
-    }
-  }
-
-  const run = async (what: 'verify' | 'reinstall') => {
-    setBusy(what)
-    try {
-      if (what === 'verify') {
-        const report = await packVerify()
-        showToast(
-          report.count ? t('Найдено битых файлов: {n}', { n: report.count }) : t('Все файлы на месте'),
-          report.count ? 'error' : 'ok',
-        )
-      } else {
-        await packReinstall()
-        showToast(t('Сборка переустановлена'))
-      }
-    } catch (e) {
-      showToast(tx(e), 'error')
-    } finally {
-      setBusy('')
     }
   }
 
@@ -206,7 +162,7 @@ export function BuildPage({ open, profile, onClose }: { open: boolean; profile: 
           </button>
           <div className="inst-hero">
             <div className="inst-icon">
-              <BuildIcon icon={null} name={profile} size={60} />
+              <BuildIcon icon={headerIcon || null} name={profile} size={60} />
             </div>
             <div className="inst-titles">
               <h1>Epoch: Continuum II</h1>
@@ -475,117 +431,7 @@ export function BuildPage({ open, profile, onClose }: { open: boolean; profile: 
 
         {tab === 'files' ? <FilesTab profile={profile} active={tab === 'files'} /> : null}
 
-        {tab === 'opts' ? (
-              <div className="bpg-opts">
-                <div className="bpg-sec-h">{t('Параметры')}</div>
-                <div className="bpg-opt-row">
-                  <b>{t('Память (RAM)')}</b>
-                  <small>{t('0 — подобрать автоматически')}</small>
-                  <div className="bpg-opt-line">
-                    <Slider
-                      value={ram}
-                      min={0}
-                      max={16}
-                      step={1}
-                      onChange={(v) => {
-                        setRam(v)
-                        void setProfileRam(profile, v * 1024).catch(() => showToast(t('Не удалось сохранить память'), 'error'))
-                      }}
-                    />
-                    <span style={{ minWidth: 70, textAlign: 'right' }}>{ram ? ram + ' ГБ' : t('авто')}</span>
-                  </div>
-                </div>
-                <div className="bpg-opt-row">
-                  <b>{t('Аргументы JVM')}</b>
-                  <small>{t('Дополнительные флаги, через пробел')}</small>
-                  <input
-                    className="input"
-                    value={settings?.jvmArgs ?? ''}
-                    placeholder="-XX:+UseG1GC"
-                    onChange={(e) => patch({ jvmArgs: e.target.value })}
-                  />
-                </div>
-                <div className="bpg-opt-row">
-                  <b>{t('Java')}</b>
-                  <div className="bpg-opt-line">
-                    <span style={{ flex: 1, color: 'var(--m-fg-muted)' }}>
-                      {settings?.javaPath || javaVersion || t('Java 21 из лаунчера')}
-                    </span>
-                    <button
-                      className="btn sm secondary"
-                      onClick={() =>
-                        void pickJavaPath()
-                          .then((j) => {
-                            if (j?.path) patch({ javaPath: j.path })
-                          })
-                          .catch(() => undefined)
-                      }
-                    >
-                      {t('Выбрать')}
-                    </button>
-                    {settings?.javaPath ? (
-                      <button className="btn sm ghost" onClick={() => patch({ javaPath: '' })}>
-                        {t('Сбросить')}
-                      </button>
-                    ) : null}
-                  </div>
-                </div>
-                <div className="bpg-opt-row">
-                  <b>{t('Окно игры')}</b>
-                  <small>{t('Пусто — размер по умолчанию')}</small>
-                  <div className="bpg-opt-line">
-                    <input
-                      className="input"
-                      style={{ width: 90 }}
-                      value={settings?.width || ''}
-                      placeholder={t('ширина')}
-                      onChange={(e) => patch({ width: Number(e.target.value) || 0 })}
-                    />
-                    <span>×</span>
-                    <input
-                      className="input"
-                      style={{ width: 90 }}
-                      value={settings?.height || ''}
-                      placeholder={t('высота')}
-                      onChange={(e) => patch({ height: Number(e.target.value) || 0 })}
-                    />
-                    <Toggle
-                      label={t('Полный экран')}
-                      on={!!settings?.fullscreen}
-                      onChange={() => patch({ fullscreen: !settings?.fullscreen })}
-                    />
-                  </div>
-                </div>
-                <div className="bpg-opt-row">
-                  <b>{t('Обслуживание')}</b>
-                  <div className="bpg-opt-line">
-                    <button className="btn sm secondary" disabled={!!busy} onClick={() => void run('verify')}>
-                      {t('Проверить файлы')}
-                    </button>
-                    <button className="btn sm secondary" disabled={!!busy} onClick={() => void run('reinstall')}>
-                      {t('Переустановить')}
-                    </button>
-                    <button className="btn sm ghost" onClick={() => void openProfileFolder(profile).catch(() => undefined)}>
-                      {t('Папка сборки')}
-                    </button>
-                  </div>
-                </div>
-                <div className="bpg-opt-row">
-                  <b>{t('Статистика')}</b>
-                  <small>{t('Пароли, токены, файлы и содержимое чата не отправляются.')}</small>
-                  <Toggle
-                    label={t('Отправлять статистику')}
-                    on={stats}
-                    onChange={() => {
-                      const next = !stats
-                      setStats(next)
-                      setTelemetryEnabled(next)
-                      if (!next) void forgetSentTelemetry()
-                    }}
-                  />
-                </div>
-              </div>
-            ) : null}
+        {tab === 'opts' ? <OptionsTab profile={profile} onIcon={setHeaderIcon} /> : null}
           </div>
         </div>
       </div>

@@ -690,6 +690,7 @@ pub fn launch_version(
         "Java не найдена. Установи Java 21 или задай JAVA_HOME / EPOCH_JAVA.".to_string()
     })?;
     let settings = read_profile_settings(&slot_key);
+    let mut java_pinned = false;
     if let Some(path) = settings
         .get("javaPath")
         .and_then(|v| v.as_str())
@@ -698,6 +699,22 @@ pub fn launch_version(
         let custom = PathBuf::from(path.trim());
         if custom.is_file() {
             java = custom;
+            java_pinned = true;
+        }
+    }
+    if !java_pinned {
+        if let Some(major) = settings
+            .get("javaMajor")
+            .and_then(|v| v.as_u64())
+            .filter(|m| *m >= 8)
+        {
+            let vendor = settings
+                .get("javaVendor")
+                .and_then(|v| v.as_str())
+                .unwrap_or("temurin");
+            if let Some(bin) = files::managed_java_for(major as u32, vendor) {
+                java = bin;
+            }
         }
     }
 
@@ -799,9 +816,49 @@ pub fn launch_version(
     if !jvm.iter().any(|a| a.starts_with("-Djava.library.path")) {
         jvm.push(format!("-Djava.library.path={}", natives.display()));
     }
-    if let Some(extra) = settings.get("jvmArgs").and_then(|v| v.as_str()) {
-        for arg in extra.split_whitespace() {
-            jvm.push(arg.to_string());
+    let own_args = settings
+        .get("jvmArgs")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    for arg in own_args.split_whitespace() {
+        jvm.push(arg.to_string());
+    }
+    if settings.get("cds").and_then(|v| v.as_bool()).unwrap_or(false)
+        && !settings
+            .get("cdsBroken")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false)
+    {
+        let major = files::java_version(&java).and_then(|v| java_major_of(&v));
+        let overridden = own_args.split_whitespace().any(|a| {
+            a.contains("SharedArchive")
+                || a.starts_with("-Xshare")
+                || a.contains("ArchiveClassesAtExit")
+                || a.contains("DumpLoadedClassList")
+        });
+        if let Some(major) = major.filter(|m| *m >= 19).filter(|_| !overridden) {
+            let key: String = slot_key
+                .chars()
+                .map(|c| {
+                    if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                        c
+                    } else {
+                        '_'
+                    }
+                })
+                .collect();
+            let archive = data_dir()
+                .join("cds")
+                .join(format!("{key}-{id}-j{major}.jsa"));
+            if let Some(dir) = archive.parent() {
+                let _ = fs::create_dir_all(dir);
+            }
+            let at = usize::from(jvm.first().is_some_and(|a| a.starts_with("-Xmx")));
+            jvm.insert(
+                at,
+                format!("-XX:SharedArchiveFile={}", archive.to_string_lossy()),
+            );
+            jvm.insert(at, "-XX:+AutoCreateSharedArchive".into());
         }
     }
 
@@ -866,7 +923,19 @@ pub fn launch_version(
     }
 
     progress("launch", at_launch, "Запускаем Minecraft…");
-    let mut command = Command::new(&java);
+    let hooks = stored_hooks(&slot_key);
+    if !hooks.pre_launch.is_empty() {
+        progress("prepare", at_launch, "Команда перед запуском…");
+        run_pre_launch(&hooks, &game_dir, &slot_key)?;
+    }
+    let mut command = match split_command(&hooks.wrapper).split_first() {
+        Some((program, args)) => {
+            let mut cmd = Command::new(program);
+            cmd.args(args).arg(&java);
+            cmd
+        }
+        None => Command::new(&java),
+    };
     command
         .args(&jvm)
         .arg(&main_class)
@@ -875,6 +944,10 @@ pub fn launch_version(
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    for (k, v) in &hooks.env {
+        command.env(k, v);
+    }
+    apply_gpu_pref(&mut command, &java, &settings);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -904,6 +977,9 @@ pub fn launch_version(
     let handle = app.cloned();
     let profile = slot_key.clone();
     let crash_dir = game_dir.clone();
+    let post_hooks = hooks.clone();
+    let post_dir = game_dir.clone();
+    let post_profile = slot_key.clone();
     std::thread::spawn(move || loop {
         let finished = {
             let mut child = slot.lock().unwrap_or_else(|e| e.into_inner());
@@ -930,6 +1006,9 @@ pub fn launch_version(
                         "Игра завершилась с ошибкой. Подробности — в логе игры.",
                     );
                 }
+            }
+            if !post_hooks.post_exit.is_empty() {
+                run_post_exit(&post_hooks, &post_dir, &post_profile);
             }
             break;
         }
@@ -1028,12 +1107,18 @@ fn set_ui_pref(key: String, value: String) -> Result<(), String> {
 fn list_profiles() -> Value {
     let root = game_root();
     let installed = installed_versions(&root).collect::<Vec<_>>();
+    let managed_icon = read_profile_settings(pack::PACK_NAME)
+        .get("icon")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())
+        .map(Value::from)
+        .unwrap_or(Value::Null);
     let mut out = vec![json!({
         "name": pack::PACK_NAME,
         "version": install::MC_VERSION,
         "fabric": false,
         "loader": "neoforge",
-        "icon": Value::Null,
+        "icon": managed_icon,
         "pack": pack::PACK_ID,
         "installed": installed.iter().any(|id| id == install::NEOFORGE_ID),
     })];
@@ -1061,7 +1146,17 @@ fn list_profiles() -> Value {
 
 #[tauri::command]
 fn get_profile_groups() -> Value {
-    json!({})
+    let group = read_profile_settings(pack::PACK_NAME)
+        .get("group")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if group.is_empty() {
+        json!({})
+    } else {
+        json!({ pack::PACK_NAME: group })
+    }
 }
 
 #[tauri::command]
@@ -1125,7 +1220,402 @@ fn load_profile_settings(profile: String) -> Value {
         "width": v.get("width").and_then(|x| x.as_u64()).unwrap_or(0),
         "height": v.get("height").and_then(|x| x.as_u64()).unwrap_or(0),
         "fullscreen": v.get("fullscreen").and_then(|x| x.as_bool()).unwrap_or(false),
+        "gpu": v.get("gpu").and_then(|x| x.as_str()).unwrap_or("auto"),
+        "cds": v.get("cds").and_then(|x| x.as_bool()).unwrap_or(false),
+        "cdsBroken": v.get("cdsBroken").and_then(|x| x.as_bool()).unwrap_or(false),
+        "javaVendor": v.get("javaVendor").and_then(|x| x.as_str()).unwrap_or("temurin"),
+        "icon": v.get("icon").and_then(|x| x.as_str()).unwrap_or(""),
+        "group": v.get("group").and_then(|x| x.as_str()).unwrap_or(""),
     })
+}
+
+fn merge_profile_settings(profile: &str, patch: serde_json::Map<String, Value>) -> Result<(), String> {
+    let mut current = read_profile_settings(profile);
+    if let Some(target) = current.as_object_mut() {
+        for (key, value) in patch {
+            target.insert(key, value);
+        }
+    }
+    write_profile_settings(profile, &current)
+}
+
+#[tauri::command]
+fn set_profile_gpu(profile: String, pref: String) -> Result<String, String> {
+    let pref = match pref.as_str() {
+        "discrete" => "discrete",
+        "integrated" => "integrated",
+        _ => "auto",
+    };
+    let mut patch = serde_json::Map::new();
+    patch.insert("gpu".into(), json!(pref));
+    merge_profile_settings(&profile, patch)?;
+    Ok(pref.to_string())
+}
+
+#[tauri::command]
+fn gpu_switch_supported() -> bool {
+    cfg!(windows) || cfg!(target_os = "linux")
+}
+
+#[tauri::command]
+fn set_profile_cds(profile: String, on: bool) -> Result<bool, String> {
+    let mut patch = serde_json::Map::new();
+    patch.insert("cds".into(), json!(on));
+    patch.insert("cdsBroken".into(), json!(false));
+    merge_profile_settings(&profile, patch)?;
+    Ok(on)
+}
+
+#[tauri::command]
+fn set_profile_group(name: String, group: String) -> Result<(), String> {
+    let mut patch = serde_json::Map::new();
+    patch.insert("group".into(), json!(group.trim()));
+    merge_profile_settings(&name, patch)
+}
+
+#[tauri::command]
+fn set_profile_icon(name: String, icon: String) -> Value {
+    let mut patch = serde_json::Map::new();
+    patch.insert("icon".into(), json!(icon));
+    let _ = merge_profile_settings(&name, patch);
+    list_profiles()
+}
+
+#[tauri::command]
+async fn set_profile_java_major(profile: String, major: Option<u32>) -> Result<String, String> {
+    let Some(major) = major else {
+        let mut patch = serde_json::Map::new();
+        patch.insert("javaMajor".into(), Value::Null);
+        patch.insert("javaPath".into(), json!(""));
+        merge_profile_settings(&profile, patch)?;
+        return Ok(String::new());
+    };
+    let version = match files::managed_java_for(major, "temurin") {
+        Some(bin) => files::java_version(&bin).unwrap_or_else(|| format!("Java {major}")),
+        None => files::download_java_runtime(major).await?,
+    };
+    let mut patch = serde_json::Map::new();
+    patch.insert("javaMajor".into(), json!(major));
+    patch.insert("javaPath".into(), json!(""));
+    merge_profile_settings(&profile, patch)?;
+    Ok(version)
+}
+
+#[tauri::command]
+async fn set_profile_java_vendor(profile: String, vendor: String) -> Result<String, String> {
+    if !matches!(vendor.as_str(), "temurin" | "zulu" | "semeru") {
+        return Err("Такую сборку Java лаунчер не ставит".into());
+    }
+    let settings = read_profile_settings(&profile);
+    let major = settings
+        .get("javaMajor")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0) as u32;
+    if major < 8 {
+        return Err("Сначала выбери версию Java для сборки".into());
+    }
+    let version = files::install_java_vendor(major, &vendor).await?;
+    let mut patch = serde_json::Map::new();
+    patch.insert("javaVendor".into(), json!(vendor));
+    merge_profile_settings(&profile, patch)?;
+    Ok(version)
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct LaunchHooks {
+    wrapper: String,
+    pre_launch: String,
+    post_exit: String,
+    env: std::collections::BTreeMap<String, String>,
+}
+
+impl LaunchHooks {
+    fn is_empty(&self) -> bool {
+        self.wrapper.trim().is_empty()
+            && self.pre_launch.trim().is_empty()
+            && self.post_exit.trim().is_empty()
+            && self.env.is_empty()
+    }
+}
+
+fn hooks_path() -> PathBuf {
+    data_dir().join("launch-hooks.json")
+}
+
+fn load_all_hooks() -> std::collections::BTreeMap<String, LaunchHooks> {
+    fs::read_to_string(hooks_path())
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default()
+}
+
+fn split_command(line: &str) -> Vec<String> {
+    let mut out = vec![];
+    let mut cur = String::new();
+    let mut quote: Option<char> = None;
+    let mut started = false;
+    for c in line.chars() {
+        match (quote, c) {
+            (Some(q), c) if c == q => quote = None,
+            (Some(_), c) => cur.push(c),
+            (None, '"' | '\'') => {
+                quote = Some(c);
+                started = true;
+            }
+            (None, c) if c.is_whitespace() => {
+                if started {
+                    out.push(std::mem::take(&mut cur));
+                    started = false;
+                }
+            }
+            (None, c) => {
+                cur.push(c);
+                started = true;
+            }
+        }
+    }
+    if started {
+        out.push(cur);
+    }
+    out
+}
+
+fn hook_display_safe(text: &str) -> bool {
+    !text.chars().any(|c| {
+        c.is_control()
+            || matches!(
+                c,
+                '\u{2028}'
+                    | '\u{2029}'
+                    | '\u{200E}'
+                    | '\u{200F}'
+                    | '\u{061C}'
+                    | '\u{202A}'..='\u{202E}'
+                    | '\u{2066}'..='\u{2069}'
+            )
+    })
+}
+
+fn env_name_ok(name: &str) -> bool {
+    const DENIED: [&str; 6] = [
+        "JAVA_TOOL_OPTIONS",
+        "_JAVA_OPTIONS",
+        "JDK_JAVA_OPTIONS",
+        "CLASSPATH",
+        "LD_PRELOAD",
+        "LD_AUDIT",
+    ];
+    let mut chars = name.chars();
+    let first_ok = chars
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_');
+    let upper = name.to_ascii_uppercase();
+    first_ok
+        && name.len() <= 64
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        && !DENIED.contains(&upper.as_str())
+        && !upper.starts_with("EPOCH_")
+        && !upper.starts_with("DYLD_")
+}
+
+fn validate_hooks(h: &LaunchHooks) -> Result<LaunchHooks, String> {
+    let mut clean = LaunchHooks::default();
+    for (field, value) in [
+        (&mut clean.wrapper, &h.wrapper),
+        (&mut clean.pre_launch, &h.pre_launch),
+        (&mut clean.post_exit, &h.post_exit),
+    ] {
+        let v = value.trim();
+        if v.chars().count() > 1024 {
+            return Err("Команда длиннее 1024 символов".into());
+        }
+        if !hook_display_safe(v) {
+            return Err("Команда должна быть одной строкой".into());
+        }
+        if !v.is_empty() && split_command(v).is_empty() {
+            return Err("В команде нет программы".into());
+        }
+        *field = v.to_string();
+    }
+    if h.env.len() > 32 {
+        return Err("Переменных окружения больше 32".into());
+    }
+    for (k, v) in &h.env {
+        let k = k.trim();
+        if !env_name_ok(k) {
+            return Err(format!("Переменную {} задать нельзя", k));
+        }
+        if v.chars().count() > 2048 || !hook_display_safe(v) {
+            return Err(format!("Значение переменной {} не подходит", k));
+        }
+        clean.env.insert(k.to_string(), v.to_string());
+    }
+    Ok(clean)
+}
+
+fn stored_hooks(profile: &str) -> LaunchHooks {
+    load_all_hooks()
+        .remove(profile)
+        .and_then(|h| validate_hooks(&h).ok())
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+fn launch_hooks(profile: String) -> LaunchHooks {
+    stored_hooks(&profile)
+}
+
+#[tauri::command]
+async fn set_launch_hooks(profile: String, hooks: LaunchHooks) -> Result<bool, String> {
+    let clean = validate_hooks(&hooks)?;
+    if clean == stored_hooks(&profile) {
+        return Ok(true);
+    }
+    if !clean.is_empty() {
+        let mut lines = vec![format!("Сборка / Build «{}»", profile), String::new()];
+        for (label, v) in [
+            ("Обёртка / Wrapper", &clean.wrapper),
+            ("Перед запуском / Before launch", &clean.pre_launch),
+            ("После выхода / After exit", &clean.post_exit),
+        ] {
+            if !v.is_empty() {
+                lines.push(format!("{label}: {v}"));
+            }
+        }
+        for (k, v) in &clean.env {
+            lines.push(format!("{k}={v}"));
+        }
+        lines.push(String::new());
+        lines.push("Лаунчер будет запускать эти программы от твоего имени. Нажми OK, только если вписал их сам.".into());
+        lines.push("The launcher will run these programs as you. Press OK only if you typed them yourself.".into());
+        let answer = rfd::MessageDialog::new()
+            .set_title("Epoch Launcher")
+            .set_description(lines.join("\n"))
+            .set_level(rfd::MessageLevel::Warning)
+            .set_buttons(rfd::MessageButtons::OkCancel)
+            .show();
+        if !matches!(
+            answer,
+            rfd::MessageDialogResult::Ok | rfd::MessageDialogResult::Yes
+        ) {
+            return Ok(false);
+        }
+    }
+    let mut all = load_all_hooks();
+    if clean.is_empty() {
+        all.remove(&profile);
+    } else {
+        all.insert(profile, clean);
+    }
+    let dir = data_dir();
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let text = serde_json::to_string_pretty(&all).map_err(|e| e.to_string())?;
+    fs::write(hooks_path(), text).map_err(|e| format!("Не сохранить команды запуска: {e}"))?;
+    Ok(true)
+}
+
+fn hook_command(line: &str, game_dir: &Path, profile: &str) -> Option<Command> {
+    let parts = split_command(line);
+    let (program, args) = parts.split_first()?;
+    let mut cmd = Command::new(program);
+    cmd.args(args)
+        .current_dir(game_dir)
+        .env("EPOCH_PROFILE", profile)
+        .env("EPOCH_GAME_DIR", game_dir);
+    Some(cmd)
+}
+
+fn run_pre_launch(h: &LaunchHooks, game_dir: &Path, profile: &str) -> Result<(), String> {
+    let Some(mut cmd) = hook_command(&h.pre_launch, game_dir, profile) else {
+        return Ok(());
+    };
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| format!("Команда перед запуском не запустилась: {e}"))?;
+    let started = std::time::Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) if status.success() => return Ok(()),
+            Ok(Some(status)) => {
+                let code = status
+                    .code()
+                    .map(|c| c.to_string())
+                    .unwrap_or_else(|| "?".into());
+                return Err(format!("Команда перед запуском завершилась с кодом {code}"));
+            }
+            Ok(None) if started.elapsed() > Duration::from_secs(120) => {
+                let _ = child.kill();
+                return Err("Команда перед запуском не закончилась за 120 с".into());
+            }
+            Ok(None) => std::thread::sleep(Duration::from_millis(200)),
+            Err(e) => return Err(format!("Команда перед запуском: {e}")),
+        }
+    }
+}
+
+fn run_post_exit(h: &LaunchHooks, game_dir: &Path, profile: &str) {
+    if let Some(mut cmd) = hook_command(&h.post_exit, game_dir, profile) {
+        if let Err(e) = cmd.spawn() {
+            eprintln!("[hooks] post-exit command failed to start: {e}");
+        }
+    }
+}
+
+fn apply_gpu_pref(cmd: &mut Command, java: &Path, settings: &Value) {
+    let pref = settings
+        .get("gpu")
+        .and_then(|v| v.as_str())
+        .unwrap_or("auto");
+    #[cfg(windows)]
+    {
+        let value = match pref {
+            "discrete" => "GpuPreference=2;",
+            "integrated" => "GpuPreference=1;",
+            _ => "GpuPreference=2;",
+        };
+        if let Some(exe) = java.to_str() {
+            let _ = Command::new("reg")
+                .args([
+                    "add",
+                    r"HKCU\Software\Microsoft\DirectX\UserGpuPreferences",
+                    "/v",
+                    exe,
+                    "/t",
+                    "REG_SZ",
+                    "/d",
+                    value,
+                    "/f",
+                ])
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
+        }
+    }
+    #[cfg(target_os = "linux")]
+    match pref {
+        "discrete" => {
+            cmd.env("DRI_PRIME", "1");
+            cmd.env("__NV_PRIME_RENDER_OFFLOAD", "1");
+            cmd.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia");
+            cmd.env("__VK_LAYER_NV_optimus", "NVIDIA_only");
+        }
+        "integrated" => {
+            cmd.env("DRI_PRIME", "0");
+        }
+        _ => {}
+    }
+    let _ = (cmd, java, pref);
+}
+
+fn java_major_of(version: &str) -> Option<u32> {
+    let v = version.trim();
+    let first = v.split(['.', '_', '-', '+']).next()?;
+    if first == "1" {
+        v.split('.').nth(1).and_then(|s| s.parse().ok())
+    } else {
+        first.parse().ok()
+    }
 }
 
 #[tauri::command]
@@ -2413,6 +2903,15 @@ pub fn run() {
             load_profile_settings,
             save_profile_settings,
             set_profile_ram,
+            set_profile_gpu,
+            gpu_switch_supported,
+            set_profile_cds,
+            set_profile_group,
+            set_profile_icon,
+            set_profile_java_major,
+            set_profile_java_vendor,
+            launch_hooks,
+            set_launch_hooks,
             toggle_content,
             list_build_files,
             delete_build_file,
