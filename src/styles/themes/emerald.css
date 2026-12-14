@@ -96,72 +96,7 @@
 
 /* --- Shell and backdrop --- */
 :root:root[data-theme="emerald"] .window {
-  background:
-    radial-gradient(ellipse 68% 340px at 50% -90px, rgba(141, 240, 90, 0.09), transparent 100%),
-    radial-gradient(ellipse 42% 420px at 100% 0%, rgba(47, 163, 116, 0.08), transparent 72%),
-    radial-gradient(ellipse 42% 460px at 0% 100%, rgba(44, 119, 56, 0.07), transparent 74%),
-    var(--m-bg);
-}
-
-:root:root[data-theme="emerald"] .theme-fx--emerald {
-  background:
-    radial-gradient(ellipse 55% 46% at 50% 42%, rgba(141, 240, 90, 0.055), transparent 70%),
-    linear-gradient(180deg, rgba(7, 17, 12, 0) 0%, rgba(3, 9, 6, 0.34) 100%);
-}
-:root:root[data-theme="emerald"] .theme-fx--emerald .tf-glow-a {
-  left: 16%;
-  top: 18%;
-  width: 60vmax;
-  height: 60vmax;
-  background: radial-gradient(circle, rgba(141, 240, 90, 0.1), rgba(141, 240, 90, 0) 64%);
-}
-:root:root[data-theme="emerald"] .theme-fx--emerald .tf-glow-b {
-  left: 86%;
-  top: 78%;
-  width: 54vmax;
-  height: 54vmax;
-  background: radial-gradient(circle, rgba(47, 163, 116, 0.11), rgba(47, 163, 116, 0) 64%);
-}
-:root:root[data-theme="emerald"] .theme-fx--emerald .tf-grid {
-  background-image:
-    linear-gradient(var(--em-grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--em-grid) 1px, transparent 1px);
-  background-size: 36px 36px;
-  -webkit-mask-image: radial-gradient(ellipse at 50% 42%, #000 0%, transparent 74%);
-  mask-image: radial-gradient(ellipse at 50% 42%, #000 0%, transparent 74%);
-}
-:root:root[data-theme="emerald"] .theme-fx--emerald .tf-orbit-a {
-  width: min(78vmin, 820px);
-  border: 1px solid rgba(141, 240, 90, 0.11);
-  box-shadow: inset 0 0 70px rgba(141, 240, 90, 0.04);
-  animation: tf-orbit-spin 90s linear infinite;
-}
-:root:root[data-theme="emerald"] .theme-fx--emerald .tf-orbit-a::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: -4px;
-  width: 8px;
-  height: 8px;
-  margin-left: -4px;
-  background: #b6ff7a;
-  box-shadow: 0 0 12px rgba(141, 240, 90, 0.7);
-}
-:root:root[data-theme="emerald"] .theme-fx--emerald .tf-orbit-b {
-  width: min(62vmin, 640px);
-  border: 1px dashed rgba(141, 240, 90, 0.08);
-  animation: tf-orbit-spin 140s linear infinite reverse;
-}
-:root:root[data-theme="emerald"] .tf-bit-cube {
-  background: rgba(141, 240, 90, 0.55);
-  box-shadow:
-    inset 0 2px 0 rgba(230, 255, 205, 0.55),
-    inset 0 -2px 0 rgba(4, 30, 12, 0.55),
-    0 0 10px rgba(141, 240, 90, 0.22);
-}
-:root:root[data-theme="emerald"] .tf-bit-mote {
-  background: rgba(166, 227, 194, 0.55);
-  box-shadow: 0 0 8px rgba(141, 240, 90, 0.25);
+  background: var(--m-bg);
 }
 
 /* --- Login --- */
@@ -183,23 +118,6 @@
   background:
     linear-gradient(180deg, rgba(2, 9, 5, 0.05) 0%, rgba(2, 9, 5, 0.12) 55%, rgba(2, 9, 5, 0.74) 100%),
     linear-gradient(90deg, rgba(2, 9, 5, 0) 48%, rgba(2, 9, 5, 0.48) 100%);
-}
-:root:root[data-theme="emerald"] .hero-live::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background:
-    radial-gradient(circle at 50% 46%, transparent 0 22%, rgba(141, 240, 90, 0.08) 22.15% 22.3%, transparent 22.45% 29%, rgba(141, 240, 90, 0.05) 29.15% 29.3%, transparent 29.45%),
-    linear-gradient(transparent 0 100%);
-  box-shadow: inset 0 0 120px rgba(47, 163, 116, 0.08);
-}
-:root:root[data-theme="emerald"] .lobby-main-bg.is-scene::after {
-  display: block;
-  background:
-    radial-gradient(ellipse 62% 56% at 50% 46%, rgba(141, 240, 90, 0.05) 0%, transparent 68%),
-    linear-gradient(180deg, rgba(2, 9, 5, 0) 56%, rgba(2, 9, 5, 0.56) 100%);
 }
 :root:root[data-theme="emerald"] .lobby-row,
 :root:root[data-theme="emerald"] .lb-me {

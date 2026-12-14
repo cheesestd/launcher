@@ -61,7 +61,6 @@ import { currentDeviceTier } from './lib/deviceTier'
 import { liteOn } from './lib/liteMode'
 import { flushPrefs, hydratePrefs } from './lib/prefs'
 const checkOfflineEntry = () => import('./lib/offlineEntry').then((m) => m.checkOfflineEntry())
-const ThemeFx = lazy(() => import('./components/ThemeFx').then((m) => ({ default: m.ThemeFx })))
 
 
 
@@ -459,9 +458,6 @@ export function App() {
       <Welcome />
       <div className="window" id="win">
         <Titlebar />
-        <Suspense fallback={null}>
-          <ThemeFx />
-        </Suspense>
         <UpdateBanner />
         <PackBanner />
 

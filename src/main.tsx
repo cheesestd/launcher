@@ -32,7 +32,6 @@ import './styles/classic.css'
 import './styles/13-lite.css'
 
 import './styles/epoch-theme.css'
-import './styles/themes/common.css'
 import './styles/themes/emerald.css'
 import './styles/themes/amethyst.css'
 import './styles/themes/inferno.css'
