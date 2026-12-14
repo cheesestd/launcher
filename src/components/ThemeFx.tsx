@@ -46,13 +46,30 @@ const AMETHYST_BITS: Bit[] = [
   { x: 76, y: 48, s: 4, d: 3, dur: 22, o: 0.3, kind: 'star' },
 ]
 
+const INFERNO_BITS: Bit[] = [
+  { x: 5, y: 34, s: 5, d: 1, dur: 14, o: 0.55, kind: 'cube' },
+  { x: 11, y: 76, s: 4, d: 6, dur: 18, o: 0.45, kind: 'mote' },
+  { x: 16, y: 48, s: 5, d: 10, dur: 16, o: 0.35, kind: 'cube' },
+  { x: 8, y: 92, s: 4, d: 4, dur: 13, o: 0.55, kind: 'star' },
+  { x: 86, y: 30, s: 5, d: 9, dur: 17, o: 0.5, kind: 'cube' },
+  { x: 93, y: 64, s: 4, d: 13, dur: 15, o: 0.42, kind: 'mote' },
+  { x: 82, y: 82, s: 6, d: 2, dur: 19, o: 0.38, kind: 'cube' },
+  { x: 95, y: 88, s: 4, d: 8, dur: 12, o: 0.55, kind: 'mote' },
+  { x: 26, y: 16, s: 4, d: 12, dur: 11, o: 0.42, kind: 'star' },
+  { x: 70, y: 10, s: 5, d: 5, dur: 13, o: 0.45, kind: 'star' },
+  { x: 46, y: 20, s: 4, d: 3, dur: 12, o: 0.32, kind: 'mote' },
+  { x: 58, y: 84, s: 4, d: 14, dur: 14, o: 0.38, kind: 'star' },
+  { x: 35, y: 90, s: 5, d: 7, dur: 15, o: 0.35, kind: 'mote' },
+  { x: 76, y: 46, s: 4, d: 11, dur: 16, o: 0.32, kind: 'cube' },
+]
+
 export function ThemeFx() {
   const theme = useTheme((s) => s.theme)
   const bgAnim = useViewPrefs((s) => s.bgAnim)
   const perf = useViewPrefs((s) => s.perf)
   if (isStandardTheme(theme)) return null
   const still = !bgAnim || perf === 'low'
-  const bits = theme === 'amethyst' ? AMETHYST_BITS : EMERALD_BITS
+  const bits = theme === 'amethyst' ? AMETHYST_BITS : theme === 'inferno' ? INFERNO_BITS : EMERALD_BITS
   return (
     <div className={`theme-fx theme-fx--${theme}${still ? ' is-still' : ''}`} aria-hidden="true">
       <span className="tf-glow tf-glow-a" />
@@ -60,6 +77,12 @@ export function ThemeFx() {
       <span className="tf-grid" />
       <span className="tf-orbit tf-orbit-a" />
       <span className="tf-orbit tf-orbit-b" />
+      {theme === 'inferno' ? (
+        <>
+          <span className="tf-flame tf-flame-a" />
+          <span className="tf-flame tf-flame-b" />
+        </>
+      ) : null}
       {theme === 'amethyst' ? (
         <svg className="tf-bolts" viewBox="0 0 1000 700" preserveAspectRatio="none">
           <polyline

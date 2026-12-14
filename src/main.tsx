@@ -35,6 +35,7 @@ import './styles/epoch-theme.css'
 import './styles/themes/common.css'
 import './styles/themes/emerald.css'
 import './styles/themes/amethyst.css'
+import './styles/themes/inferno.css'
 import { openExt } from './lib/api'
 import { initRenderGate } from './lib/renderGate'
 import { initLiteMode } from './lib/liteMode'
@@ -68,7 +69,8 @@ initLiteMode()
 
 try {
   const savedTheme = localStorage.getItem('m-theme')
-  if (savedTheme === 'emerald' || savedTheme === 'amethyst') document.documentElement.setAttribute('data-theme', savedTheme)
+  if (savedTheme === 'emerald' || savedTheme === 'amethyst' || savedTheme === 'inferno')
+    document.documentElement.setAttribute('data-theme', savedTheme)
 } catch {}
 
 initRenderGate()

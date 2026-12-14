@@ -24,6 +24,8 @@ describe('launcher designs', () => {
     expect(storedTheme()).toBe('emerald')
     store[THEME_KEY] = 'amethyst'
     expect(storedTheme()).toBe('amethyst')
+    store[THEME_KEY] = 'inferno'
+    expect(storedTheme()).toBe('inferno')
     store[THEME_KEY] = 'copper'
     expect(storedTheme()).toBe('copper')
   })
