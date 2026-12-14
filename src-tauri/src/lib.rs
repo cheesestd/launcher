@@ -17,6 +17,7 @@ mod content_icons;
 mod cosmetics;
 mod files;
 pub mod install;
+mod music;
 #[cfg(windows)]
 mod oauth_window;
 pub mod pack;
@@ -2284,8 +2285,8 @@ fn remember_beat(_path: String, _body: Option<Value>) {}
 fn set_game_telemetry(_on: bool) {}
 
 #[tauri::command]
-fn music_tracks() -> Value {
-    json!([])
+fn music_tracks() -> Vec<music::MusicTrack> {
+    music::music_tracks()
 }
 
 #[tauri::command]
@@ -2310,12 +2311,31 @@ fn open_music_folder() -> Result<(), String> {
 }
 
 #[tauri::command]
-fn music_add() -> Value {
-    json!({ "added": 0, "too_big": [] })
+async fn music_add(app: AppHandle) -> Result<music::MusicAdded, String> {
+    let mut dialog = rfd::AsyncFileDialog::new()
+        .set_title("Своя музыка")
+        .add_filter("Музыка", &music::MUSIC_EXTS);
+    if let Some(win) = app.get_webview_window("main") {
+        dialog = dialog.set_parent(&win);
+    }
+    let Some(files) = dialog.pick_files().await else {
+        return Ok(music::MusicAdded {
+            added: 0,
+            too_big: vec![],
+        });
+    };
+    let paths: Vec<PathBuf> = files.into_iter().map(|f| f.path().to_path_buf()).collect();
+    tauri::async_runtime::spawn_blocking(move || music::add_music_files(paths))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn music_remove(_file: String) {}
+async fn music_remove(file: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || music::remove_music_track(&file))
+        .await
+        .map_err(|e| e.to_string())?
+}
 
 #[tauri::command]
 fn epoch_logout() -> Value {

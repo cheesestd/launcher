@@ -49,7 +49,8 @@ import { t, useT } from '../i18n'
 import { usePackInstall } from '../state/packInstall'
 import { LangPicker } from '../components/LangPicker'
 import { readPref, writePref } from '../lib/prefs'
-import { musicAutostartOn, setMusicAutostart } from '../state/music'
+import { musicAutostartOn, radioOn, setMusicAutostart, useMusic } from '../state/music'
+import { MusicPlayer, RadioCredits } from '../components/radio'
 import { trackFailure } from '../lib/telemetry'
 import { getAccount, useAccounts } from '../state/accounts'
 
@@ -440,6 +441,9 @@ export function Settings({ on }: { on: boolean }) {
   const sound = (
     <>
       <Group title={t('Музыка')}>
+        <Row title={t('Музыка сейчас')} keys="музыка радио включить выключить">
+          <MusicNow />
+        </Row>
         <Row title={t('Музыка при запуске')} keys="мелодия фоновая">
           <Toggle
             label={t('Музыка при запуске')}
@@ -451,6 +455,8 @@ export function Settings({ on }: { on: boolean }) {
             }}
           />
         </Row>
+        <MusicPlayer />
+        <RadioCredits />
       </Group>
 
       <Group title={t('Звуки')}>
@@ -1086,6 +1092,13 @@ export function Settings({ on }: { on: boolean }) {
   )
 }
 
+
+function MusicNow() {
+  const t = useT()
+  const on = useMusic((s) => radioOn(s))
+  const toggle = useMusic((s) => s.toggleRadio)
+  return <Toggle label={t('Музыка сейчас')} on={on} onChange={() => toggle()} />
+}
 
 function FestiveRow() {
   const t = useT()

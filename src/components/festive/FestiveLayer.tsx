@@ -9,6 +9,7 @@ import { garlandLayout } from '../../lib/festiveMath'
 import { GARLAND_CELL, GARLAND_ROWS, buildGarland, drawBulbs, drawGlow, type GarlandArt } from '../../lib/garland'
 import { onRenderGate, renderLive } from '../../lib/renderGate'
 import { burst, drawDrifts, drawFlakes, drawSparks, makeSnowfall, setSurfaces, stepSnowfall, stepSparks, type Snowfall, type Spark } from '../../lib/snowfall'
+import { FestiveSound } from './FestiveSound'
 
 const SNOW_CELL = 2
 
@@ -266,6 +267,7 @@ export function FestiveLayer() {
     <div className="fx-layer" aria-hidden="true">
       <Garland />
       {snow ? <Snow scene={scene} /> : null}
+      <FestiveSound />
     </div>
   )
 }

@@ -1,0 +1,38 @@
+{
+ "v": 1,
+ "bases": [
+  "https://cdn.cheesestd.xyz/media/",
+  "https://github.com/cheesestd/launcher/releases/download/media/"
+ ],
+ "bundles": {},
+ "files": {
+  "music/01-starlight-city.mp3": {
+   "sha256": "98afe8bcb362eaba315bb192e1d76cd541c790689f3d7d5eb4340451bbaadd10",
+   "size": 1931310
+  },
+  "music/02-chibi-ninja.mp3": {
+   "sha256": "72b66bca6b3199d218bde016dbc31f67f488a1858ca4b96875405f2ba9023665",
+   "size": 2233128
+  },
+  "music/03-secret-base.mp3": {
+   "sha256": "b805c48b3d3dcaa37a34aee7ee7ffb7a7fe3535a390d7e268da545547957659f",
+   "size": 1983724
+  },
+  "music/04-jumpshot.mp3": {
+   "sha256": "8a29d05683d76c732a4d7283c2eb8e799cdc6b0744569261251766cc821b5bea",
+   "size": 1505281
+  },
+  "music/05-level-2.mp3": {
+   "sha256": "859103d30d9f6557cd0355d6a85e6f1f315d305cf8fe04382d746c0c2f71214d",
+   "size": 1218586
+  },
+  "music/06-hhavok.mp3": {
+   "sha256": "8635a6721f6851764e81f68746b4f892bbf91727cdb360ed7626512b4708416c",
+   "size": 1927716
+  },
+  "music/07-dizzy-spells.mp3": {
+   "sha256": "4278f048900c89ac1c07d69a33c31e8b2377021560013e1551eafbb0083e9e33",
+   "size": 2051329
+  }
+ }
+}
