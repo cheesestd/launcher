@@ -17,12 +17,13 @@ import {
   readLog,
   saveProfileSettings,
   setProfileRam,
+  type BuildFile,
   type LogFile,
   type PackStatus,
   type ProfileSettings,
   type ScreenshotFile,
 } from '../ipc/commands'
-import { listContent, toggleContent, type ContentFile } from '../ipc/commands'
+import { listContent, listBuildFiles, revealBuildFile, toggleContent, type ContentFile } from '../ipc/commands'
 import { forgetSentTelemetry, sendLogReport, setTelemetryEnabled, telemetryEnabled } from '../lib/telemetry'
 import { usePackInstall } from '../state/packInstall'
 import { showToast } from '../state/ui'
@@ -55,6 +56,7 @@ export function BuildPage({ open, profile, onClose }: { open: boolean; profile: 
   const [content, setContent] = useState<ContentFile[]>([])
   const [logs, setLogs] = useState<LogFile[]>([])
   const [shots, setShots] = useState<ScreenshotFile[]>([])
+  const [files, setFiles] = useState<BuildFile[]>([])
   const [logText, setLogText] = useState('')
   const [gameDir, setGameDir] = useState('')
   const [stats, setStats] = useState(true)
@@ -93,6 +95,7 @@ export function BuildPage({ open, profile, onClose }: { open: boolean; profile: 
     if (!open) return
     if (tab === 'logs') void listLogs(profile).then(setLogs).catch(() => setLogs([]))
     if (tab === 'shots') void listScreenshots(profile).then(setShots).catch(() => setShots([]))
+    if (tab === 'files') void listBuildFiles(profile).then(setFiles).catch(() => setFiles([]))
   }, [open, profile, tab])
 
   if (!open) return null
@@ -162,7 +165,7 @@ export function BuildPage({ open, profile, onClose }: { open: boolean; profile: 
     <div className="inst-page" role="dialog" aria-modal="true">
       <div className="inst-top">
         <button className="btn sm ghost" onClick={onClose}>
-          <Icon id="i-chevron" />
+          <Icon id="i-reply" />
           {t('В лобби')}
         </button>
         <div className="inst-title">
@@ -328,7 +331,20 @@ export function BuildPage({ open, profile, onClose }: { open: boolean; profile: 
                 {t('Открыть папку')}
               </button>
             </div>
-            <div className="inst-empty">{t('Папка сборки открывается кнопкой выше')}</div>
+            <div className="inst-list">
+              {files.map((file) => (
+                <button
+                  key={file.name}
+                  className="inst-item inst-item-btn"
+                  onClick={() => void revealBuildFile(profile, file.name).catch((e: unknown) => showToast(tx(e), 'error'))}
+                >
+                  <Icon id={file.dir ? 'i-folder' : 'i-box'} />
+                  <span className="inst-item-name">{file.name}</span>
+                  <span className="inst-item-size">{mb(file.size)}</span>
+                </button>
+              ))}
+              {!files.length ? <div className="inst-empty">{t('Пусто')}</div> : null}
+            </div>
           </>
         ) : null}
 

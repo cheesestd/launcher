@@ -1413,6 +1413,79 @@ async fn toggle_content(profile: String, kind: String, name: String, enable: boo
     Ok(())
 }
 
+fn path_size(path: &Path) -> u64 {
+    let Ok(meta) = fs::metadata(path) else {
+        return 0;
+    };
+    if !meta.is_dir() {
+        return meta.len();
+    }
+    let mut total = 0;
+    if let Ok(entries) = fs::read_dir(path) {
+        for entry in entries.flatten() {
+            total += path_size(&entry.path());
+        }
+    }
+    total
+}
+
+#[tauri::command]
+fn list_build_files(profile: String) -> Value {
+    let (dir, _) = content_dir(&profile, "mod").unwrap_or((game_root(), "mods"));
+    let base = dir.parent().map(|p| p.to_path_buf()).unwrap_or_default();
+    let mut out = vec![];
+    if let Ok(entries) = fs::read_dir(&base) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name.starts_with('.') {
+                continue;
+            }
+            let meta = entry.metadata().ok();
+            let is_dir = meta.as_ref().map(|m| m.is_dir()).unwrap_or(false);
+            out.push(json!({
+                "name": name,
+                "dir": is_dir,
+                "size": path_size(&entry.path()),
+            }));
+        }
+    }
+    out.sort_by(|a, b| {
+        let ad = a.get("dir").and_then(|v| v.as_bool()).unwrap_or(false);
+        let bd = b.get("dir").and_then(|v| v.as_bool()).unwrap_or(false);
+        bd.cmp(&ad).then_with(|| {
+            a.get("name")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_lowercase()
+                .cmp(&b.get("name").and_then(|v| v.as_str()).unwrap_or("").to_lowercase())
+        })
+    });
+    Value::Array(out)
+}
+
+#[tauri::command]
+fn reveal_build_file(profile: String, name: String) -> Result<(), String> {
+    let (dir, _) = content_dir(&profile, "mod").unwrap_or((game_root(), "mods"));
+    let base = dir.parent().map(|p| p.to_path_buf()).unwrap_or_default();
+    let target = base.join(name.trim_matches(['/', '\\']));
+    if !target.exists() {
+        return Err("Файл не найден".into());
+    }
+    #[cfg(windows)]
+    {
+        Command::new("explorer")
+            .arg(format!("/select,{}", target.display()))
+            .spawn()
+            .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = target;
+        Err("Доступно только в Windows".into())
+    }
+}
+
 #[tauri::command]
 fn list_screenshots(profile: String) -> Value {
     let (dir, _) = content_dir(&profile, "mod").unwrap_or((game_root(), "mods"));
@@ -2275,6 +2348,8 @@ pub fn run() {
             save_profile_settings,
             set_profile_ram,
             toggle_content,
+            list_build_files,
+            reveal_build_file,
             list_screenshots,
             open_screenshots,
             list_logs,
