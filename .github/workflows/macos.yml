@@ -1,0 +1,113 @@
+name: macOS release builds
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to attach the macOS DMG files to
+        required: true
+        default: v1.2.0
+        type: string
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: macOS ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            target: aarch64-apple-darwin
+            arch: aarch64
+          - runner: macos-15-intel
+            target: x86_64-apple-darwin
+            arch: x64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'release' && github.event.release.tag_name || github.ref }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Install rcodesign
+        run: cargo install apple-codesign
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Epoch Launcher for ${{ matrix.arch }}
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            bun scripts/build-macos.mjs --target=${{ matrix.target }}
+          else
+            echo "::notice::TAURI_SIGNING_PRIVATE_KEY is not set: building the DMG without a signed updater archive"
+            bun scripts/build-macos.mjs --target=${{ matrix.target }} --skip-update-sign
+          fi
+
+      - name: Read version and locate assets
+        id: assets
+        run: |
+          VERSION=$(node -e "console.log(JSON.parse(require('fs').readFileSync('src-tauri/tauri.conf.json', 'utf8')).version)")
+          BASE="src-tauri/target/${{ matrix.target }}/release/bundle"
+          DMG="$BASE/dmg/Epoch Launcher_${VERSION}_${{ matrix.arch }}.dmg"
+          ARCHIVE="$BASE/macos/Epoch Launcher_${VERSION}_${{ matrix.arch }}.app.tar.gz"
+          test -f "$DMG" || { echo "missing $DMG"; exit 1; }
+          test -f "$ARCHIVE" || { echo "missing $ARCHIVE"; exit 1; }
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "dmg=$DMG" >> "$GITHUB_OUTPUT"
+          echo "archive=$ARCHIVE" >> "$GITHUB_OUTPUT"
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: epoch-launcher-macos-${{ matrix.arch }}
+          path: |
+            src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
+            src-tauri/target/${{ matrix.target }}/release/bundle/macos/*.app.tar.gz
+            src-tauri/target/${{ matrix.target }}/release/bundle/macos/*.app.tar.gz.sig
+
+      - name: Upload macOS artifacts to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.tag }}
+        run: |
+          gh release upload "$TAG" "${{ steps.assets.outputs.dmg }}" --clobber --repo "$GITHUB_REPOSITORY"
+          if [ -f "${{ steps.assets.outputs.archive }}.sig" ]; then
+            gh release upload "$TAG" \
+              "${{ steps.assets.outputs.archive }}" \
+              "${{ steps.assets.outputs.archive }}.sig" \
+              --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            echo "::notice::No updater signature: .app.tar.gz and .sig were not attached to $TAG"
+          fi
