@@ -16,7 +16,7 @@ Without error and crash events, we learn about a breakage only when someone writ
   versions and open/fixed status of a failure instead of a pile of reports.
 - Launch events show on which step the game failed (prepare, Java, download, launch), which loader, Java and
   hardware it happened on, and which host was unreachable.
-- Device data shows which systems we are actually tested on: Windows version, GPU, RAM, CPU, disk kind.
+- Device data shows which systems we are actually tested on: OS and version, GPU, RAM, CPU, disk kind.
 - Performance samples show slow startup, long frames, WebView memory and slow screens.
 - Screen views, impressions and clicks show which screens and buttons people find and which they do not.
 

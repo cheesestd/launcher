@@ -3,7 +3,7 @@
 Russian version: [CONTRIBUTING.ru.md](CONTRIBUTING.ru.md)
 
 Epoch Launcher is a desktop Minecraft launcher built with Tauri 2 (Rust) and React 19.
-The main platform is Windows 10/11. The core (`src-tauri`) installs and starts the game and
+The main platforms are Windows 10/11 and macOS 11+. The core (`src-tauri`) installs and starts the game and
 works with files, downloads and secrets. The frontend (`src`) is the view on top of the
 core's IPC commands.
 
@@ -24,7 +24,13 @@ can be reviewed quickly.
     (you need the MSVC linker).
   - WebView2 Runtime. Windows 11 already has it. On Windows 10 you install it separately.
 
-  Other platforms are not the release target. Tauri prerequisites for them are listed in the
+- Tauri 2 system dependencies for macOS:
+
+  - Xcode Command Line Tools (`xcode-select --install`).
+  - Rust targets: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`.
+  - `rcodesign` from `apple-codesign` (`cargo install apple-codesign`) for the `.app` bundle.
+
+  Linux is not a release target. Tauri prerequisites for it are listed in the
   [Tauri docs](https://tauri.app/start/prerequisites/).
 
 ## Run the project
@@ -34,7 +40,7 @@ npm install
 npm run tauri dev
 ```
 
-The first Rust build takes a few minutes. After that, only the changed crates are rebuilt.
+To build the macOS version use `npm run build:mac` (or `build:mac:arm64` / `build:mac:x64`); see [BUILDING.md](BUILDING.md) for details. The first Rust build takes a few minutes. After that, only the changed crates are rebuilt.
 
 If your change touches only layout and screen logic, it is faster to run the frontend
 on its own:

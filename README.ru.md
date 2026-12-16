@@ -9,13 +9,23 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/%D0%BB%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-GPL--3.0-555" alt="Лицензия GPL-3.0"></a>
 </p>
 
-Epoch Launcher — настольный лаунчер Minecraft для Windows на Tauri 2 (Rust) и React. Он устанавливает, обновляет и запускает одну сборку — FTB Continuum 2 на Minecraft 1.21.1 с NeoForge — и держит в одном месте Java, файлы игры и обновления.
+Epoch Launcher — настольный лаунчер Minecraft для Windows 10/11 и macOS 11+ на Tauri 2 (Rust) и React. Он устанавливает, обновляет и запускает одну сборку — FTB Continuum 2 на Minecraft 1.21.1 с NeoForge — и держит в одном месте Java, файлы игры и обновления.
 
 ## Установка
+
+**Windows**
 
 1. Скачай [EpochLauncherSetup.exe](https://github.com/cheesestd/launcher/releases/latest/download/EpochLauncherSetup.exe) или установщик для Windows со страницы [релизов](https://github.com/cheesestd/launcher/releases/latest).
 2. Запусти установщик — лаунчер откроется сам.
 3. Нажми «Играть»: при первом запуске лаунчер скачает сборку, Java и файлы игры и запустит Minecraft.
+
+**macOS**
+
+1. Скачай образ со страницы [релизов](https://github.com/cheesestd/launcher/releases/latest): `Epoch Launcher_<версия>_aarch64.dmg` для Apple Silicon или `Epoch Launcher_<версия>_x64.dmg` для Intel.
+2. Открой `.dmg` и перетащи «Epoch Launcher» в «Программы».
+3. Запусти лаунчер из «Программ» и нажми «Играть» — сборка, Java и файлы игры скачаются при первом запуске.
+
+Сборки macOS пока не нотаризованы Apple. Если система не даёт открыть приложение, разреши его в «Системные настройки» → «Конфиденциальность и безопасность» → «Всё равно открыть».
 
 Обновления лаунчера и сборки ставятся автоматически. Сборку также можно проверить или переустановить на странице сборки.
 
@@ -57,12 +67,12 @@ Epoch Launcher — настольный лаунчер Minecraft для Windows 
 <details>
 <summary><b>Как удалить?</b></summary>
 
-Windows: «Параметры» → «Приложения» → «Epoch Launcher» → «Удалить». Миры и скриншоты остаются в папке данных лаунчера, пока ты не удалишь её сам.
+Windows: «Параметры» → «Приложения» → «Epoch Launcher» → «Удалить». macOS: закрой лаунчер и перетащи «Epoch Launcher» из «Программ» в «Корзину». Миры и скриншоты остаются в папке данных лаунчера (`%APPDATA%\Epoch Launcher` в Windows, `~/.epoch-launcher` в macOS), пока ты не удалишь её сам.
 </details>
 
 ## Разработчикам
 
-Rust-ядро (Tauri 2) и интерфейс на React 19. Лицензия: [GPL-3.0-only](LICENSE).
+Rust-ядро (Tauri 2) и интерфейс на React 19. Основные платформы — Windows 10/11 и macOS 11+. Лицензия: [GPL-3.0-only](LICENSE).
 
 [Как собрать самому](BUILDING.ru.md) · [Устройство](ARCHITECTURE.ru.md) · [Как прислать правку](CONTRIBUTING.ru.md) · [Уязвимости](SECURITY.ru.md) · [Телеметрия](TELEMETRY.ru.md) · [Название и логотип](TRADEMARK.ru.md)
 

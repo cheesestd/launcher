@@ -9,13 +9,23 @@
 
 *English | Russian version: [README.ru.md](README.ru.md)*
 
-Epoch Launcher is a Windows desktop Minecraft launcher built with Tauri 2 (Rust) and React. It installs, updates and launches a single managed build — FTB Continuum 2 on Minecraft 1.21.1 with NeoForge — and keeps Java, game files and updates in one place.
+Epoch Launcher is a desktop Minecraft launcher for Windows 10/11 and macOS 11+ built with Tauri 2 (Rust) and React. It installs, updates and launches a single managed build — FTB Continuum 2 on Minecraft 1.21.1 with NeoForge — and keeps Java, game files and updates in one place.
 
 ## Install
+
+**Windows**
 
 1. Download [EpochLauncherSetup.exe](https://github.com/cheesestd/launcher/releases/latest/download/EpochLauncherSetup.exe) or the Windows installer from [Releases](https://github.com/cheesestd/launcher/releases/latest).
 2. Run the installer. The launcher opens by itself.
 3. Press Play: the launcher downloads the build, Java and game files on first start and launches Minecraft.
+
+**macOS**
+
+1. Download the disk image from [Releases](https://github.com/cheesestd/launcher/releases/latest): `Epoch Launcher_<version>_aarch64.dmg` for Apple Silicon or `Epoch Launcher_<version>_x64.dmg` for Intel.
+2. Open the `.dmg` and drag "Epoch Launcher" into Applications.
+3. Launch the launcher from Applications and press Play — the build, Java and game files are downloaded on first start.
+
+macOS builds are not notarized by Apple yet. If the system blocks the app, allow it in System Settings → Privacy & Security → Open Anyway.
 
 The launcher updates itself and the build automatically. You can also verify or reinstall the build from the build page.
 
@@ -57,12 +67,12 @@ Write to [Telegram](https://t.me/siiam96) or open an issue. Attach the game log 
 <details>
 <summary><b>How do I uninstall it?</b></summary>
 
-Windows: "Settings" → "Apps" → "Epoch Launcher" → Uninstall. Your worlds and screenshots stay in the launcher data folder unless you delete it yourself.
+Windows: "Settings" → "Apps" → "Epoch Launcher" → Uninstall. macOS: quit the launcher and drag "Epoch Launcher" from Applications to the Trash. Your worlds and screenshots stay in the launcher data folder (`%APPDATA%\Epoch Launcher` on Windows, `~/.epoch-launcher` on macOS) unless you delete it yourself.
 </details>
 
 ## For developers
 
-Rust core (Tauri 2) and a React 19 interface. License: [GPL-3.0-only](LICENSE).
+Rust core (Tauri 2) and a React 19 interface. Main platforms: Windows 10/11 and macOS 11+. License: [GPL-3.0-only](LICENSE).
 
 [How to build it yourself](BUILDING.md) · [Architecture](ARCHITECTURE.md) · [How to send a fix](CONTRIBUTING.md) · [Vulnerabilities](SECURITY.md) · [Telemetry](TELEMETRY.md) · [Name and logo](TRADEMARK.md)
 

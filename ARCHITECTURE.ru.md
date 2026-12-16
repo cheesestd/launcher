@@ -20,14 +20,15 @@ src-tauri/src/*.rs      files, install, pack, content_icons, auth, cosmetics, se
 
 - [src-tauri/src/main.rs](src-tauri/src/main.rs) — точка входа, вызывает `run()` и скрывает консоль в релизной сборке.
 - [src-tauri/src/lib.rs](src-tauri/src/lib.rs) — сборка приложения Tauri: плагины updater и process, трей, команды в `generate_handler!`, запуск игры, настройки сборки, команды пака, список контента, логи, скриншоты и `epoch_api`.
-- [src-tauri/src/files.rs](src-tauri/src/files.rs) — папки игры, размер и кэш, поиск и скачивание Java (Temurin, Zulu, Semeru), логи, дедупликация, бэкапы, перенос папки игры.
-- [src-tauri/src/install.rs](src-tauri/src/install.rs) — установка клиента Minecraft 1.21.1, библиотек, ассетов, Java 21 и NeoForge 21.1.268.
+- [src-tauri/src/files.rs](src-tauri/src/files.rs) — папки игры, размер и кэш, поиск и скачивание Java (Temurin, Zulu, Semeru; zip и tar.gz для macOS, системные JDK через `java_home`), логи, дедупликация, бэкапы, перенос папки игры.
+- [src-tauri/src/install.rs](src-tauri/src/install.rs) — установка клиента Minecraft 1.21.1, библиотек, ассетов, Java 21 и NeoForge 21.1.268; выбор нативных библиотек под ОС и архитектуру (включая `natives-macos` и `natives-macos-arm64`).
 - [src-tauri/src/pack.rs](src-tauri/src/pack.rs) — синхронизация сборки `continuum2` с `cdn.cheesestd.xyz/packs`, проверка SHA-256, докачка, пауза/отмена, проверка и переустановка.
 - [src-tauri/src/content_icons.rs](src-tauri/src/content_icons.rs) — иконки из локальных jar/zip, Modrinth по sha1/sha512, CurseForge по fingerprint, кэш на диске.
-- [src-tauri/src/auth.rs](src-tauri/src/auth.rs) — вход Epoch, device flow Microsoft, цепочка Xbox Live/XSTS/Minecraft.
+- [src-tauri/src/auth.rs](src-tauri/src/auth.rs) — вход Epoch, device flow Microsoft (на macOS и Linux), цепочка Xbox Live/XSTS/Minecraft.
 - [src-tauri/src/cosmetics.rs](src-tauri/src/cosmetics.rs) — обёртки токенов и ассетов косметики.
-- [src-tauri/src/secrets.rs](src-tauri/src/secrets.rs) — локальное хранилище секретов `secrets.json`, на Windows шифруется DPAPI.
-- [src-tauri/src/oauth_window.rs](src-tauri/src/oauth_window.rs) — отдельное окно OAuth в Windows.
+- [src-tauri/src/secrets.rs](src-tauri/src/secrets.rs) — локальное хранилище секретов `secrets.json`, на Windows шифруется DPAPI, на macOS и Linux права файла 0600.
+- [src-tauri/src/oauth_window.rs](src-tauri/src/oauth_window.rs) — отдельное окно OAuth в Windows; на macOS и Linux вход идёт через код устройства.
+- [src-tauri/src/app_icon.rs](src-tauri/src/app_icon.rs) — смена иконки: Dock и `.app` на macOS, ярлыки Windows на Windows, `.desktop` на Linux.
 
 ## Сервисы и сеть
 
@@ -61,7 +62,7 @@ src-tauri/src/*.rs      files, install, pack, content_icons, auth, cosmetics, se
 
 ## Безопасность как принцип архитектуры
 
-1. **Секреты только в Rust.** Токены лежат в `secrets.json`, шифруются Windows DPAPI через `secrets.rs`; фронтенд узнаёт лишь наличие сессии (`session_status`). Старые токены из `localStorage` удаляются.
+1. **Секреты только в Rust.** Токены лежат в `secrets.json`: на Windows шифруются Windows DPAPI через `secrets.rs`, на macOS и Linux файл закрыт правами `0600` (не системной связкой ключей). Фронтенд узнаёт лишь наличие сессии (`session_status`). Старые токены из `localStorage` удаляются.
 2. **Вебвью не видит токены.** Команды, которым нужен токен (прокси API, сессии Microsoft/Epoch, профили), достают его в ядре. `epoch_api` возвращает только ответ API.
 3. **Пути из внешних данных.** Имена и пути проверяются до использования: `build_file_path` отклоняет абсолютные пути и `..`, `safe_name` проверяет имена файлов, `pack.rs` хранит состояние внутри папки пака, `install.rs` использует фиксированные официальные адреса.
 4. **Загрузки проверяются.** Файлы пака сверяются по SHA-256 из `manifest.json` до переименования, клиент и библиотеки Java — по хэшам Mojang, архивы Java — по ответу вендора, обновление лаунчера — по подписи minisign из `tauri.conf.json`.
@@ -76,7 +77,7 @@ src-tauri/src/*.rs      files, install, pack, content_icons, auth, cosmetics, se
 1. **Установка**: `install::ensure` проверяет наличие Java 21, затем ставит клиент Minecraft 1.21.1, библиотеки, ассеты и NeoForge 21.1.268 (`--installClient`). Прогресс идёт через `launch-progress`.
 2. **Синхронизация пака**: `pack::sync` читает `latest.json` и `manifest.json`, качает только изменившиеся файлы в `*.part`, проверяет SHA-256, переименовывает и удаляет лишние файлы (сохраняя `saves`, `screenshots`, `logs`, `crash-reports`, `backups` и личные файлы).
 3. **Настройки сборки**: `launch_version` читает `data_dir/settings/<profile>.json`: свои аргументы JVM, размер окна/полный экран, путь/версию/вендора Java, видеокарту, CDS и хуки запуска.
-4. **Аргументы и JVM**: собирает classpath и аргументы Minecraft из JSON версии, добавляет `-Xmx`, флаги CDS (`-XX:+AutoCreateSharedArchive`, `-XX:SharedArchiveFile`), быстрый старт Java, выбор видеокарты (`reg add` в Windows, env в Linux), обёртку/команды до запуска и переменные окружения.
+4. **Аргументы и JVM**: собирает classpath и аргументы Minecraft из JSON версии (разделитель classpath `;` в Windows и `:` в macOS/Linux), учитывает правила ОС (`windows`, `osx`, `linux`) и архитектуры, выбирает нативные библиотеки под платформу, добавляет `-Xmx`, `-XstartOnFirstThread` в macOS, флаги CDS (`-XX:+AutoCreateSharedArchive`, `-XX:SharedArchiveFile`), быстрый старт Java, выбор видеокарты (`reg add` в Windows, env в Linux; в macOS штатный выбор системы), обёртку/команды до запуска и переменные окружения.
 5. **Процесс**: JVM стартует в папке пака, stdout/stderr транслируются в интерфейс как `game-log`; окно на время игры при желании прячется в трей. Мгновенный выход считается вылетом и отправляет `game-crash`; после выхода выполняются post-exit хуки.
 
 ## Как добавить IPC-команду
@@ -94,8 +95,15 @@ src-tauri/src/*.rs      files, install, pack, content_icons, auth, cosmetics, se
 - **Проверки Rust**: `cargo check` в `src-tauri`, плюс юнит-тесты в `installer/src`.
 - **Гейт сборки**: `npm run build:web` добавляет `scripts/check-frontend-gate.mjs` и `scripts/check-startup-budget.mjs`.
 
+## Сборка macOS
+
+- [src-tauri/tauri.macos.conf.json](src-tauri/tauri.macos.conf.json) включает нативное окно с Overlay-заголовком и `trafficLightPosition`; фронтенд (`Titlebar.tsx`) на macOS скрывает свои кнопки окна и оставляет отступ под светофор.
+- [src-tauri/Info.plist](src-tauri/Info.plist) добавляет `NSMicrophoneUsageDescription`, [src-tauri/Entitlements.plist](src-tauri/Entitlements.plist) — `com.apple.security.device.audio-input` и JIT-разрешения для hardened runtime.
+- [scripts/build-macos.mjs](scripts/build-macos.mjs) собирает фронтенд, `cargo build --release --target <triple> --features tauri/custom-protocol` и вызывает [scripts/macos-bundle.mjs](scripts/macos-bundle.mjs). Тот собирает `.app`, подписывает его через `rcodesign` (ad-hoc с постоянным designated requirement или сертификатом из `APPLE_CERTIFICATE`), пакует и подписывает ключом Tauri архив обновления `.app.tar.gz`, затем делает `.dmg` через `hdiutil` (на Linux — через `xorrisofs` и `dmg`).
+- Обновления macOS проверяются тем же minisign-ключом (`plugins.updater`), платформы в `latest.json` — `darwin-aarch64` и `darwin-x86_64`.
+
 ## Данные на диске
 
-- Данные лаунчера — `data_dir()`: `EPOCH_DATA_DIR`, иначе `%APPDATA%\Epoch Launcher` в Windows (`~/.epoch-launcher` в Unix). Внутри: `secrets.json`, `ui-prefs.json`, `settings/<profile>.json`, `cache/`, `java/`, `logs/`, `tmp/`, `launch-hooks.json` и `game/`.
+- Данные лаунчера — `data_dir()`: `EPOCH_DATA_DIR`, иначе `%APPDATA%\Epoch Launcher` в Windows (`~/.epoch-launcher` в macOS и Linux). Внутри: `secrets.json` (права `0600` на macOS/Linux), `ui-prefs.json`, `settings/<profile>.json`, `cache/`, `java/`, `logs/`, `tmp/`, `launch-hooks.json` и `game/`.
 - Файлы игры — `game_root()`: `EPOCH_GAME_DIR`, затем `gameDir` из `config.json`, затем `data_dir/game`, затем установленный `.minecraft`. Сборка лежит в `game/packs/continuum2/` с состоянием `.epoch-pack.json`; `versions/`, `libraries/`, `assets/` общие.
 - Папку игры можно перенести (`set_game_dir`); путь хранится в `config.json`.

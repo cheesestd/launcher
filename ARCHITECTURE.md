@@ -20,14 +20,15 @@ Top-level files of the core:
 
 - [src-tauri/src/main.rs](src-tauri/src/main.rs): the entry point, calls `run()` and hides the console in release builds.
 - [src-tauri/src/lib.rs](src-tauri/src/lib.rs): builds the Tauri app: the updater and process plugins, the tray, `AppState`-free commands in `generate_handler!`, launch pipeline, profile settings, pack update commands, content listing, logs, screenshots and `epoch_api`.
-- [src-tauri/src/files.rs](src-tauri/src/files.rs): game folders, disk usage, cache, Java lookup/download (Temurin, Zulu, Semeru), logs, dedupe, backups, game folder moving.
-- [src-tauri/src/install.rs](src-tauri/src/install.rs): Minecraft 1.21.1 client, libraries, assets, Java 21 and NeoForge 21.1.268 installation.
+- [src-tauri/src/files.rs](src-tauri/src/files.rs): game folders, disk usage, cache, Java lookup/download (Temurin, Zulu, Semeru; zip and tar.gz for macOS, system JDKs via `java_home`), logs, dedupe, backups, game folder moving.
+- [src-tauri/src/install.rs](src-tauri/src/install.rs): Minecraft 1.21.1 client, libraries, assets, Java 21 and NeoForge 21.1.268 installation; picks native libraries for the current OS and architecture (including `natives-macos` and `natives-macos-arm64`).
 - [src-tauri/src/pack.rs](src-tauri/src/pack.rs): synchronization of the managed `continuum2` build from `cdn.cheesestd.xyz/packs`, SHA-256 verification, resume, pause/cancel, verify and reinstall.
 - [src-tauri/src/content_icons.rs](src-tauri/src/content_icons.rs): icons from local jars/zips, Modrinth by sha1/sha512 and CurseForge by fingerprint, disk cache.
-- [src-tauri/src/auth.rs](src-tauri/src/auth.rs): Epoch device login, Microsoft device flow, Xbox Live/XSTS/Minecraft session chain.
+- [src-tauri/src/auth.rs](src-tauri/src/auth.rs): Epoch device login, Microsoft device flow (on macOS and Linux), Xbox Live/XSTS/Minecraft session chain.
 - [src-tauri/src/cosmetics.rs](src-tauri/src/cosmetics.rs): cosmetics asset envelope and token helpers.
-- [src-tauri/src/secrets.rs](src-tauri/src/secrets.rs): local secret storage in `secrets.json`, encrypted with Windows DPAPI on Windows.
-- [src-tauri/src/oauth_window.rs](src-tauri/src/oauth_window.rs): separate OAuth window on Windows.
+- [src-tauri/src/secrets.rs](src-tauri/src/secrets.rs): local secret storage in `secrets.json`, encrypted with Windows DPAPI on Windows, file mode 0600 on macOS and Linux.
+- [src-tauri/src/oauth_window.rs](src-tauri/src/oauth_window.rs): separate OAuth window on Windows; macOS and Linux use the device code flow.
+- [src-tauri/src/app_icon.rs](src-tauri/src/app_icon.rs): app icon switching: Dock and `.app` on macOS, shortcuts on Windows, `.desktop` on Linux.
 
 ## Services and network
 
@@ -61,7 +62,7 @@ Top-level files of the core:
 
 ## Security as an architecture principle
 
-1. **Secrets only in Rust.** Tokens live in `secrets.json` encrypted with Windows DPAPI by `secrets.rs`; the frontend only learns whether a session exists (`session_status`). Tokens from old versions that lived in `localStorage` are dropped.
+1. **Secrets only in Rust.** Tokens live in `secrets.json`: encrypted with Windows DPAPI by `secrets.rs` on Windows, and protected by file mode `0600` on macOS and Linux (not the OS keychain). The frontend only learns whether a session exists (`session_status`). Tokens from old versions that lived in `localStorage` are dropped.
 2. **The webview does not see tokens.** Commands that need the token (API proxy, Microsoft/Epoch sessions, profiles) resolve it in the core. `epoch_api` returns the API response only.
 3. **Paths from external data.** File names and paths are validated before use: `build_file_path` rejects absolute paths and `..`, `safe_name` checks file names in files, `pack.rs` keeps the state in the pack folder, and `install.rs` uses fixed official URLs.
 4. **Downloads are verified.** Pack files are checked by SHA-256 from `manifest.json` before rename, Java client/libraries by Mojang hashes, Java archives by the vendor response, the launcher update by the minisign signature from `tauri.conf.json`.
@@ -76,7 +77,7 @@ Top-level files of the core:
 1. **Install**: `install::ensure` makes sure Java 21 is available, then installs Minecraft 1.21.1 client, libraries, assets and NeoForge 21.1.268 (`--installClient`). Progress goes through `launch-progress`.
 2. **Pack sync**: `pack::sync` reads `latest.json` and `manifest.json`, downloads only changed files into `*.part`, checks SHA-256, renames them and removes stale files (keeping `saves`, `screenshots`, `logs`, `crash-reports`, `backups` and personal files).
 3. **Profile settings**: `launch_version` reads `data_dir/settings/<profile>.json`: custom JVM args, window size/fullscreen, Java path/major/vendor, GPU preference, CDS and launch hooks.
-4. **Arguments and JVM**: builds the classpath and Minecraft arguments from the version JSON, adds `-Xmx`, optional CDS flags (`-XX:+AutoCreateSharedArchive`, `-XX:SharedArchiveFile`), Java quick-start, GPU preference (`reg add` on Windows, env on Linux), wrapper/pre-launch hooks and environment variables.
+4. **Arguments and JVM**: builds the classpath and Minecraft arguments from the version JSON (classpath separator `;` on Windows and `:` on macOS/Linux), honours OS rules (`windows`, `osx`, `linux`) and architecture, picks native libraries for the platform, adds `-Xmx`, `-XstartOnFirstThread` on macOS, optional CDS flags (`-XX:+AutoCreateSharedArchive`, `-XX:SharedArchiveFile`), Java quick-start, GPU preference (`reg add` on Windows, env on Linux; macOS uses the system default), wrapper/pre-launch hooks and environment variables.
 5. **Process**: JVM starts in the pack folder with stdout/stderr streamed to the UI as `game-log`; the window is hidden to tray during the game if configured. An instant exit counts as a crash and emits `game-crash`; post-exit hooks run after the process ends.
 
 ## How to add an IPC command
@@ -94,8 +95,15 @@ Top-level files of the core:
 - **Rust checks**: `cargo check` in `src-tauri`, plus unit tests in `installer/src`.
 - **Build gate**: `npm run build:web` adds `scripts/check-frontend-gate.mjs` and `scripts/check-startup-budget.mjs`.
 
+## macOS build
+
+- [src-tauri/tauri.macos.conf.json](src-tauri/tauri.macos.conf.json) enables the native window with an Overlay title bar and `trafficLightPosition`; on macOS the frontend (`Titlebar.tsx`) hides its own window buttons and leaves space for the traffic lights.
+- [src-tauri/Info.plist](src-tauri/Info.plist) adds `NSMicrophoneUsageDescription`; [src-tauri/Entitlements.plist](src-tauri/Entitlements.plist) adds `com.apple.security.device.audio-input` and JIT permissions for the hardened runtime.
+- [scripts/build-macos.mjs](scripts/build-macos.mjs) builds the frontend, runs `cargo build --release --target <triple> --features tauri/custom-protocol` and calls [scripts/macos-bundle.mjs](scripts/macos-bundle.mjs). That script builds the `.app`, signs it with `rcodesign` (ad-hoc with a stable designated requirement or with the certificate from `APPLE_CERTIFICATE`), packs and signs the `.app.tar.gz` update archive with the Tauri key, then builds the `.dmg` with `hdiutil` (on Linux via `xorrisofs` and `dmg`).
+- macOS updates are verified by the same minisign key (`plugins.updater`); the `latest.json` platform keys are `darwin-aarch64` and `darwin-x86_64`.
+
 ## Data on disk
 
-- Launcher data is `data_dir()`: `EPOCH_DATA_DIR`, otherwise `%APPDATA%\Epoch Launcher` on Windows (`~/.epoch-launcher` on Unix). It contains `secrets.json`, `ui-prefs.json`, `settings/<profile>.json`, `cache/`, `java/`, `logs/`, `tmp/`, `launch-hooks.json` and `game/`.
+- Launcher data is `data_dir()`: `EPOCH_DATA_DIR`, otherwise `%APPDATA%\Epoch Launcher` on Windows (`~/.epoch-launcher` on macOS and Linux). It contains `secrets.json` (mode `0600` on macOS/Linux), `ui-prefs.json`, `settings/<profile>.json`, `cache/`, `java/`, `logs/`, `tmp/`, `launch-hooks.json` and `game/`.
 - Game files are in `game_root()`: `EPOCH_GAME_DIR`, then `config.json` `gameDir`, then `data_dir/game`, then an installed `.minecraft`. The build is in `game/packs/continuum2/` with `.epoch-pack.json` state; `versions/`, `libraries/`, `assets/` are shared.
 - The game folder can be moved by the user (`set_game_dir`); the path is stored in `config.json`.

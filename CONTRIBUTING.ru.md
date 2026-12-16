@@ -2,8 +2,8 @@
 
 [English version: CONTRIBUTING.md](CONTRIBUTING.md)
 
-Epoch Launcher — десктопный лаунчер Minecraft на Tauri 2 (Rust) и React 19. Основная
-платформа — Windows 10/11. Ядро (`src-tauri`) ставит и запускает игру, работает с файлами,
+Epoch Launcher — десктопный лаунчер Minecraft на Tauri 2 (Rust) и React 19. Основные
+платформы — Windows 10/11 и macOS 11+. Ядро (`src-tauri`) ставит и запускает игру, работает с файлами,
 загрузками и секретами; фронтенд (`src`) — вид поверх IPC-команд ядра.
 
 Спасибо, что хотите помочь. Ниже — всё, что нужно, чтобы поднять проект, привести правку
@@ -23,7 +23,13 @@ Epoch Launcher — десктопный лаунчер Minecraft на Tauri 2 (R
     (нужен линкер MSVC).
   - WebView2 Runtime. В Windows 11 он уже есть, для Windows 10 ставится отдельно.
 
-  Другие платформы не основной таргет релиза. Зависимости Tauri для них — в
+- Системные зависимости Tauri 2 для macOS:
+
+  - Xcode Command Line Tools (`xcode-select --install`).
+  - Цели Rust: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`.
+  - `rcodesign` из `apple-codesign` (`cargo install apple-codesign`) — для сборки `.app`.
+
+  Linux не основной таргет релиза. Зависимости Tauri для него — в
   [документации Tauri](https://tauri.app/start/prerequisites/).
 
 ## Запуск проекта
@@ -33,7 +39,7 @@ npm install
 npm run tauri dev
 ```
 
-Первая сборка Rust занимает несколько минут. Дальше пересобираются только изменённые крейты.
+Для сборки macOS-версии используйте `npm run build:mac` (или `build:mac:arm64` / `build:mac:x64`), подробности — в [BUILDING.ru.md](BUILDING.ru.md). Первая сборка Rust занимает несколько минут. Дальше пересобираются только изменённые крейты.
 
 Если правка касается только вёрстки и экранов, быстрее запустить фронтенд отдельно:
 

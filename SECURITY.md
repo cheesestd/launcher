@@ -38,13 +38,15 @@ when the fix is in a release.
 The launcher itself: the code in this repository and the builds made from it:
 
 - handling archives and content: local jars and zips used for build icons, the managed
-  pack from the CDN, Java archives and the NeoForge installer;
+  pack from the CDN, Java archives (zip and tar.gz), the NeoForge installer and macOS
+  `Info.plist`/`Entitlements.plist` build files;
 - path handling: leaving the game or launcher data directory during unpacking, build file
   operations, screenshots and logs;
 - storing and passing credentials: the local secret storage (`secrets.json`), the boundary
   between the core and the webview, Epoch and Microsoft sessions, the `epoch_api` proxy;
 - the update mechanism: update signature check, manifest URL allowlist, the bootstrap
-  installer `EpochLauncherSetup.exe`, replacing release artifacts;
+  installer `EpochLauncherSetup.exe`, the macOS `.app.tar.gz` update archive and its `.sig`,
+  replacing release artifacts;
 - starting the game: building JVM arguments, choosing Java, GPU preference, launch hooks,
   the managed pack folder and its protected files;
 - core integrations: tray, clipboard, opening external links and folders, sharing a log;

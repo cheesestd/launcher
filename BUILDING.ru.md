@@ -2,15 +2,27 @@
 
 [English version: BUILDING.md](BUILDING.md)
 
-Основная платформа — Windows 10/11. Первая сборка Rust занимает несколько минут, дальше пересобирается только изменённое.
+Основные платформы — Windows 10/11 и macOS 11+ (Apple Silicon и Intel). Первая сборка Rust занимает несколько минут, дальше пересобирается только изменённое.
 
 ## 1. Установи инструменты
 
 - **Node.js 20+** с npm (в репозитории лежит `package-lock.json`).
 - **Rust stable** из [rustup.rs](https://rustup.rs) с компонентом `clippy`.
+- **Bun** — нужен для `npm test`, `npm run build:web` и `npm run build:mac`; сборка Windows без него обходится.
+
+Для Windows:
+
 - **Visual Studio Build Tools** с рабочей нагрузкой «Разработка классических приложений на C++» (нужен линкер MSVC).
 - **WebView2 Runtime** — уже есть в Windows 11, для Windows 10 ставится отдельно.
-- **Bun** — нужен только для `npm test` и гейтов `build:web`; сама сборка без него обходится.
+
+Для macOS:
+
+- **Xcode Command Line Tools**: `xcode-select --install`.
+- Цели Rust для нужных процессоров: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`.
+- **rcodesign** из пакета `apple-codesign` (`cargo install apple-codesign`) — им подписывается `.app`, в том числе ad-hoc без сертификата Apple.
+- `hdiutil`, `tar` и `ditto` уже входят в macOS. Сборка DMG и `.app` на Mac ничего дополнительного не требует.
+
+Если собирать macOS-версию с Linux (кросс-сборка), дополнительно нужны `rsvg-convert`, ImageMagick (`magick`), `xorrisofs`, утилита `dmg` и Python-пакеты `ds_store` и `mac_alias` — ими строится и оформляется DMG.
 
 ```powershell
 npm install
@@ -23,14 +35,26 @@ npm run dev            # Vite на http://127.0.0.1:5173, только брау�
 npm run tauri dev      # окно лаунчера с Rust-ядром
 ```
 
-Собрать фронтенд и установщик:
+**Windows.** Собрать фронтенд и установщик:
 
 ```powershell
 npm run build:epoch     # tsc + Vite → dist/
 npm run build:release   # NSIS-установщик Tauri
 ```
 
-`build:web` дополнительно прогоняет гейты фронтенда и бюджета старта; для неё нужен Bun. Конфигурация релиза лежит в `src-tauri/tauri.release.conf.json`, основная — в `src-tauri/tauri.conf.json`.
+**macOS.** Собрать `.app`, DMG и архив автообновления:
+
+```bash
+npm run build:mac         # архитектура текущего Mac
+npm run build:mac:arm64   # Apple Silicon (aarch64-apple-darwin)
+npm run build:mac:x64     # Intel (x86_64-apple-darwin)
+```
+
+`build:mac` запускает `scripts/build-macos.mjs`: собирает фронтенд (`build:epoch`), затем `cargo build --release --target <triple> --features tauri/custom-protocol` и `scripts/macos-bundle.mjs`. Скрипт собирает `Epoch Launcher.app` с `Info.plist` и `Entitlements.plist`, подписывает его через `rcodesign`, пакует `Epoch Launcher_<версия>_<aarch64|x64>.app.tar.gz` и подписывает его ключом обновлений (`TAURI_SIGNING_PRIVATE_KEY` / `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`), затем делает `.dmg` штатным `hdiutil`.
+
+Без `TAURI_SIGNING_PRIVATE_KEY` сборка macOS остановится на подписи обновления. Для локальной проверки без ключа можно передать флаг напрямую: `bun scripts/build-macos.mjs --skip-update-sign` — такой архив обновления не подойдёт для автообновления.
+
+`build:web` дополнительно прогоняет гейты фронтенда и бюджета старта; для неё нужен Bun. Конфигурация релиза лежит в `src-tauri/tauri.release.conf.json`, основная — в `src-tauri/tauri.conf.json`, окно macOS — в `src-tauri/tauri.macos.conf.json`.
 
 ## 3. Что получится
 
@@ -38,8 +62,13 @@ npm run build:release   # NSIS-установщик Tauri
 | --- | --- |
 | Фронтенд | `dist/` |
 | Лаунчер (отладка) | `npm run tauri dev` |
-| Установщик Tauri | `src-tauri\target\release\bundle\nsis\Epoch Launcher_<версия>_x64-setup.exe` и `.sig` |
-| Установщик-загрузчик | `installer\target\release\EpochLauncherSetup.exe` (`cargo build --release --manifest-path installer/Cargo.toml`) |
+| Установщик Tauri (Windows) | `src-tauri\target\release\bundle\nsis\Epoch Launcher_<версия>_x64-setup.exe` и `.sig` |
+| Установщик-загрузчик (Windows) | `installer\target\release\EpochLauncherSetup.exe` (`cargo build --release --manifest-path installer/Cargo.toml`) |
+| Приложение macOS | `src-tauri/target/<triple>/release/bundle/macos/Epoch Launcher.app` |
+| Архив автообновления macOS | `src-tauri/target/<triple>/release/bundle/macos/Epoch Launcher_<версия>_<aarch64\|x64>.app.tar.gz` и `.sig` |
+| DMG macOS | `src-tauri/target/<triple>/release/bundle/dmg/Epoch Launcher_<версия>_<aarch64\|x64>.dmg` |
+
+`<triple>` — `aarch64-apple-darwin` для Apple Silicon или `x86_64-apple-darwin` для Intel.
 
 ## Проверки
 
@@ -51,13 +80,20 @@ cargo check
 cargo clippy
 ```
 
+Для macOS-кода полезно проверить и цель под Mac (на Mac или с установленным кросс-тулчейном):
+
+```bash
+cd src-tauri
+cargo check --target aarch64-apple-darwin
+```
+
 `npm test` запускает `scripts/test.mjs` через Bun. Переводы проверяет `scripts/i18n-extract.mjs`: каждый ключ из `t('...')` должен быть в `src/i18n/locales/en.json` и `uk.json`.
 
 ## Переменные окружения
 
 | Переменная | Зачем |
 | --- | --- |
-| `EPOCH_DATA_DIR` | папка данных лаунчера вместо `%APPDATA%\Epoch Launcher` |
+| `EPOCH_DATA_DIR` | папка данных лаунчера вместо `%APPDATA%\Epoch Launcher` (Windows) или `~/.epoch-launcher` (macOS) |
 | `EPOCH_GAME_DIR` | папка игры вместо `data_dir/game` или `.minecraft` |
 | `EPOCH_COSMETICS_DIR` | папка локальной косметики |
 | `EPOCH_JAVA` | явный путь к Java |
@@ -65,14 +101,16 @@ cargo clippy
 | `EPOCH_MS_CLIENT_ID` | свой client id Microsoft |
 | `EPOCH_API_BASE` | свой адрес API вместо `https://api.cheesestd.xyz/v2` |
 | `TAURI_SIGNING_PRIVATE_KEY` / `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | подпись обновлений релиза, см. [CODE_SIGNING.ru.md](CODE_SIGNING.ru.md) |
+| `APPLE_CERTIFICATE` / `APPLE_CERTIFICATE_PASSWORD` | необязательная подпись `.app` сертификатом Apple Developer ID (base64 от `.p12`); без неё сборка macOS подписывается ad-hoc через `rcodesign` |
 
 ## Чеклист релиза
 
 1. Поднять версию в `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/tauri.conf.json`, `installer/Cargo.toml` и `installer/Cargo.lock`.
-2. Собрать установщик Tauri с ключом подписи обновлений: `npm run build:release`.
-3. Собрать `EpochLauncherSetup.exe` и обновить его SHA-256 в `installer/site-files.json`.
-4. Создать GitHub-релиз `Epoch Launcher vX.Y.Z` и загрузить `Epoch.Launcher_X.Y.Z_x64-setup.exe` и `EpochLauncherSetup.exe`.
-5. Обновить `https://cdn.cheesestd.xyz/launcher/latest.json`: версия, ссылка, подпись и SHA-256.
+2. Собрать установщик Tauri для Windows с ключом подписи обновлений: `npm run build:release`.
+3. Собрать версии macOS на Mac с тем же ключом подписи обновлений: `npm run build:mac:arm64` и `npm run build:mac:x64`. Получатся два `.dmg`, два архива `Epoch Launcher_<версия>_<aarch64|x64>.app.tar.gz` и два `.sig`.
+4. Собрать `EpochLauncherSetup.exe` и обновить его SHA-256 в `installer/site-files.json`.
+5. Создать GitHub-релиз `Epoch Launcher vX.Y.Z` и загрузить: `Epoch.Launcher_X.Y.Z_x64-setup.exe`, `EpochLauncherSetup.exe`, `Epoch Launcher_X.Y.Z_aarch64.dmg`, `Epoch Launcher_X.Y.Z_x64.dmg`, а также `Epoch Launcher_X.Y.Z_aarch64.app.tar.gz` и `.sig`, `Epoch Launcher_X.Y.Z_x64.app.tar.gz` и `.sig`.
+6. Обновить `https://cdn.cheesestd.xyz/launcher/latest.json`: версия, а для `windows-x86_64`, `darwin-aarch64` и `darwin-x86_64` — ссылка, подпись из `.sig` и SHA-256.
 
 ## Если не собирается
 
@@ -83,5 +121,8 @@ cargo clippy
 | Порт 5173 занят | Останови старый dev-сервер и запусти снова |
 | В браузере не работают аккаунты и игра | Так и должно быть: нужен `npm run tauri dev` |
 | Тесты не запускаются | Установи Bun |
+| macOS: `can't find crate for core` / `target may not be installed` | `rustup target add aarch64-apple-darwin x86_64-apple-darwin` |
+| macOS: `rcodesign: command not found` | `cargo install apple-codesign` и перезапусти терминал |
+| macOS: сборка просит ключ обновления | Задай `TAURI_SIGNING_PRIVATE_KEY` или запусти с `--skip-update-sign` для локальной сборки |
 
 Хочешь прислать правку — [CONTRIBUTING.ru.md](CONTRIBUTING.ru.md). Форк под своим именем — [TRADEMARK.ru.md](TRADEMARK.ru.md).
