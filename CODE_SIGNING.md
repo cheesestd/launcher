@@ -10,7 +10,7 @@ How Epoch Launcher files are signed and who is responsible for it.
   [tauri.conf.json](src-tauri/tauri.conf.json) (`plugins.updater.pubkey`) and in
   [installer/src/manifest.rs](installer/src/manifest.rs) (`PUBKEY`). The launcher and the bootstrap installer
   will not install an update without this signature. On macOS the signed artifact is the
-  `Epoch Launcher_<version>_<arch>.app.tar.gz` auto-update archive (`.sig`); on Windows it is the NSIS installer.
+  `Epoch.Launcher_<version>_<arch>.app.tar.gz` auto-update archive (`.sig`); on Windows it is the NSIS installer.
 - **Installer checksum.** `EpochLauncherSetup.exe` downloads the current release manifest, verifies the
   minisign signature of the downloaded installer against the embedded public key and starts it. The checksum
   of the published bootstrap installer is stored in [installer/site-files.json](installer/site-files.json).

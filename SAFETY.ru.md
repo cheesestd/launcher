@@ -38,7 +38,7 @@
 | --- | --- |
 | Windows (PowerShell) | `Get-FileHash .\EpochLauncherSetup.exe` |
 | Windows (cmd) | `certutil -hashfile EpochLauncherSetup.exe SHA256` |
-| macOS / Linux | `shasum -a 256 "Epoch Launcher_<версия>_aarch64.dmg"` |
+| macOS / Linux | `shasum -a 256 "Epoch.Launcher_<версия>_aarch64.dmg"` |
 
 Тот же отпечаток можно вбить в поиск на [virustotal.com](https://www.virustotal.com) и посмотреть
 проверку десятками антивирусов. Ложные срабатывания на неподписанный установщик и на macOS-сборку без

@@ -39,7 +39,7 @@ source in this repository ──► local build ──► GitHub Releases ──
 | --- | --- |
 | Windows (PowerShell) | `Get-FileHash .\EpochLauncherSetup.exe` |
 | Windows (cmd) | `certutil -hashfile EpochLauncherSetup.exe SHA256` |
-| macOS / Linux | `shasum -a 256 "Epoch Launcher_<version>_aarch64.dmg"` |
+| macOS / Linux | `shasum -a 256 "Epoch.Launcher_<version>_aarch64.dmg"` |
 
 You can also paste that hash into [virustotal.com](https://www.virustotal.com) to see scans by dozens
 of antivirus engines. Antivirus false positives on an unsigned installer or a non-notarized macOS build

@@ -56,6 +56,8 @@ npm run build:mac:x64     # Intel (x86_64-apple-darwin)
 
 `build:web` дополнительно прогоняет гейты фронтенда и бюджета старта; для неё нужен Bun. Конфигурация релиза лежит в `src-tauri/tauri.release.conf.json`, основная — в `src-tauri/tauri.conf.json`, окно macOS — в `src-tauri/tauri.macos.conf.json`.
 
+В GitHub Actions настроен workflow [.github/workflows/macos.yml](.github/workflows/macos.yml): при публикации релиза или ручном запуске он собирает DMG для Apple Silicon и Intel на macOS-раннерах и прикладывает их к релизу. Если в секретах репозитория задан `TAURI_SIGNING_PRIVATE_KEY`, туда же попадают подписанные `.app.tar.gz` и `.sig` для автообновления.
+
 ## 3. Что получится
 
 | Что | Где |
@@ -109,7 +111,7 @@ cargo check --target aarch64-apple-darwin
 2. Собрать установщик Tauri для Windows с ключом подписи обновлений: `npm run build:release`.
 3. Собрать версии macOS на Mac с тем же ключом подписи обновлений: `npm run build:mac:arm64` и `npm run build:mac:x64`. Получатся два `.dmg`, два архива `Epoch Launcher_<версия>_<aarch64|x64>.app.tar.gz` и два `.sig`.
 4. Собрать `EpochLauncherSetup.exe` и обновить его SHA-256 в `installer/site-files.json`.
-5. Создать GitHub-релиз `Epoch Launcher vX.Y.Z` и загрузить: `Epoch.Launcher_X.Y.Z_x64-setup.exe`, `EpochLauncherSetup.exe`, `Epoch Launcher_X.Y.Z_aarch64.dmg`, `Epoch Launcher_X.Y.Z_x64.dmg`, а также `Epoch Launcher_X.Y.Z_aarch64.app.tar.gz` и `.sig`, `Epoch Launcher_X.Y.Z_x64.app.tar.gz` и `.sig`.
+5. Создать GitHub-релиз `Epoch Launcher vX.Y.Z` и загрузить: `Epoch.Launcher_X.Y.Z_x64-setup.exe`, `EpochLauncherSetup.exe`. Для macOS workflow `.github/workflows/macos.yml` сам соберёт и приложит `Epoch.Launcher_X.Y.Z_aarch64.dmg`, `Epoch.Launcher_X.Y.Z_x64.dmg`; при заданном секрете `TAURI_SIGNING_PRIVATE_KEY` — также `Epoch.Launcher_X.Y.Z_<архитектура>.app.tar.gz` и `.sig`.
 6. Обновить `https://cdn.cheesestd.xyz/launcher/latest.json`: версия, а для `windows-x86_64`, `darwin-aarch64` и `darwin-x86_64` — ссылка, подпись из `.sig` и SHA-256.
 
 ## Если не собирается

@@ -21,7 +21,7 @@ Epoch Launcher is a desktop Minecraft launcher for Windows 10/11 and macOS 11+ b
 
 **macOS**
 
-1. Download the disk image from [Releases](https://github.com/cheesestd/launcher/releases/latest): `Epoch Launcher_<version>_aarch64.dmg` for Apple Silicon or `Epoch Launcher_<version>_x64.dmg` for Intel.
+1. Download the disk image from [Releases](https://github.com/cheesestd/launcher/releases/latest): `Epoch.Launcher_<version>_aarch64.dmg` for Apple Silicon or `Epoch.Launcher_<version>_x64.dmg` for Intel.
 2. Open the `.dmg` and drag "Epoch Launcher" into Applications.
 3. Launch the launcher from Applications and press Play — the build, Java and game files are downloaded on first start.
 

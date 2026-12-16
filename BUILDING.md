@@ -56,6 +56,8 @@ Without `TAURI_SIGNING_PRIVATE_KEY` the macOS build stops at update signing. For
 
 `build:web` additionally runs the frontend and startup-budget gates; it needs Bun. The release configuration lives in `src-tauri/tauri.release.conf.json`, the main one in `src-tauri/tauri.conf.json`, and the macOS window configuration in `src-tauri/tauri.macos.conf.json`.
 
+The GitHub Actions workflow [.github/workflows/macos.yml](.github/workflows/macos.yml) builds DMGs for Apple Silicon and Intel on macOS runners and attaches them to the release when a release is published or the workflow is started manually. When the repository secret `TAURI_SIGNING_PRIVATE_KEY` is set, the signed `.app.tar.gz` and `.sig` auto-update artifacts are attached too.
+
 ## 3. Get the result
 
 | What | Where |
@@ -109,7 +111,7 @@ cargo check --target aarch64-apple-darwin
 2. Build the Windows Tauri installer with the updater signing key: `npm run build:release`.
 3. Build the macOS versions on a Mac with the same updater signing key: `npm run build:mac:arm64` and `npm run build:mac:x64`. This produces two `.dmg` files, two `Epoch Launcher_<version>_<aarch64|x64>.app.tar.gz` archives and two `.sig` files.
 4. Build `EpochLauncherSetup.exe` and update its SHA-256 in `installer/site-files.json`.
-5. Create the GitHub release `Epoch Launcher vX.Y.Z` and upload: `Epoch.Launcher_X.Y.Z_x64-setup.exe`, `EpochLauncherSetup.exe`, `Epoch Launcher_X.Y.Z_aarch64.dmg`, `Epoch Launcher_X.Y.Z_x64.dmg`, plus `Epoch Launcher_X.Y.Z_aarch64.app.tar.gz` and `.sig`, `Epoch Launcher_X.Y.Z_x64.app.tar.gz` and `.sig`.
+5. Create the GitHub release `Epoch Launcher vX.Y.Z` and upload: `Epoch.Launcher_X.Y.Z_x64-setup.exe`, `EpochLauncherSetup.exe`. For macOS, the `.github/workflows/macos.yml` workflow builds and attaches `Epoch.Launcher_X.Y.Z_aarch64.dmg` and `Epoch.Launcher_X.Y.Z_x64.dmg`; with the `TAURI_SIGNING_PRIVATE_KEY` secret configured it also attaches `Epoch.Launcher_X.Y.Z_<arch>.app.tar.gz` and `.sig`.
 6. Update `https://cdn.cheesestd.xyz/launcher/latest.json`: the version, and for `windows-x86_64`, `darwin-aarch64` and `darwin-x86_64` the URL, signature from `.sig` and SHA-256.
 
 ## If the build fails

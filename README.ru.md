@@ -21,7 +21,7 @@ Epoch Launcher — настольный лаунчер Minecraft для Windows 
 
 **macOS**
 
-1. Скачай образ со страницы [релизов](https://github.com/cheesestd/launcher/releases/latest): `Epoch Launcher_<версия>_aarch64.dmg` для Apple Silicon или `Epoch Launcher_<версия>_x64.dmg` для Intel.
+1. Скачай образ со страницы [релизов](https://github.com/cheesestd/launcher/releases/latest): `Epoch.Launcher_<версия>_aarch64.dmg` для Apple Silicon или `Epoch.Launcher_<версия>_x64.dmg` для Intel.
 2. Открой `.dmg` и перетащи «Epoch Launcher» в «Программы».
 3. Запусти лаунчер из «Программ» и нажми «Играть» — сборка, Java и файлы игры скачаются при первом запуске.
 
