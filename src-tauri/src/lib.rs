@@ -204,14 +204,31 @@ pub(crate) fn merged_version(root: &Path, id: &str, depth: u32) -> Result<Value,
     Ok(child)
 }
 
+/// Имя ОС в правилах Mojang: `osx` — это macOS, а не Linux.
+fn current_os_name() -> &'static str {
+    if cfg!(windows) {
+        "windows"
+    } else if cfg!(target_os = "macos") {
+        "osx"
+    } else {
+        "linux"
+    }
+}
+
 fn os_matches(os: &Value) -> bool {
     if let Some(name) = os.get("name").and_then(|v| v.as_str()) {
-        if name != "windows" {
+        if !name.eq_ignore_ascii_case(current_os_name()) {
             return false;
         }
     }
     if let Some(arch) = os.get("arch").and_then(|v| v.as_str()) {
-        if arch != "x86" && arch != "x86_64" {
+        let fits = match std::env::consts::ARCH {
+            "x86_64" => matches!(arch, "x86_64" | "amd64" | "x64"),
+            "x86" => arch == "x86",
+            "aarch64" => matches!(arch, "aarch64" | "arm64"),
+            _ => false,
+        };
+        if !fits {
             return false;
         }
     }
@@ -277,7 +294,10 @@ pub(crate) fn artifact_path(lib: &Value) -> Option<String> {
 }
 
 pub(crate) fn native_artifact(lib: &Value) -> Option<String> {
-    let key = lib.get("natives")?.get("windows")?.as_str()?;
+    let key = lib
+        .get("natives")?
+        .get(current_os_name())?
+        .as_str()?;
     let arch = if cfg!(target_pointer_width = "64") {
         "64"
     } else {
@@ -391,7 +411,48 @@ fn build_classpath(
     let jar = client_jar(root, id)
         .ok_or_else(|| format!("Не найден client.jar для версии {id}. Переустанови версию."))?;
     entries.push(jar.to_string_lossy().to_string());
-    Ok(entries.join(";"))
+    Ok(entries.join(classpath_separator()))
+}
+
+/// В version JSON Mojang библиотеки лежат с классификатором `:natives-*`
+/// (например `natives-macos-arm64`), а не в старом поле `natives`.
+/// Возвращаем классификаторы, подходящие текущей системе и архитектуре.
+#[cfg(all(target_os = "windows", target_arch = "x86_64"))]
+const NATIVE_CLASSIFIERS: &[&str] = &["natives-windows"];
+#[cfg(all(target_os = "windows", target_arch = "aarch64"))]
+const NATIVE_CLASSIFIERS: &[&str] = &["natives-windows-arm64"];
+#[cfg(all(target_os = "windows", target_arch = "x86"))]
+const NATIVE_CLASSIFIERS: &[&str] = &["natives-windows-x86"];
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+const NATIVE_CLASSIFIERS: &[&str] = &["natives-macos-arm64", "natives-macos-patch"];
+#[cfg(all(target_os = "macos", target_arch = "x86_64"))]
+const NATIVE_CLASSIFIERS: &[&str] = &["natives-macos", "natives-macos-patch"];
+#[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+const NATIVE_CLASSIFIERS: &[&str] = &["natives-linux-arm64", "natives-linux"];
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+const NATIVE_CLASSIFIERS: &[&str] = &["natives-linux"];
+#[cfg(not(any(
+    all(target_os = "windows", any(target_arch = "x86_64", target_arch = "aarch64", target_arch = "x86")),
+    all(target_os = "macos", any(target_arch = "aarch64", target_arch = "x86_64")),
+    all(target_os = "linux", any(target_arch = "aarch64", target_arch = "x86_64")),
+)))]
+const NATIVE_CLASSIFIERS: &[&str] = &[];
+
+pub(crate) fn native_classifiers() -> &'static [&'static str] {
+    NATIVE_CLASSIFIERS
+}
+
+pub(crate) fn has_native_classifier(name: &str) -> bool {
+    let classifier = name.split(':').nth(3).unwrap_or("");
+    native_classifiers().contains(&classifier)
+}
+
+pub(crate) fn classpath_separator() -> &'static str {
+    if cfg!(windows) {
+        ";"
+    } else {
+        ":"
+    }
 }
 
 fn fill(text: &str, ctx: &HashMap<&'static str, String>) -> String {
@@ -482,25 +543,41 @@ fn find_executable(root: &Path, name: &str, depth: u32) -> Option<PathBuf> {
 /// Внутренние консольные утилиты (where, reg, java -version и т.п.) не должны
 /// мелькать окном cmd у пользователя: запускаем их без консоли.
 pub(crate) fn hidden_command(program: impl AsRef<std::ffi::OsStr>) -> Command {
-    let mut cmd = Command::new(program.as_ref());
+    let command = Command::new(program.as_ref());
     #[cfg(windows)]
-    {
+    let command = {
         use std::os::windows::process::CommandExt;
+        let mut cmd = command;
         cmd.creation_flags(0x0800_0000);
-    }
-    cmd
+        cmd
+    };
+    command
 }
 
-fn which(name: &str) -> Option<PathBuf> {
-    let output = hidden_command("where").arg(name).output().ok()?;
-    if !output.status.success() {
-        return None;
+pub(crate) fn which(name: &str) -> Option<PathBuf> {
+    #[cfg(windows)]
+    {
+        let output = hidden_command("where").arg(name).output().ok()?;
+        if !output.status.success() {
+            return None;
+        }
+        String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .map(str::trim)
+            .find(|line| !line.is_empty())
+            .map(PathBuf::from)
     }
-    String::from_utf8_lossy(&output.stdout)
-        .lines()
-        .map(str::trim)
-        .find(|line| !line.is_empty())
-        .map(PathBuf::from)
+    #[cfg(not(windows))]
+    {
+        let path = std::env::var_os("PATH")?;
+        for dir in std::env::split_paths(&path) {
+            let candidate = dir.join(name);
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+        None
+    }
 }
 
 pub(crate) fn find_java(root: &Path) -> Option<PathBuf> {
@@ -523,15 +600,20 @@ pub(crate) fn find_java(root: &Path) -> Option<PathBuf> {
     {
         return Some(found);
     }
+    let java_names: &[&str] = if cfg!(windows) {
+        &["javaw.exe", "java.exe"]
+    } else {
+        &["java"]
+    };
     if let Ok(home) = std::env::var("JAVA_HOME") {
-        for name in ["javaw.exe", "java.exe"] {
+        for name in java_names {
             let path = PathBuf::from(&home).join("bin").join(name);
             if path.is_file() {
                 return Some(path);
             }
         }
     }
-    for name in ["javaw.exe", "java.exe"] {
+    for name in java_names {
         if let Some(found) = find_executable(&root.join("runtime"), name, 0) {
             return Some(found);
         }
@@ -546,7 +628,17 @@ pub(crate) fn find_java(root: &Path) -> Option<PathBuf> {
             }
         }
     }
-    which("javaw.exe").or_else(|| which("java.exe"))
+    #[cfg(target_os = "macos")]
+    if let Some(found) = files::macos_java_paths().into_iter().next() {
+        return Some(found);
+    }
+    which(java_names[0]).or_else(|| {
+        if cfg!(windows) {
+            which("java.exe")
+        } else {
+            None
+        }
+    })
 }
 
 fn loader_of(id: &str, version: &Value) -> String {
@@ -810,7 +902,7 @@ pub fn launch_version(
         root.join("libraries").to_string_lossy().to_string(),
     );
     ctx.insert("classpath", classpath.clone());
-    ctx.insert("classpath_separator", ";".into());
+    ctx.insert("classpath_separator", classpath_separator().into());
     ctx.insert("natives_directory", natives.to_string_lossy().to_string());
     ctx.insert("launcher_name", "Epoch Launcher".into());
     ctx.insert("launcher_version", env!("CARGO_PKG_VERSION").to_string());
@@ -837,6 +929,12 @@ pub fn launch_version(
         .unwrap_or("");
     for arg in own_args.split_whitespace() {
         jvm.push(arg.to_string());
+    }
+    // Официальный запуск на macOS просит первый поток через правила версии; дублируем
+    // здесь на случай профиля без правил, иначе GLFW/LWJGL не поднимет окно.
+    #[cfg(target_os = "macos")]
+    if !jvm.iter().any(|arg| arg == "-XstartOnFirstThread") {
+        jvm.push("-XstartOnFirstThread".into());
     }
     if settings.get("cds").and_then(|v| v.as_bool()).unwrap_or(false)
         && !settings
@@ -1941,22 +2039,6 @@ async fn toggle_content(profile: String, kind: String, name: String, enable: boo
     Ok(())
 }
 
-fn path_size(path: &Path) -> u64 {
-    let Ok(meta) = fs::metadata(path) else {
-        return 0;
-    };
-    if !meta.is_dir() {
-        return meta.len();
-    }
-    let mut total = 0;
-    if let Ok(entries) = fs::read_dir(path) {
-        for entry in entries.flatten() {
-            total += path_size(&entry.path());
-        }
-    }
-    total
-}
-
 fn build_file_path(profile: &str, path: &str) -> Result<PathBuf, String> {
     let (dir, _) = content_dir(profile, "mod").unwrap_or((game_root(), "mods"));
     let base = dir.parent().map(|p| p.to_path_buf()).unwrap_or_default();
@@ -2037,19 +2119,43 @@ fn reveal_build_file(profile: String, name: String) -> Result<(), String> {
     if !target.exists() {
         return Err("Файл не найден".into());
     }
+    open_native(&target, true)
+}
+
+/// Открывает путь штатным проводником: Проводник Windows, Finder macOS или
+/// xdg-open. С `reveal` по возможности выделяет сам файл в его папке.
+pub(crate) fn open_native(target: &Path, reveal: bool) -> Result<(), String> {
     #[cfg(windows)]
     {
-        Command::new("explorer")
-            .arg(format!("/select,{}", target.display()))
+        let mut cmd = Command::new("explorer");
+        if reveal {
+            cmd.arg(format!("/select,{}", target.display()));
+        } else {
+            cmd.arg(target);
+        }
+        cmd.spawn().map_err(|e| e.to_string())?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let mut cmd = Command::new("open");
+        if reveal {
+            cmd.arg("-R");
+        }
+        cmd.arg(target).spawn().map_err(|e| e.to_string())?;
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let path = if reveal {
+            target.parent().unwrap_or(target)
+        } else {
+            target
+        };
+        Command::new("xdg-open")
+            .arg(path)
             .spawn()
             .map_err(|e| e.to_string())?;
-        Ok(())
     }
-    #[cfg(not(windows))]
-    {
-        let _ = target;
-        Err("Доступно только в Windows".into())
-    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -2110,19 +2216,7 @@ fn open_screenshots(profile: String) -> Result<(), String> {
     let (dir, _) = content_dir(&profile, "mod").unwrap_or((game_root(), "mods"));
     let base = dir.parent().map(|p| p.join("screenshots")).unwrap_or_default();
     fs::create_dir_all(&base).ok();
-    #[cfg(windows)]
-    {
-        Command::new("explorer")
-            .arg(&base)
-            .spawn()
-            .map_err(|e| e.to_string())?;
-        Ok(())
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = base;
-        Err("Открыть папку можно только в Windows".into())
-    }
+    open_native(&base, false)
 }
 
 #[tauri::command]
@@ -2181,9 +2275,27 @@ fn autostart_state() -> bool {
 
 #[tauri::command]
 fn device_specs() -> Value {
+    let os = if cfg!(windows) {
+        "Windows"
+    } else if cfg!(target_os = "macos") {
+        "macOS"
+    } else {
+        "Linux"
+    };
+    let os_version = if cfg!(target_os = "macos") {
+        Command::new("sw_vers")
+            .arg("-productVersion")
+            .output()
+            .ok()
+            .filter(|out| out.status.success())
+            .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string())
+            .unwrap_or_default()
+    } else {
+        String::new()
+    };
     json!({
-        "os": "Windows",
-        "os_version": "",
+        "os": os,
+        "os_version": os_version,
         "arch": std::env::consts::ARCH,
         "cpu": "",
         "cpu_cores": std::thread::available_parallelism().map(|n| n.get()).unwrap_or(0),
@@ -2294,21 +2406,7 @@ fn music_tracks() -> Vec<music::MusicTrack> {
 fn open_music_folder() -> Result<(), String> {
     let dir = data_dir().join("music");
     fs::create_dir_all(&dir).ok();
-    #[cfg(windows)]
-    {
-        Command::new("explorer")
-            .arg(&dir)
-            .spawn()
-            .map_err(|e| e.to_string())?;
-    }
-    #[cfg(not(windows))]
-    {
-        Command::new("xdg-open")
-            .arg(&dir)
-            .spawn()
-            .map_err(|e| e.to_string())?;
-    }
-    Ok(())
+    open_native(&dir, false)
 }
 
 #[tauri::command]
@@ -2428,28 +2526,7 @@ fn game_dir() -> String {
 fn open_game_folder() -> Result<(), String> {
     let root = game_root();
     fs::create_dir_all(&root).ok();
-    #[cfg(windows)]
-    {
-        Command::new("explorer")
-            .arg(&root)
-            .spawn()
-            .map_err(|e| e.to_string())?;
-    }
-    #[cfg(target_os = "macos")]
-    {
-        Command::new("open")
-            .arg(&root)
-            .spawn()
-            .map_err(|e| e.to_string())?;
-    }
-    #[cfg(all(unix, not(target_os = "macos")))]
-    {
-        Command::new("xdg-open")
-            .arg(&root)
-            .spawn()
-            .map_err(|e| e.to_string())?;
-    }
-    Ok(())
+    open_native(&root, false)
 }
 
 #[tauri::command]
@@ -2808,7 +2885,50 @@ fn system_proxy() -> Option<String> {
         }
     }
 
+    #[cfg(target_os = "macos")]
+    if let Some(proxy) = macos_system_proxy() {
+        return Some(proxy);
+    }
+
     None
+}
+
+/// Системный HTTP/HTTPS-прокси macOS из настроек сети (`scutil --proxy`).
+#[cfg(target_os = "macos")]
+fn macos_system_proxy() -> Option<String> {
+    let output = Command::new("/usr/sbin/scutil")
+        .arg("--proxy")
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    let mut values = std::collections::HashMap::new();
+    for line in text.lines() {
+        let Some((key, value)) = line.split_once(':') else {
+            continue;
+        };
+        values.insert(key.trim().to_string(), value.trim().to_string());
+    }
+    let on = |key: &str| values.get(key).is_some_and(|value| value == "1");
+    let (host_key, port_key) = if on("HTTPSEnable") && values.contains_key("HTTPSProxy") {
+        ("HTTPSProxy", "HTTPSPort")
+    } else if on("HTTPEnable") && values.contains_key("HTTPProxy") {
+        ("HTTPProxy", "HTTPPort")
+    } else {
+        return None;
+    };
+    let host = values.get(host_key)?;
+    if host.is_empty() {
+        return None;
+    }
+    let port = values
+        .get(port_key)
+        .filter(|port| !port.is_empty())
+        .map(|port| format!(":{port}"))
+        .unwrap_or_default();
+    Some(format!("http://{host}{port}"))
 }
 
 pub(crate) fn api_client() -> reqwest::Client {

@@ -371,11 +371,6 @@ async fn ensure_vanilla(app: Option<&AppHandle>, client: &reqwest::Client, root:
 }
 
 fn extract_modern_natives(root: &Path, version: &Value, out: &Path) -> Result<(), String> {
-    let key = if cfg!(target_pointer_width = "64") {
-        "natives-windows"
-    } else {
-        "natives-windows-x86"
-    };
     let Some(libs) = version.get("libraries").and_then(|v| v.as_array()) else {
         return Ok(());
     };
@@ -384,7 +379,7 @@ fn extract_modern_natives(root: &Path, version: &Value, out: &Path) -> Result<()
             continue;
         }
         let name = lib.get("name").and_then(|v| v.as_str()).unwrap_or("");
-        if !name.contains(key) {
+        if !crate::has_native_classifier(name) {
             continue;
         }
         if let Some(path) = crate::artifact_path(lib) {

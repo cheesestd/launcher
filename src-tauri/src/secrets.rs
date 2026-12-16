@@ -123,18 +123,28 @@ fn write_items(items: &HashMap<String, String>) -> Result<(), String> {
     let mut sealed = serde_json::Map::new();
     for (key, value) in items {
         let enc = protect(value.as_bytes())
-            .ok_or_else(|| "Не удалось защитить данные входа средствами Windows".to_string())?;
+            .ok_or_else(|| "Не удалось защитить данные входа".to_string())?;
         sealed.insert(key.clone(), serde_json::Value::String(hex(&enc)));
     }
     let body = serde_json::json!({ "v": 1, "items": sealed });
     let dir = crate::data_dir();
     std::fs::create_dir_all(&dir)
         .map_err(|e| format!("Не удалось создать {}: {e}", dir.display()))?;
+    let path = vault_path();
     std::fs::write(
-        vault_path(),
+        &path,
         serde_json::to_vec_pretty(&body).map_err(|e| e.to_string())?,
     )
-    .map_err(|e| format!("Не удалось сохранить вход: {e}"))
+    .map_err(|e| format!("Не удалось сохранить вход: {e}"))?;
+    // Секреты не должны читаться другими пользователями машины. На Windows файл
+    // дополнительно закрыт DPAPI, а на macOS/Linux остаются только права 0600.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))
+            .map_err(|e| format!("Не удалось закрыть доступ к входу: {e}"))?;
+    }
+    Ok(())
 }
 
 pub fn get(key: &str) -> Option<String> {

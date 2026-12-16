@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { parsePlistXml, renderPlist } from './lib/plist.mjs'
 import { identifierRequirement } from './lib/requirement.mjs'
 import { assertVolumeName } from './lib/iso.mjs'
@@ -37,10 +38,15 @@ function arg(name, fallback) {
   return hit ? hit.slice(name.length + 3) : fallback
 }
 
+function flag(name) {
+  return process.argv.includes(`--${name}`)
+}
+
 const target = arg('target')
 if (!ARCH_SUFFIX[target]) throw new Error(`--target должен быть одним из: ${Object.keys(ARCH_SUFFIX).join(', ')}`)
+const skipUpdateSign = flag('skip-update-sign')
 
-const root = resolve(dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..')
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const tauriDir = join(root, 'src-tauri')
 const conf = JSON.parse(readFileSync(join(tauriDir, 'tauri.conf.json'), 'utf8'))
 
@@ -230,10 +236,32 @@ function signApp() {
 
                                                                                
 function bundleUpdater() {
-  const archive = `${appDir}.tar.gz`
+  // Имя с архитектурой: иначе релизы arm64 и x64 перезапишут друг друга на GitHub.
+  const archive = join(macosDir, `${productName}_${version}_${ARCH_SUFFIX[target]}.app.tar.gz`)
   rmSync(archive, { force: true })
-  run('tar', ['-czf', archive, '-C', macosDir, `${productName}.app`])
-  console.log(`Собран ${archive}`)
+  // COPYFILE_DISABLE не даёт bsdtar положить xattr-файлы `._*` внутрь .app:
+  // они меняют содержимое бандла после подписи и ломают её.
+  run('tar', ['-czf', archive, '-C', macosDir, `${productName}.app`], {
+    env: { ...process.env, COPYFILE_DISABLE: '1' },
+  })
+  const signature = `${archive}.sig`
+  rmSync(signature, { force: true })
+
+  if (skipUpdateSign) {
+    console.log(`Подпись обновления пропущена (--skip-update-sign): ${archive}`)
+    return archive
+  }
+  if (!process.env.TAURI_SIGNING_PRIVATE_KEY && !process.env.TAURI_SIGNING_PRIVATE_KEY_PATH) {
+    throw new Error(
+      'Нет ключа подписи обновления: задайте TAURI_SIGNING_PRIVATE_KEY или ' +
+        'TAURI_SIGNING_PRIVATE_KEY_PATH (или передайте --skip-update-sign для локальной сборки)',
+    )
+  }
+  // Tauri updater на macOS ставит именно этот архив и проверяет подпись из latest.json.
+  const tauriCli = join(root, 'node_modules', '.bin', 'tauri')
+  run(tauriCli, ['signer', 'sign', '--app-version', version, archive], { cwd: root })
+  if (!existsSync(signature)) throw new Error(`tauri signer не создал ${signature}`)
+  console.log(`Подписан архив обновления: ${archive} (${signature})`)
   return archive
 }
 
@@ -356,15 +384,21 @@ function bundleDmg() {
   cpSync(appDir, join(stage, `${productName}.app`), { recursive: true, verbatimSymlinks: true })
   symlinkSync('/Applications', join(stage, 'Applications'))
   writeFileSync(join(stage, README_NAME), readMe(), 'utf8')
+
+  if (process.platform === 'darwin') {
+    // На macOS собираем образ штатным hdiutil: не нужны rsvg-convert, ImageMagick,
+    // xorrisofs, dmg и Python-пакеты. Окно будет стандартным, без фоновой картинки.
+    run('hdiutil', ['create', '-volname', volume, '-srcfolder', stage, '-ov', '-format', 'UDZO', dmgPath])
+    if (!existsSync(dmgPath)) throw new Error(`hdiutil не создал ${dmgPath}`)
+    const { sectors } = assertUdif(dmgPath)
+    console.log(`Собран ${dmgPath}: UDIF, ${sectors} секторов, ${statSync(dmgPath).size} байт`)
+    rmSync(stage, { recursive: true, force: true })
+    return dmgPath
+  }
+
+  // Кросс-сборка с Linux: тот же образ через ISO9660 и dmg.
   styleWindow(stage, volume)
 
-                                                                               
-                                                                               
-                                                                           
-    
-                                                                         
-                                                                             
-                                              
   run('xorrisofs', ['-R', '-V', volume, '-o', raw, stage])
   assertVolumeName(raw, volume)
   run('dmg', ['dmg', raw, dmgPath])
@@ -377,6 +411,7 @@ function bundleDmg() {
   const { sectors } = assertUdif(dmgPath)
   console.log(`Собран ${dmgPath}: UDIF, ${sectors} секторов, ${statSync(dmgPath).size} байт`)
   rmSync(raw, { force: true })
+  rmSync(stage, { recursive: true, force: true })
   return dmgPath
 }
 

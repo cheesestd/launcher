@@ -4,7 +4,6 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::{data_dir, find_java, game_root, installed_versions, slots};
@@ -76,28 +75,7 @@ fn cutoff(days: u32) -> SystemTime {
 
 fn open_path(path: &Path) -> Result<(), String> {
     fs::create_dir_all(path).map_err(|e| format!("Не удалось создать {}: {e}", path.display()))?;
-    #[cfg(windows)]
-    {
-        Command::new("explorer")
-            .arg(path)
-            .spawn()
-            .map_err(|e| e.to_string())?;
-    }
-    #[cfg(target_os = "macos")]
-    {
-        Command::new("open")
-            .arg(path)
-            .spawn()
-            .map_err(|e| e.to_string())?;
-    }
-    #[cfg(all(unix, not(target_os = "macos")))]
-    {
-        Command::new("xdg-open")
-            .arg(path)
-            .spawn()
-            .map_err(|e| e.to_string())?;
-    }
-    Ok(())
+    crate::open_native(path, false)
 }
 
 fn safe_name(name: &str) -> Option<&str> {
@@ -952,13 +930,51 @@ pub fn remove_java_runtime(major: u32) -> Result<u64, String> {
     Ok(freed)
 }
 
+/// Ищет установленные системные Java на macOS: через java_home и в стандартных
+/// папках виртуальных машин. GUI-процесс не наследует PATH из shell, поэтому
+/// одного поиска по PATH недостаточно.
+#[cfg(target_os = "macos")]
+pub(crate) fn macos_java_paths() -> Vec<PathBuf> {
+    let mut out = vec![];
+    if let Ok(output) = std::process::Command::new("/usr/libexec/java_home").output() {
+        if output.status.success() {
+            let home = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            if !home.is_empty() {
+                let java = PathBuf::from(home).join("bin").join("java");
+                if java.is_file() {
+                    out.push(java);
+                }
+            }
+        }
+    }
+    let mut roots = vec![PathBuf::from("/Library/Java/JavaVirtualMachines")];
+    if let Ok(home) = std::env::var("HOME") {
+        roots.push(PathBuf::from(home).join("Library/Java/JavaVirtualMachines"));
+    }
+    for root in roots {
+        let Ok(entries) = fs::read_dir(root) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let java = entry.path().join("Contents").join("Home").join("bin").join("java");
+            if java.is_file() {
+                out.push(java);
+            }
+        }
+    }
+    out
+}
+
 #[tauri::command]
 pub fn pick_java_path() -> Result<Option<Value>, String> {
-    let Some(file) = rfd::FileDialog::new()
-        .set_title("Файл java (java.exe / bin/java)")
-        .add_filter("Java", &["exe"])
-        .pick_file()
-    else {
+    let dialog = rfd::FileDialog::new().set_title(if cfg!(windows) {
+        "Файл java (java.exe / bin/java)"
+    } else {
+        "Файл java (bin/java)"
+    });
+    #[cfg(windows)]
+    let dialog = dialog.add_filter("Java", &["exe"]);
+    let Some(file) = dialog.pick_file() else {
         return Ok(None);
     };
     let version =
@@ -995,8 +1011,13 @@ pub fn detect_java() -> Value {
         if let Some(p) = find_managed_java(None) {
             add(p);
         }
+        let names: &[&str] = if cfg!(windows) {
+            &["javaw.exe", "java.exe", "java"]
+        } else {
+            &["java"]
+        };
         if let Ok(home) = std::env::var("JAVA_HOME") {
-            for name in ["javaw.exe", "java.exe", "java"] {
+            for name in names {
                 let p = PathBuf::from(&home).join("bin").join(name);
                 if p.is_file() {
                     add(p);
@@ -1004,9 +1025,14 @@ pub fn detect_java() -> Value {
                 }
             }
         }
+        #[cfg(target_os = "macos")]
+        for p in macos_java_paths() {
+            add(p);
+        }
         if let Some(p) = find_java(&game_root()) {
             add(p);
         }
+        #[cfg(windows)]
         if let Ok(out_cmd) = crate::hidden_command("where").arg("java.exe").output() {
             if out_cmd.status.success() {
                 for line in String::from_utf8_lossy(&out_cmd.stdout).lines() {
@@ -1017,8 +1043,26 @@ pub fn detect_java() -> Value {
                 }
             }
         }
+        #[cfg(not(windows))]
+        if let Some(p) = crate::which("java") {
+            add(p);
+        }
     }
     Value::Array(out)
+}
+
+fn set_unix_mode(path: &Path, mode: Option<u32>) -> Result<(), String> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if let Some(mode) = mode.filter(|mode| mode & 0o777 != 0) {
+            fs::set_permissions(path, fs::Permissions::from_mode(mode & 0o777))
+                .map_err(|e| format!("Не выставить права на {}: {e}", path.display()))?;
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = (path, mode);
+    Ok(())
 }
 
 fn extract_zip(zip_path: &Path, dest: &Path) -> Result<(), String> {
@@ -1039,6 +1083,30 @@ fn extract_zip(zip_path: &Path, dest: &Path) -> Result<(), String> {
         }
         let mut f = fs::File::create(&out).map_err(|e| e.to_string())?;
         std::io::copy(&mut entry, &mut f).map_err(|e| e.to_string())?;
+        drop(f);
+        set_unix_mode(&out, entry.unix_mode())?;
+    }
+    Ok(())
+}
+
+/// Распаковывает .tar.gz с Java (так Adoptium и Semeru отдают JRE для macOS),
+/// не выпуская пути за пределы папки распаковки и сохраняя права на bin/java.
+fn extract_tar_gz(archive_path: &Path, dest: &Path) -> Result<(), String> {
+    let file = fs::File::open(archive_path).map_err(|e| e.to_string())?;
+    let decoder = flate2::read::GzDecoder::new(file);
+    let mut archive = tar::Archive::new(decoder);
+    let entries = archive.entries().map_err(|e| e.to_string())?;
+    for entry in entries {
+        let mut entry = entry.map_err(|e| e.to_string())?;
+        let mode = entry.header().mode().ok();
+        let is_file = entry.header().entry_type().is_file();
+        let path = entry.path().map_err(|e| e.to_string())?.into_owned();
+        if !entry.unpack_in(dest).map_err(|e| e.to_string())? {
+            continue;
+        }
+        if is_file {
+            set_unix_mode(&dest.join(path), mode)?;
+        }
     }
     Ok(())
 }
@@ -1074,15 +1142,50 @@ async fn install_java_archive(url: &str, major: u32, folder: &str) -> Result<Str
 
     let tmp = data_dir().join("tmp");
     fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
-    let zip_path = tmp.join(format!("java-{major}-{folder}.zip"));
-    fs::write(&zip_path, &bytes).map_err(|e| e.to_string())?;
     let unpack = tmp.join(format!("java-{major}-{folder}-unpack"));
     let _ = fs::remove_dir_all(&unpack);
     fs::create_dir_all(&unpack).map_err(|e| e.to_string())?;
-    extract_zip(&zip_path, &unpack)?;
+    let gzip = bytes.starts_with(&[0x1f, 0x8b]);
+    let zip = bytes.starts_with(b"PK\x03\x04");
+    let (archive_path, archive_kind) = if gzip {
+        (tmp.join(format!("java-{major}-{folder}.tar.gz")), "tar.gz")
+    } else if zip {
+        (tmp.join(format!("java-{major}-{folder}.zip")), "zip")
+    } else {
+        let _ = fs::remove_dir_all(&unpack);
+        return Err("Архив Java неизвестного формата".into());
+    };
+    fs::write(&archive_path, &bytes).map_err(|e| e.to_string())?;
+    let extracted = if archive_kind == "tar.gz" {
+        extract_tar_gz(&archive_path, &unpack)
+    } else {
+        extract_zip(&archive_path, &unpack)
+    };
+    if let Err(e) = extracted {
+        let _ = fs::remove_file(&archive_path);
+        let _ = fs::remove_dir_all(&unpack);
+        return Err(e);
+    }
 
-    let java = crate::find_executable(&unpack, if cfg!(windows) { "java.exe" } else { "java" }, 0)
-        .ok_or_else(|| "В скачанном архиве нет Java".to_string())?;
+    let java_name = if cfg!(windows) { "java.exe" } else { "java" };
+    let java = match crate::find_executable(&unpack, java_name, 0) {
+        Some(java) => java,
+        None => {
+            let _ = fs::remove_file(&archive_path);
+            let _ = fs::remove_dir_all(&unpack);
+            return Err("В скачанном архиве нет Java".into());
+        }
+    };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mut perms = fs::metadata(&java)
+            .map_err(|e| format!("Не прочитать {}: {e}", java.display()))?
+            .permissions();
+        perms.set_mode(perms.mode() | 0o111);
+        fs::set_permissions(&java, perms)
+            .map_err(|e| format!("Не выставить права на {}: {e}", java.display()))?;
+    }
     let home = java
         .parent()
         .and_then(|bin| bin.parent())
@@ -1103,14 +1206,10 @@ async fn install_java_archive(url: &str, major: u32, folder: &str) -> Result<Str
             let _ = fs::remove_dir_all(&home);
         }
     }
-    let _ = fs::remove_file(&zip_path);
+    let _ = fs::remove_file(&archive_path);
     let _ = fs::remove_dir_all(&unpack);
-    Ok(java_version(
-        &dest
-            .join("bin")
-            .join(if cfg!(windows) { "java.exe" } else { "java" }),
-    )
-    .unwrap_or_else(|| format!("Java {major}")))
+    Ok(java_version(&dest.join("bin").join(java_name))
+        .unwrap_or_else(|| format!("Java {major}")))
 }
 
 fn java_vendor_folder(major: u32, vendor: &str) -> String {
@@ -1150,11 +1249,13 @@ pub(crate) async fn install_java_vendor(major: u32, vendor: &str) -> Result<Stri
         return Ok(java_version(&bin).unwrap_or_else(|| format!("Java {major}")));
     }
     let (os, arch) = java_target()?;
-    let os = if os == "mac" { "macos" } else { os };
+    // Adoptium и AdoptOpenJDK (Semeru) в пути называют macOS просто `mac`,
+    // а Azul Metadata API — `macos` (принимает и `mac`).
+    let os_azul = if os == "mac" { "macos" } else { os };
     let url = match vendor {
         "zulu" => {
             let list_url = format!(
-                "https://api.azul.com/metadata/v1/zulu/packages/?java_version={major}&os={os}&arch={arch}&archive_type=zip&java_package_type=jre&javafx_bundled=false&release_status=ga&latest=true&availability_types=CA&page_size=1"
+                "https://api.azul.com/metadata/v1/zulu/packages/?java_version={major}&os={os_azul}&arch={arch}&archive_type=zip&java_package_type=jre&javafx_bundled=false&release_status=ga&latest=true&availability_types=CA&page_size=1"
             );
             let list: Value = reqwest::get(&list_url)
                 .await

@@ -32,6 +32,8 @@ aes-gcm = "0.11"
 hkdf = "0.13"
 hex = "0.4"
 image = { version = "0.25", default-features = false, features = ["png"] }
+flate2 = "1"
+tar = "0.4"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_Storage_FileSystem"] }
