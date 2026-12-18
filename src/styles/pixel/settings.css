@@ -199,6 +199,9 @@
 
 .s2-slider { display: flex; align-items: center; gap: 8px; width: 320px; }
 .s2-slider > :first-child { flex: 1; }
+.s2-ram { width: 390px; max-width: 100%; }
+.s2-ram > .m-select { flex: 0 0 150px; }
+.s2-ram > .m-slider { flex: 1 1 auto; }
 .s2-val { width: 40px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 .s2-mus-src { display: flex; flex-direction: column; border-bottom: 1px solid var(--m-border); }

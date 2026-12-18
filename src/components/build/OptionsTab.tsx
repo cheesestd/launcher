@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../Icon'
 import { Select } from '../Select'
 import { Slider } from '../Slider'
+import { Toggle } from '../SetKit'
 import { BuildIcon, IconPicker } from '../playhub/BuildIcon'
 import { LaunchHooksBlock } from './LaunchHooksBlock'
 import { hasTauri } from '../../ipc/tauri'
@@ -28,19 +29,21 @@ import {
   type JavaVendorId,
 } from '../../ipc/commands'
 import { buildIconOf, randomIcon } from '../../lib/buildIcon'
+import { GROUP_NAME_MAX, LOADER_NAME, buildTitle } from '../../lib/format'
 import { setBuildRamMb } from '../../lib/ramPref'
-import { RAM_MAX_GB, maxRamGb } from '../../lib/ram'
+import { RAM_MAX_GB, maxRamGb, ramChoices, recommendedRamGb } from '../../lib/ram'
 import { forgetSentTelemetry, setTelemetryEnabled, telemetryEnabled } from '../../lib/telemetry'
 import { useProfiles } from '../../state/profiles'
+import { uiConfirm } from '../../state/confirm'
 import { showToast } from '../../state/ui'
 import { t, tx } from '../../i18n'
 
-const GROUP_NAME_MAX = 32
-
 export function OptionsTab({ profile, onIcon }: { profile: string; onIcon?: (icon: string) => void }) {
+  const profileData = useProfiles((s) => s.profiles.find((p) => p.name === profile) || null)
   const [settingsLoaded, setSettingsLoaded] = useState(false)
   const [ram, setRam] = useState(0)
   const [ramMax, setRamMax] = useState(RAM_MAX_GB)
+  const [ramTotalGb, setRamTotalGb] = useState(0)
   const [jvm, setJvm] = useState('')
   const [width, setWidth] = useState('')
   const [height, setHeight] = useState('')
@@ -61,8 +64,12 @@ export function OptionsTab({ profile, onIcon }: { profile: string; onIcon?: (ico
   const [icon, setIcon] = useState('')
   const [pickOpen, setPickOpen] = useState(false)
   const [repairBusy, setRepairBusy] = useState(false)
+  const [reinstallBusy, setReinstallBusy] = useState(false)
   const [stats, setStats] = useState(true)
   const [advanced, setAdvanced] = useState(false)
+  const groupSaved = useRef('')
+  const ramTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const ramPending = useRef<number | null>(null)
 
   useEffect(() => {
     if (!profile) return
@@ -81,12 +88,26 @@ export function OptionsTab({ profile, onIcon }: { profile: string; onIcon?: (ico
         setCds(!!s.cds)
         setRam(Math.round((s.ramMb || 0) / 1024))
         setGroup(s.group || '')
+        groupSaved.current = s.group || ''
         const ic = s.icon || ''
         setIcon(ic)
         onIcon?.(ic)
+        let legacy = ''
         try {
-          setNote(localStorage.getItem('m-note-' + profile) || '')
+          legacy = localStorage.getItem('m-note-' + profile) || ''
         } catch {}
+        const savedNote = (s.note || '').trim()
+        const initialNote = savedNote || legacy.trim()
+        setNote(initialNote)
+        if (!savedNote && legacy.trim()) {
+          void saveProfileSettings(profile, { note: legacy.trim() })
+            .then(() => {
+              try {
+                localStorage.removeItem('m-note-' + profile)
+              } catch {}
+            })
+            .catch(() => undefined)
+        }
       })
       .catch(() => setSettingsLoaded(true))
     void detectJava()
@@ -96,7 +117,10 @@ export function OptionsTab({ profile, onIcon }: { profile: string; onIcon?: (ico
       .then(setJavaAll)
       .catch(() => undefined)
     void deviceSpecs()
-      .then((specs) => setRamMax(maxRamGb(specs.ram_mb)))
+      .then((specs) => {
+        if (specs.ram_mb > 0) setRamTotalGb(Math.round(specs.ram_mb / 1024))
+        setRamMax(maxRamGb(specs.ram_mb))
+      })
       .catch(() => undefined)
     void gpuSwitchSupported()
       .then(setGpuOk)
@@ -104,11 +128,56 @@ export function OptionsTab({ profile, onIcon }: { profile: string; onIcon?: (ico
     setStats(telemetryEnabled())
   }, [profile])
 
+  useEffect(
+    () => () => {
+      clearTimeout(ramTimer.current)
+      const pending = ramPending.current
+      ramPending.current = null
+      if (profile && pending !== null) void setBuildRamMb(profile, pending * 1024)
+    },
+    [profile],
+  )
+
   useEffect(() => {
     if (!profile || ram <= ramMax) return
     setRam(ramMax)
     void setBuildRamMb(profile, ramMax * 1024)
   }, [profile, ram, ramMax])
+
+  const saveRam = (v: number) => {
+    setRam(v)
+    if (!profile) return
+    ramPending.current = v
+    clearTimeout(ramTimer.current)
+    ramTimer.current = setTimeout(() => {
+      const value = ramPending.current
+      ramPending.current = null
+      if (value === null) return
+      void setBuildRamMb(profile, value * 1024).then((ok) => {
+        if (!ok) showToast(t('Не удалось сохранить память для сборки'), 'error')
+      })
+    }, 180)
+  }
+
+  const saveNote = () => {
+    if (!profile) return
+    const next = note.trim().slice(0, 200)
+    setNote(next)
+    if (!hasTauri()) {
+      try {
+        if (next) localStorage.setItem('m-note-' + profile, next)
+        else localStorage.removeItem('m-note-' + profile)
+      } catch {}
+      return
+    }
+    void saveProfileSettings(profile, { note: next })
+      .then(() => {
+        try {
+          localStorage.removeItem('m-note-' + profile)
+        } catch {}
+      })
+      .catch((e) => showToast(t('Не удалось сохранить настройки') + ': ' + tx(e), 'error'))
+  }
 
   const saveOpts = () => {
     if (!hasTauri() || !profile) return
@@ -177,6 +246,7 @@ export function OptionsTab({ profile, onIcon }: { profile: string; onIcon?: (ico
     if (!profile) return
     const next = !cds
     setCds(next)
+    if (!hasTauri()) return
     setProfileCds(profile, next).catch((e) => {
       setCds(!next)
       showToast(t('Не удалось сохранить настройку: {error}', { error: tx(e) }), 'error')
@@ -196,6 +266,10 @@ export function OptionsTab({ profile, onIcon }: { profile: string; onIcon?: (ico
   }
 
   const repair = () => {
+    if (!hasTauri()) {
+      showToast(t('Доступно в приложении'))
+      return
+    }
     setRepairBusy(true)
     packVerify()
       .then((r) => {
@@ -208,6 +282,24 @@ export function OptionsTab({ profile, onIcon }: { profile: string; onIcon?: (ico
       .finally(() => setRepairBusy(false))
   }
 
+  const reinstall = () => {
+    if (!hasTauri()) {
+      showToast(t('Доступно в приложении'))
+      return
+    }
+    void uiConfirm(
+      t('Переустановить сборку? Файлы скачаются заново, миры и настройки останутся.'),
+      { title: t('Переустановить'), confirmLabel: t('Переустановить') },
+    ).then((ok) => {
+      if (!ok) return
+      setReinstallBusy(true)
+      packReinstall()
+        .then(() => showToast(t('Сборка переустановлена')))
+        .catch((e) => showToast(tx(e), 'error'))
+        .finally(() => setReinstallBusy(false))
+    })
+  }
+
   if (!settingsLoaded) return null
 
   const javaState = javaBusy
@@ -216,22 +308,46 @@ export function OptionsTab({ profile, onIcon }: { profile: string; onIcon?: (ico
       ? t('Java {n} от лаунчера', { n: javaMajor })
       : t('Пусто — подберём сами')
 
+  const recRam = recommendedRamGb(ramMax)
+  const ramOptions = ramChoices(ramMax).map((n) => {
+    if (!n) return { value: '0', label: t('Авто'), sub: t('0 — подобрать автоматически') }
+    const sub =
+      n === ramMax && n !== recRam
+        ? t('Максимум для этого ПК')
+        : n === recRam
+          ? t('Рекомендуем')
+          : undefined
+    return { value: String(n), label: t('{n} ГБ', { n }), sub }
+  })
+  const ramHint = [
+    ramTotalGb > 0 ? t('ОЗУ {n} ГБ', { n: ramTotalGb }) : '',
+    ramMax < RAM_MAX_GB ? t('Максимум {n} ГБ — остальное нужно системе', { n: ramMax }) : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
   return (
     <div id="bsTabOpts" className="bpg-opts">
       <div className="bx-opts-cap">{t('Сборка')}</div>
       <div className="set-row">
-        <span className="lab">{t('Название')}</span>
-        <div className="input sm" style={{ width: '220px' }}>
-          <input id="bsRename" value="Epoch: Continuum II" readOnly disabled />
+        <span className="lab">{t('Название сборки')}</span>
+        <div className="input sm" style={{ width: '260px' }}>
+          <input
+            id="bsRename"
+            aria-label={t('Название сборки')}
+            value={buildTitle(profileData)}
+            readOnly
+            disabled
+          />
         </div>
       </div>
       <div className="set-row" style={{ alignItems: 'center' }}>
         <span className="lab">{t('Версия и загрузчик')}</span>
         <div className="bpg-core">
           <span className="bpg-core-v">
-            <b>NeoForge</b>
+            <b>{profileData ? LOADER_NAME(profileData) : 'NeoForge'}</b>
             <span className="bpg-core-dot">·</span>
-            <b>Minecraft 1.21.1</b>
+            <b>{profileData ? 'Minecraft ' + profileData.version : 'Minecraft 1.21.1'}</b>
           </span>
         </div>
       </div>
@@ -279,12 +395,21 @@ export function OptionsTab({ profile, onIcon }: { profile: string; onIcon?: (ico
             onBlur={() => {
               if (!hasTauri() || !profile) return
               const g = group.trim()
+              setGroup(g)
+              if (g === groupSaved.current) return
               setProfileGroup(profile, g)
                 .then(() => {
+                  groupSaved.current = g
                   void useProfiles.getState().refresh()
                   showToast(g ? t('Группа: {name}', { name: g }) : t('Убрано из группы'))
                 })
-                .catch((e) => showToast(tx(e), 'error'))
+                .catch((e) => {
+                  setGroup(groupSaved.current)
+                  showToast(tx(e), 'error')
+                })
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur()
             }}
           />
         </div>
@@ -298,13 +423,9 @@ export function OptionsTab({ profile, onIcon }: { profile: string; onIcon?: (ico
             value={note}
             maxLength={200}
             onChange={(e) => setNote(e.target.value)}
-            onBlur={() => {
-              try {
-                if (profile) {
-                  if (note.trim()) localStorage.setItem('m-note-' + profile, note.trim())
-                  else localStorage.removeItem('m-note-' + profile)
-                }
-              } catch {}
+            onBlur={saveNote}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur()
             }}
           />
         </div>
@@ -314,27 +435,13 @@ export function OptionsTab({ profile, onIcon }: { profile: string; onIcon?: (ico
       <div className="set-row">
         <span className="lab">
           {t('Память')}
-          {ramMax < RAM_MAX_GB ? (
-            <small>{t('Максимум {n} ГБ — остальное нужно системе', { n: ramMax })}</small>
-          ) : null}
+          {ramHint ? <small>{ramHint}</small> : null}
         </span>
-        <span className="set-val" id="bsRamVal">
-          {ram > 0 ? t('{n} ГБ', { n: ram }) : t('Авто')}
-        </span>
-        <Slider
-          width={200}
-          min={0}
-          max={ramMax}
-          value={ram}
-          onChange={(v) => {
-            setRam(v)
-            if (!profile) return
-            void setBuildRamMb(profile, v * 1024).then((ok) => {
-              if (!ok) showToast(t('Не удалось сохранить память для сборки'), 'error')
-            })
-          }}
-        />
-        <span className="set-range">{t('{n} ГБ', { n: ramMax })}</span>
+        <div className="bpg-ram">
+          <Select width={150} value={String(ram)} options={ramOptions} onChange={(v) => saveRam(Number(v))} />
+          <Slider width={140} min={0} max={ramMax} value={ram} onChange={saveRam} />
+          <span className="set-range">{t('{n} ГБ', { n: ramMax })}</span>
+        </div>
       </div>
       <div className="set-row">
         <span className="lab">
@@ -355,22 +462,25 @@ export function OptionsTab({ profile, onIcon }: { profile: string; onIcon?: (ico
       </div>
       <div className="set-row">
         <span className="lab">{t('Быстрый старт Java')}</span>
-        <span
-          className={'tgl' + (cds ? ' on' : '')}
-          data-cds={cds ? 'on' : 'off'}
-          role="switch"
-          aria-checked={cds}
-          aria-label={t('Быстрый старт Java')}
-          onClick={pickCds}
-        ></span>
+        <Toggle label={t('Быстрый старт Java')} on={cds} onChange={pickCds} />
       </div>
 
       <div className="bx-opts-cap">{t('Файлы')}</div>
       <div className="set-row">
         <span className="lab">{t('Починить сборку')}</span>
-        <button className="btn sm secondary" id="bsRepair" disabled={repairBusy} onClick={repair}>
-          <Icon id="i-restart" /> {repairBusy ? t('Чиним…') : t('Починить')}
-        </button>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <button className="btn sm secondary" id="bsRepair" disabled={repairBusy || reinstallBusy} onClick={repair}>
+            <Icon id="i-restart" /> {repairBusy ? t('Чиним…') : t('Починить')}
+          </button>
+          <button
+            className="btn sm secondary"
+            id="bsReinstall"
+            disabled={repairBusy || reinstallBusy}
+            onClick={reinstall}
+          >
+            <Icon id="i-download" /> {reinstallBusy ? t('Загружаем…') : t('Переустановить')}
+          </button>
+        </div>
       </div>
       <div className="set-row">
         <span className="lab">{t('Папка сборки')}</span>
@@ -403,6 +513,9 @@ export function OptionsTab({ profile, onIcon }: { profile: string; onIcon?: (ico
               value={jvm}
               onChange={(e) => setJvm(e.target.value)}
               onBlur={saveOpts}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.currentTarget.blur()
+              }}
             />
           </div>
         </div>
@@ -453,6 +566,9 @@ export function OptionsTab({ profile, onIcon }: { profile: string; onIcon?: (ico
                 value={java}
                 onChange={(e) => setJava(e.target.value)}
                 onBlur={saveJavaField}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') e.currentTarget.blur()
+                }}
               />
             </div>
             <Select
@@ -561,6 +677,9 @@ export function OptionsTab({ profile, onIcon }: { profile: string; onIcon?: (ico
                 value={width}
                 onChange={(e) => setWidth(e.target.value)}
                 onBlur={saveOpts}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') e.currentTarget.blur()
+                }}
               />
             </div>
             <div className="input sm" style={{ width: '80px' }}>
@@ -571,23 +690,29 @@ export function OptionsTab({ profile, onIcon }: { profile: string; onIcon?: (ico
                 value={height}
                 onChange={(e) => setHeight(e.target.value)}
                 onBlur={saveOpts}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') e.currentTarget.blur()
+                }}
               />
             </div>
           </div>
         </div>
         <div className="set-row">
           <span className="lab">{t('Полный экран')}</span>
-          <span
-            className={'tgl' + (fullscreen ? ' on' : '')}
-            role="switch"
-            aria-checked={fullscreen}
-            aria-label={t('Полный экран')}
-            onClick={() => {
+          <Toggle
+            label={t('Полный экран')}
+            on={fullscreen}
+            onChange={() => {
               const next = !fullscreen
               setFullscreen(next)
-              void saveProfileSettings(profile, { fullscreen: next }).catch((e) => showToast(tx(e), 'error'))
+              if (hasTauri()) {
+                void saveProfileSettings(profile, { fullscreen: next }).catch((e) => {
+                  setFullscreen(!next)
+                  showToast(tx(e), 'error')
+                })
+              }
             }}
-          ></span>
+          />
         </div>
       </div>
 
@@ -597,18 +722,16 @@ export function OptionsTab({ profile, onIcon }: { profile: string; onIcon?: (ico
           {t('Статистика')}
           <small>{t('Пароли, токены, файлы и содержимое чата не отправляются.')}</small>
         </span>
-        <span
-          className={'tgl' + (stats ? ' on' : '')}
-          role="switch"
-          aria-checked={stats}
-          aria-label={t('Отправлять статистику')}
-          onClick={() => {
+        <Toggle
+          label={t('Отправлять статистику')}
+          on={stats}
+          onChange={() => {
             const next = !stats
             setStats(next)
             setTelemetryEnabled(next)
             if (!next) void forgetSentTelemetry()
           }}
-        ></span>
+        />
       </div>
 
       {pickOpen ? (

@@ -11,7 +11,7 @@ import { LobbyAmbience } from '../components/lobby/LobbyAmbience'
 import { HubTile } from '../components/lobby/HubTile'
 import { PixelField } from '../components/lobby/PixelField'
 import { useHeroWallpaper } from '../components/HeroWallpaper'
-import { LOADER_NAME, fmtPlaytime } from '../lib/format'
+import { LOADER_NAME, buildTitle, fmtPlaytime } from '../lib/format'
 import { VIDEOS, videoSrcOf } from '../lib/wallpaper'
 import { hasTauri } from '../ipc/tauri'
 import { useProfiles } from '../state/profiles'
@@ -222,7 +222,7 @@ export function Play({ on }: { on: boolean }) {
                 <span className="lobby-mode-lab">
                   {t(dayZero ? 'Давай начнём играть на' : 'Сейчас играем')}
                 </span>
-                <b>Epoch: Continuum II</b>
+                <b>{buildTitle(sel || profiles[0] || null)}</b>
                 {modeMeta ? (
                   <span className="lobby-mode-meta">
                     <span className="meta">{modeMeta}</span>

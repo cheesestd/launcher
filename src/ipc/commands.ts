@@ -12,6 +12,7 @@ export interface Profile {
   loader?: string | null
   loader_version?: string | null
   icon?: string | null
+  pack?: string | null
 }
 
 export interface McVersion {
@@ -118,6 +119,7 @@ export interface CfHit {
 }
 
 export interface ProfileSettings {
+  note?: string
   fullscreen?: boolean
   jvmArgs?: string
   width?: number

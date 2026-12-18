@@ -60,6 +60,7 @@ import { useHasEpoch } from '../state/auth'
 import { setSkinSource, setSkinTarget, skinSource, skinTarget, type SkinTarget } from '../lib/gameProfile'
 import { autoTuneGlobal, setAutoTuneGlobal } from '../ipc/commands'
 import { buildRamGb, setBuildRamMb } from '../lib/ramPref'
+import { RAM_MAX_GB, maxRamGb, ramChoices, recommendedRamGb } from '../lib/ram'
 import { buildDiagnostics } from '../lib/diag'
 import { copyText } from '../lib/clipboard'
 import {
@@ -132,7 +133,7 @@ export function Settings({ on }: { on: boolean }) {
   
   const [autoRam, setAutoRam] = useState(true)
   const [ramGb, setRamGb] = useState(0)
-  const [ramMax, setRamMax] = useState(16)
+  const [ramMax, setRamMax] = useState(RAM_MAX_GB)
   const ramTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const showSnapshots = useMcVersionList((s) => s.show)
   const [cacheMb, setCacheMb] = useState<number | null>(null)
@@ -196,8 +197,7 @@ export function Settings({ on }: { on: boolean }) {
     let alive = true
     void deviceSpecs()
       .then((s) => {
-        const gb = Math.floor((s.ram_mb || 0) / 1024)
-        if (alive && gb >= 2) setRamMax(gb)
+        if (alive) setRamMax(maxRamGb(s.ram_mb || 0))
       })
       .catch(() => {})
     return () => {
@@ -301,6 +301,17 @@ export function Settings({ on }: { on: boolean }) {
   }
 
   
+
+  const pickRam = (v: number) => {
+    setRamGb(v)
+    if (!ramName) return
+    clearTimeout(ramTimer.current)
+    ramTimer.current = setTimeout(() => {
+      void setBuildRamMb(ramName, v * 1024).then((ok) => {
+        if (!ok) showToast(t('Не удалось сохранить память'), 'error')
+      })
+    }, 180)
+  }
 
   const look = (
     <>
@@ -620,25 +631,28 @@ export function Settings({ on }: { on: boolean }) {
           hint={ramName ? t('Сборка «{name}» · 0 — авто', { name: ramName }) : t('Сборка не выбрана')}
           keys="memory ram озу оперативная память выделить гигабайт java heap"
         >
-          <div className="s2-slider">
-            <Slider
-              value={ramGb}
-              min={0}
-              max={Math.max(2, ramMax)}
-              step={1}
+          <div className="s2-slider s2-ram">
+            <Select
+              width={150}
+              value={String(ramGb)}
               disabled={!ramName}
-              onChange={(v) => {
-                setRamGb(v)
-                if (!ramName) return
-                clearTimeout(ramTimer.current)
-                ramTimer.current = setTimeout(() => {
-                  void setBuildRamMb(ramName, v * 1024).catch(() =>
-                    showToast(t('Не удалось сохранить память'), 'error'),
-                  )
-                }, 180)
-              }}
+              options={ramChoices(ramMax).map((n) =>
+                n === 0
+                  ? { value: '0', label: t('Авто'), sub: t('0 — подобрать автоматически') }
+                  : {
+                      value: String(n),
+                      label: t('{n} ГБ', { n }),
+                      sub:
+                        n === ramMax && n !== recommendedRamGb(ramMax)
+                          ? t('Максимум для этого ПК')
+                          : n === recommendedRamGb(ramMax)
+                            ? t('Рекомендуем')
+                            : undefined,
+                    },
+              )}
+              onChange={(v) => pickRam(Number(v))}
             />
-            <span className="s2-val">{ramGb > 0 ? ramGb + ' ГБ' : t('Авто')}</span>
+            <Slider value={ramGb} min={0} max={ramMax} step={1} disabled={!ramName} onChange={pickRam} />
           </div>
         </Row>
         <Row

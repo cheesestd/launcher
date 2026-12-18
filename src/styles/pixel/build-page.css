@@ -120,6 +120,16 @@
   max-width: none;
   padding-bottom: 32px;
 }
+.inst-page .bpg-ram {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.inst-page .bpg-ram .m-slider {
+  min-width: 120px;
+}
 .inst-page .bpg-opt-row {
   display: grid;
   gap: 6px;

@@ -1,5 +1,6 @@
 
 import { loadProfileSettings, setProfileRam } from '../ipc/commands'
+import { hasTauri } from '../ipc/tauri'
 
 export const ramPrefKey = (profile: string) => 'm-ram-' + profile
 
@@ -19,6 +20,13 @@ const writes = new Map<string, Promise<boolean>>()
 export function setBuildRamMb(profile: string, mb: number): Promise<boolean> {
   if (!Number.isFinite(mb) || mb < 0) return Promise.resolve(false)
   const value = mb > 0 ? ramGbOf(mb) * 1024 : 0
+  if (!hasTauri()) {
+    try {
+      if (value > 0) localStorage.setItem(ramPrefKey(profile), String(ramGbOf(value)))
+      else localStorage.removeItem(ramPrefKey(profile))
+    } catch {}
+    return Promise.resolve(true)
+  }
   const prev = writes.get(profile) ?? Promise.resolve(true)
   const settled = prev.then(() => setProfileRam(profile, value)).then(
     () => true,

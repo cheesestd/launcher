@@ -879,7 +879,7 @@ pub fn launch_version(
     } else if saved_ram >= 1024 {
         saved_ram
     } else {
-        6144
+        auto_heap_mb()
     };
 
     let mut ctx: HashMap<&'static str, String> = HashMap::new();
@@ -1326,6 +1326,7 @@ fn write_profile_settings(name: &str, value: &Value) -> Result<(), String> {
 fn load_profile_settings(profile: String) -> Value {
     let v = read_profile_settings(&profile);
     json!({
+        "note": v.get("note").and_then(|x| x.as_str()).unwrap_or(""),
         "ramMb": v.get("ramMb").and_then(|x| x.as_u64()).unwrap_or(0),
         "jvmArgs": v.get("jvmArgs").and_then(|x| x.as_str()).unwrap_or(""),
         "javaPath": v.get("javaPath").and_then(|x| x.as_str()).unwrap_or(""),
@@ -1749,6 +1750,44 @@ fn set_profile_ram(profile: String, mb: u32) -> Result<(), String> {
         obj.insert("ramMb".into(), json!(mb));
     }
     write_profile_settings(&profile, &current)
+}
+
+/// Память для сборки без своего значения: авто-подбор или половина ОЗУ.
+fn auto_heap_mb() -> u32 {
+    let total_mb = total_ram_mb();
+    if total_mb == 0 {
+        return 6144;
+    }
+    let total_gb = ((total_mb + 512) / 1024) as u32;
+    let reserve = (total_gb / 4).max(2);
+    let cap_gb = total_gb.saturating_sub(reserve).clamp(1, 32);
+    let auto = read_config()
+        .get("autoTuneGlobal")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(true);
+    let pick_gb = if auto {
+        cap_gb.min(8).max(1)
+    } else {
+        (total_gb / 2).max(1).min(cap_gb)
+    };
+    pick_gb * 1024
+}
+
+#[tauri::command]
+fn auto_tune_global() -> bool {
+    read_config()
+        .get("autoTuneGlobal")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(true)
+}
+
+#[tauri::command]
+fn set_auto_tune_global(on: bool) -> Result<(), String> {
+    let mut cfg = read_config();
+    if let Some(obj) = cfg.as_object_mut() {
+        obj.insert("autoTuneGlobal".into(), json!(on));
+    }
+    write_config(&cfg)
 }
 
 fn content_dir(profile: &str, kind: &str) -> Option<(PathBuf, &'static str)> {
@@ -2273,6 +2312,51 @@ fn autostart_state() -> bool {
     false
 }
 
+#[cfg(windows)]
+fn total_ram_mb() -> u64 {
+    use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    let mut status = MEMORYSTATUSEX {
+        dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
+        ..unsafe { std::mem::zeroed() }
+    };
+    if unsafe { GlobalMemoryStatusEx(&mut status) } != 0 {
+        status.ullTotalPhys / (1024 * 1024)
+    } else {
+        0
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn total_ram_mb() -> u64 {
+    Command::new("sysctl")
+        .args(["-n", "hw.memsize"])
+        .output()
+        .ok()
+        .filter(|out| out.status.success())
+        .and_then(|out| String::from_utf8_lossy(&out.stdout).trim().parse::<u64>().ok())
+        .map(|bytes| bytes / (1024 * 1024))
+        .unwrap_or(0)
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+fn total_ram_mb() -> u64 {
+    fs::read_to_string("/proc/meminfo")
+        .ok()
+        .and_then(|text| {
+            text.lines().find_map(|line| {
+                let rest = line.strip_prefix("MemTotal:")?;
+                rest.split_whitespace().next()?.parse::<u64>().ok()
+            })
+        })
+        .map(|kb| kb / 1024)
+        .unwrap_or(0)
+}
+
+#[cfg(not(any(windows, unix)))]
+fn total_ram_mb() -> u64 {
+    0
+}
+
 #[tauri::command]
 fn device_specs() -> Value {
     let os = if cfg!(windows) {
@@ -2300,7 +2384,7 @@ fn device_specs() -> Value {
         "cpu": "",
         "cpu_cores": std::thread::available_parallelism().map(|n| n.get()).unwrap_or(0),
         "cpu_threads": std::thread::available_parallelism().map(|n| n.get()).unwrap_or(0),
-        "ram_mb": 0,
+        "ram_mb": total_ram_mb(),
         "gpus": []
     })
 }
@@ -2650,14 +2734,6 @@ fn unload_main_window(
 #[tauri::command]
 fn set_restore_on_exit(_on: bool) {}
 
-fn effective_ram(ram_mb: u32) -> u32 {
-    if ram_mb >= 1024 {
-        ram_mb
-    } else {
-        6144
-    }
-}
-
 async fn launch_managed(
     app: &AppHandle,
     nick: &str,
@@ -2675,7 +2751,7 @@ async fn launch_managed(
         Some(app),
         install::NEOFORGE_ID,
         nick,
-        effective_ram(ram_mb),
+        ram_mb,
         auth,
         Some(&dir),
         server,
@@ -2700,7 +2776,7 @@ async fn launch_profile(
         Some(&app),
         &profile,
         &nick,
-        effective_ram(ram_mb),
+        ram_mb,
         &auth,
         None,
         None,
@@ -2791,7 +2867,7 @@ async fn launch_game(
         Some(&app),
         &version,
         &nick,
-        effective_ram(ram_mb),
+        ram_mb,
         &auth,
         None,
         None,
@@ -3093,6 +3169,8 @@ pub fn run() {
             set_profile_icon,
             set_profile_java_major,
             set_profile_java_vendor,
+            auto_tune_global,
+            set_auto_tune_global,
             launch_hooks,
             set_launch_hooks,
             toggle_content,

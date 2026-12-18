@@ -7320,5 +7320,7 @@
   "Не разрешён": "Not allowed",
   "Выбери лог": "Pick a log",
   "Тема оформления": "Launcher design",
-  "Инферно": "Inferno"
+  "Инферно": "Inferno",
+  "Максимум для этого ПК": "Maximum for this PC",
+  "Переустановить сборку? Файлы скачаются заново, миры и настройки останутся.": "Reinstall the modpack? Files will be downloaded again; worlds and settings will stay."
 }

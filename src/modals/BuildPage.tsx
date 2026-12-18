@@ -22,9 +22,11 @@ import { listContent, toggleContent, type ContentFile } from '../ipc/commands'
 import { copyText } from '../lib/clipboard'
 import { mirrorAsset } from '../lib/api'
 import { realLaunch } from '../lib/launch'
+import { LOADER_NAME, buildTitle } from '../lib/format'
 import { listenGameLog } from '../ipc/events'
 import type { UnlistenFn } from '../ipc/tauri'
 import { usePackInstall } from '../state/packInstall'
+import { useProfiles } from '../state/profiles'
 import { showToast } from '../state/ui'
 import { t, tx } from '../i18n'
 
@@ -88,6 +90,8 @@ export function BuildPage({ open, profile, onClose }: { open: boolean; profile: 
 
   const status: PackStatus | null = usePackInstall((s) => s.status)
   const updatePack = usePackInstall((s) => s.update)
+  const profileData = useProfiles((s) => s.profiles.find((p) => p.name === profile) || null)
+  const shownTitle = buildTitle(profileData)
 
   useEffect(() => {
     if (!open) return
@@ -189,9 +193,9 @@ export function BuildPage({ open, profile, onClose }: { open: boolean; profile: 
               <BuildIcon icon={headerIcon || null} name={profile} size={60} />
             </div>
             <div className="inst-titles">
-              <h1>Epoch: Continuum II</h1>
+              <h1>{shownTitle}</h1>
               <div className="inst-sub">
-                <span>NeoForge · 1.21.1</span>
+                {profileData ? <span>{LOADER_NAME(profileData) + ' · ' + profileData.version}</span> : null}
                 {counts.mod ? <span>{counts.mod + ' ' + t('модов')}</span> : null}
                 {status?.version ? <span>{status.version}</span> : null}
                 {status?.update ? <span style={{ color: 'var(--m-accent)' }}>{t('Доступна новая версия сборки')}</span> : null}

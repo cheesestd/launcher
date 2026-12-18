@@ -1,6 +1,6 @@
 import { Icon } from './Icon'
 import { BuildIcon } from './playhub/BuildIcon'
-import { LOADER_NAME, fmtPlaytime, loaderId, whenText } from '../lib/format'
+import { LOADER_NAME, buildTitle, fmtPlaytime, loaderId, whenText } from '../lib/format'
 import { useProfiles } from '../state/profiles'
 import { realLaunch } from '../lib/launch'
 import { useLobby } from '../state/lobbyMode'
@@ -56,7 +56,7 @@ export function BuildCard({
         </span>
       </span>
       <span className="build-body">
-        <b>{p.name}</b>
+        <b>{buildTitle(p)}</b>
         <span className="meta">
           {LOADER_NAME(p) + ' · ' + p.version}
           <RustBadge profile={p.name} version={p.version} loader={loaderId(p)} />
