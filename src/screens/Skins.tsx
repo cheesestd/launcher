@@ -88,7 +88,7 @@ interface CapePreset {
 }
 
 const CAPE_PRESETS: CapePreset[] = [
-  { id: 'epoch', name: 'Плащ лаунчера', url: '/capes/epoch.png' },
+  { id: 'millida', name: 'Плащ лаунчера', url: '/capes/millida.png' },
 ]
 
 async function pngSha256(url: string): Promise<string> {
