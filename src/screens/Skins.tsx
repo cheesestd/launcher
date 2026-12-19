@@ -10,7 +10,7 @@ import { SectionBar, type Section } from '../components/character/Sections'
 import { SkinBody } from '../components/SkinBody'
 import { PixelField } from '../components/lobby/PixelField'
 import { hasTauri } from '../ipc/tauri'
-import { listTextures, msUploadSkin, pickTexture, saveTexture, setLocalSkin, setTextureSlim, type TextureEntry } from '../ipc/commands'
+import { listTextures, mcTextures, msUploadSkin, pickTexture, saveTexture, setLocalSkin, setTextureSlim, type TextureEntry } from '../ipc/commands'
 import { hasEpochAccount } from '../lib/api'
 import {
   ensureCosmeticToken,
@@ -19,7 +19,7 @@ import {
   saveServerWardrobe,
   serverCosmetics,
 } from '../lib/cosmeticsApi'
-import { applyWardrobeItem, addToWardrobe, loadWardrobe, rememberTexture, skinTarget, uploadTexture, type AppliedTexture, type WardrobeItem as StoredSkin } from '../lib/gameProfile'
+import { applyWardrobeItem, addToWardrobe, gameProfile, loadWardrobe, rememberTexture, skinTarget, uploadTexture, type AppliedTexture, type WardrobeItem as StoredSkin } from '../lib/gameProfile'
 import { toPngBase64 } from '../lib/localLook'
 import { nickSkinUrl } from '../lib/characterStage'
 import { detectSlimFromUrl } from '../lib/skinArms'
@@ -152,6 +152,7 @@ export function Skins({ on }: { on: boolean }) {
   const [stars, setStars] = useState<string[]>(() => starredIds())
   const [mySkins, setMySkins] = useState<TextureEntry[]>([])
   const [wardrobe, setWardrobe] = useState<StoredSkin[]>([])
+  const [accountTex, setAccountTex] = useState<Record<string, { skin: string; slim?: boolean; cape?: string | null }>>({})
   const [uploadOpen, setUploadOpen] = useState(false)
   const [uploadArms, setUploadArms] = useState<SkinArms | null>(null)
   const [catalog, setCatalog] = useState<WardrobeItem[]>([])
@@ -248,6 +249,38 @@ export function Skins({ on }: { on: boolean }) {
         .catch(() => undefined)
     }
   }, [])
+
+  const accountsKey = list.map((a) => [a.id, a.kind, a.uuid || '', a.nick].join(':')).join('|')
+  useEffect(() => {
+    if (!hasTauri()) return
+    let alive = true
+    const current = useAccounts.getState().list
+    const epoch = hasEpochAccount() ? gameProfile().catch(() => null) : Promise.resolve(null)
+    for (const a of current) {
+      if (a.kind === 'microsoft') {
+        void mcTextures(a.uuid || a.nick)
+          .then((tex) => {
+            if (!alive || !tex.skin) return
+            setAccountTex((now) => ({
+              ...now,
+              [a.id]: { skin: tex.skin as string, slim: !!tex.slim, cape: tex.cape ?? null },
+            }))
+          })
+          .catch(() => undefined)
+      } else if (a.kind === 'epoch' || a.kind === 'tg') {
+        void epoch.then((profile) => {
+          if (!alive || !profile?.skinUrl) return
+          setAccountTex((now) => ({
+            ...now,
+            [a.id]: { skin: profile.skinUrl as string, slim: profile.model === 'slim' },
+          }))
+        })
+      }
+    }
+    return () => {
+      alive = false
+    }
+  }, [accountsKey])
 
   useEffect(() => {
     if (!acc?.nick) {
@@ -369,6 +402,7 @@ export function Skins({ on }: { on: boolean }) {
         const epochTarget = hasEpochAccount() && target !== 'license'
         const msTarget = hasTauri() && current?.kind === 'microsoft' && target !== 'epoch'
         let applied: AppliedTexture | null = null
+        let uploadedSkin: string | null = null
         let done = 0
         let lastError: unknown = null
         if (epochTarget) {
@@ -383,9 +417,10 @@ export function Skins({ on }: { on: boolean }) {
           try {
             const uploaded = await msUploadSkin(current.id, png, slim)
             done++
+            uploadedSkin = uploaded?.skin || 'data:image/png;base64,' + png
             if (!applied) {
               applied = rememberTexture({
-                skinUrl: uploaded?.skin || 'data:image/png;base64,' + png,
+                skinUrl: uploadedSkin,
                 capeUrl: null,
                 model: slim ? 'slim' : 'classic',
               })
@@ -395,6 +430,15 @@ export function Skins({ on }: { on: boolean }) {
           }
         }
         if ((epochTarget || msTarget) && done === 0) throw lastError
+        if (current) {
+          const nextSkin = applied?.skinUrl || uploadedSkin
+          if (nextSkin) {
+            setAccountTex((now) => ({
+              ...now,
+              [current.id]: { skin: nextSkin, slim, cape: now[current.id]?.cape ?? null },
+            }))
+          }
+        }
         return applied
       })
       .then((applied) => {
@@ -405,16 +449,25 @@ export function Skins({ on }: { on: boolean }) {
   }
 
   const chooseAccount = (id: string, nick: string) => {
+    const tex = accountTex[id]
     if (id === acc?.id) {
       setPicked('acc:' + id)
+      if (tex?.skin) {
+        setStage({ skin: tex.skin, slim: !!tex.slim })
+        return
+      }
       void loadLookSkin(nick, hasEpochAccount())
         .then((look) => setStage({ skin: look.skin, slim: look.slim }))
         .catch(() => setStage({ skin: nickSkinUrl(nick), slim: false }))
       return
     }
-    const skin = nickSkinUrl(nick)
+    const skin = tex?.skin || nickSkinUrl(nick)
     setPicked('acc:' + id)
-    setStage({ skin, slim: false })
+    setStage({ skin, slim: tex?.slim ?? false })
+    if (tex?.slim !== undefined) {
+      wear(skin, tex.slim, nick)
+      return
+    }
     void detectSlimFromUrl(skin)
       .then((slim) => {
         setStage((now) => (now && now.skin === skin ? { skin, slim } : now))
@@ -828,8 +881,9 @@ export function Skins({ on }: { on: boolean }) {
           <ItemGrid>
             {(skinChip === 'all' || skinChip === 'accounts') && accountSkins.map((a) => {
               const self = a.id === acc?.id
-              const url = self && stage ? stage.skin : nickSkinUrl(a.nick)
-              const slim = self && stage ? stage.slim : undefined
+              const tex = accountTex[a.id]
+              const url = tex?.skin || (self && stage ? stage.skin : nickSkinUrl(a.nick))
+              const slim = tex?.slim ?? (self && stage ? stage.slim : undefined)
               return (
                 <ItemTile
                   key={a.id}

@@ -2463,8 +2463,8 @@ fn count_screenshots(_profile: String) -> u64 {
 }
 
 #[tauri::command]
-fn mc_textures(_query: String) -> Value {
-    json!({ "uuid": "", "nick": "", "skin": null, "cape": null, "slim": false })
+async fn mc_textures(query: String) -> Result<Value, String> {
+    auth::mc_textures(&query).await
 }
 
 #[tauri::command]

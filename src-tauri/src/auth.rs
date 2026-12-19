@@ -574,6 +574,74 @@ pub async fn ms_upload_skin(
     Ok(serde_json::json!({ "skin": skin }))
 }
 
+pub async fn mc_textures(query: &str) -> Result<Value, String> {
+    let query = query.trim();
+    if query.is_empty() || query.len() > 64 {
+        return Err("Профиль не найден".into());
+    }
+    let clean = query.replace('-', "");
+    let uuid = if clean.len() == 32 && clean.chars().all(|c| c.is_ascii_hexdigit()) {
+        clean.to_ascii_lowercase()
+    } else {
+        let response = http()
+            .get(format!(
+                "https://api.mojang.com/users/profiles/minecraft/{}",
+                query
+            ))
+            .send()
+            .await
+            .map_err(|e| net_err(&e))?;
+        if !response.status().is_success() {
+            return Err("Профиль не найден".into());
+        }
+        let value: Value = response
+            .json()
+            .await
+            .map_err(|_| "Профиль не найден".to_string())?;
+        value["id"]
+            .as_str()
+            .ok_or_else(|| "Профиль не найден".to_string())?
+            .to_string()
+    };
+    let response = http()
+        .get(format!(
+            "https://sessionserver.mojang.com/session/minecraft/profile/{}",
+            uuid
+        ))
+        .send()
+        .await
+        .map_err(|e| net_err(&e))?;
+    if !response.status().is_success() {
+        return Err("Профиль не найден".into());
+    }
+    let profile: Value = response.json().await.map_err(|e| e.to_string())?;
+    let raw = profile["properties"]
+        .as_array()
+        .and_then(|list| {
+            list.iter()
+                .find(|item| item["name"].as_str() == Some("textures"))
+                .or_else(|| list.first())
+        })
+        .and_then(|item| item["value"].as_str())
+        .ok_or_else(|| "Нет текстур в профиле".to_string())?;
+    let decoded = STANDARD
+        .decode(raw)
+        .map_err(|_| "Битые текстуры профиля".to_string())?;
+    let textures: Value = serde_json::from_slice(&decoded).map_err(|e| e.to_string())?;
+    let skin = &textures["textures"]["SKIN"];
+    let https = |url: Option<&str>| {
+        url.map(|value| Value::String(value.replacen("http://", "https://", 1)))
+            .unwrap_or(Value::Null)
+    };
+    Ok(serde_json::json!({
+        "uuid": uuid,
+        "nick": profile["name"].as_str().unwrap_or(""),
+        "skin": https(skin["url"].as_str()),
+        "cape": https(textures["textures"]["CAPE"]["url"].as_str()),
+        "slim": skin["metadata"]["model"].as_str().unwrap_or("") == "slim",
+    }))
+}
+
 pub async fn ms_reset_skin(account_id: &str) -> Result<Value, String> {
     let response = with_ms_token(account_id, |token| {
         http()
