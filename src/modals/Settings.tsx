@@ -20,6 +20,7 @@ import {
   setDefaultJava,
   setGameDir,
   deviceSpecs,
+  discordClear,
 } from '../ipc/commands'
 import { useMcVersionList } from '../state/mcVersionList'
 import { refreshProfiles, useProfiles } from '../state/profiles'
@@ -53,6 +54,7 @@ import { musicAutostartOn, radioOn, setMusicAutostart, useMusic } from '../state
 import { MusicPlayer, RadioCredits } from '../components/radio'
 import { trackFailure } from '../lib/telemetry'
 import { getAccount, useAccounts } from '../state/accounts'
+import { discordPresence } from '../lib/launch'
 
 
 
@@ -142,6 +144,7 @@ export function Settings({ on }: { on: boolean }) {
   const [winMode, setWinMode] = useState<LaunchWindowMode>(launchWindowMode)
   const [trayClose, setTrayCloseOn] = useState(trayCloseEnabled)
   const [logHideNick, setLogHideNick] = useState(() => readPref(LOG_HIDE_NICK_PREF, '0') === '1')
+  const [discord, setDiscord] = useState(() => localStorage.getItem('m-discord') !== '0')
   const [backAfterGame, setBackAfterGame] = useState(restoreOnGameExit)
   const [tray, setTray] = useState(hasTray)
   const [autostart, setAutostartOn] = useState(false)
@@ -989,6 +992,21 @@ export function Settings({ on }: { on: boolean }) {
               const next = !logHideNick
               setLogHideNick(next)
               writePref(LOG_HIDE_NICK_PREF, next ? '1' : '0')
+            }}
+          />
+        </Row>
+        <Row title={t('Активность в Discord')} keys="дискорд discord статус rich presence приватность">
+          <Toggle
+            label={t('Активность в Discord')}
+            on={discord}
+            onChange={() => {
+              const next = !discord
+              setDiscord(next)
+              try {
+                localStorage.setItem('m-discord', next ? '1' : '0')
+              } catch {}
+              if (next) void discordPresence('lobby')
+              else void discordClear().catch(() => {})
             }}
           />
         </Row>

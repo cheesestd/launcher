@@ -7,11 +7,10 @@ import type { UnlistenFn } from '../ipc/tauri'
 import type { LaunchAuth } from '../ipc/commands'
 import { api, hasEpochAccount } from './api'
 import { pinAutoAdd } from './autoadd'
-import { joinPageUrl } from './invite'
 import { beatKey, beatStatus, presenceBeatDue } from './presence'
 import { isPresenceTracked, realtimeRpc } from './realtime'
 import { PRESENCE_RPC } from './realtimePace'
-import { effectiveNick, getAccount, isEpochKind, launchAuthKind, epochGameNick, profileSlug } from '../state/accounts'
+import { effectiveNick, getAccount, isEpochKind, launchAuthKind, epochGameNick } from '../state/accounts'
 import { ensureMsAuth, startMsLogin } from '../state/msLogin'
 import { uiChoice, uiConfirm } from '../state/confirm'
 import { useProfiles } from '../state/profiles'
@@ -98,24 +97,16 @@ export async function reconcileGameSession(): Promise<void> {
 export const discordEnabled = () => localStorage.getItem('m-discord') !== '0'
 
 
-export async function discordPresence(status?: string, server?: string | null): Promise<string> {
+export async function discordPresence(status?: string, _server?: string | null): Promise<string> {
   if (!hasTauri() || !discordEnabled()) return ''
   const playing = status === 'playing'
-  const nick = (getAccount() || { nick: '' }).nick || ''
   const build = session ? session.profile : ''
   const pack = build ? useProfiles.getState().profiles.find((p) => p.name === build) : undefined
   const label = build || ''
-  
   const icon = pack && pack.icon && pack.icon.startsWith('https://') ? pack.icon : ''
-  
-  const details = playing ? (label ? `Playing · ${label}` : 'In game') : 'In launcher'
-  const addr = (session && session.server) || ''
-  const place = (session && (session.serverName || session.server)) || server || ''
-  const state = playing && place ? `Server: ${place}` : nick ? `Nick: ${nick}` : 'Epoch Launcher'
-  
-  
-  const joinUrl = playing && addr ? joinPageUrl(addr, (session && session.serverName) || null, pack && pack.version) : ''
-  return ipcDiscordPresence(details, state, playing, icon, label, joinUrl, profileSlug())
+  const details = playing ? (label ? `Playing · ${label}` : 'Playing Minecraft') : 'In launcher'
+  const state = playing ? '' : 'Epoch Launcher'
+  return ipcDiscordPresence(details, state, playing, icon, label, '', '')
     .then((st) => (st && st.userId) || '')
     .catch(() => '')
 }

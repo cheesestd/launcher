@@ -16,6 +16,7 @@ mod app_icon;
 mod auth;
 mod content_icons;
 mod cosmetics;
+mod discord;
 mod files;
 pub mod install;
 mod music;
@@ -2598,6 +2599,44 @@ async fn ms_set_cape(account_id: String, cape_id: String) -> Result<Value, Strin
 }
 
 #[tauri::command]
+async fn discord_presence(
+    details: String,
+    state: String,
+    playing: bool,
+    large_image: Option<String>,
+    large_text: Option<String>,
+    join_url: Option<String>,
+    profile_slug: Option<String>,
+) -> discord::DiscordStatus {
+    let _ = (join_url, profile_slug);
+    discord::set_activity(discord::Presence {
+        details,
+        state,
+        playing,
+        large_image: large_image.unwrap_or_default(),
+        large_text: large_text.unwrap_or_default(),
+    })
+    .await;
+    discord::status()
+}
+
+#[tauri::command]
+fn discord_status() -> discord::DiscordStatus {
+    discord::status()
+}
+
+#[tauri::command]
+async fn discord_reconnect() -> discord::DiscordStatus {
+    discord::reconnect().await;
+    discord::status()
+}
+
+#[tauri::command]
+async fn discord_clear() {
+    discord::clear().await;
+}
+
+#[tauri::command]
 fn open_url(url: String) -> Result<(), String> {
     if !(url.starts_with("https://") || url.starts_with("http://")) {
         return Err("Можно открывать только http(s)-ссылки".into());
@@ -3267,6 +3306,10 @@ pub fn run() {
             ms_upload_skin,
             ms_reset_skin,
             ms_set_cape,
+            discord_presence,
+            discord_status,
+            discord_reconnect,
+            discord_clear,
             skins::list_textures,
             skins::save_texture,
             skins::delete_texture,
