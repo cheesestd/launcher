@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react'
 import { hasTauri } from '../ipc/tauri'
-import { headAvatar } from '../ipc/commands'
+import { headAvatar, mcTextures } from '../ipc/commands'
 import { SKINS_API } from './skinsApi'
+import { getAccount, isEpochKind, lookOwner } from '../state/accounts'
+import { LOOK_EVENT } from './gameProfile'
+import { lookHint } from './lookHint'
+import { loadImg } from './skinArms'
+import { refreshGameNick, useGameNick } from '../state/gameNick'
 
 const OFFLINE_NICK = 'MHF_Steve'
 
@@ -81,12 +86,28 @@ function steveFace(): string {
   return steveCache
 }
 
-export function useHead(nick?: string, size = 32, override?: string | null): string {
+export function useHead(nick?: string, size = 32, override?: string | null, kind?: string, uuid?: string): string {
   const px = headPx(size)
-  const [src, setSrc] = useState<string>(
-    () => override || cachedHead(nick, undefined, px) || steveFace(),
+  const epoch = isEpochKind(kind || '')
+  const ms = kind === 'microsoft'
+  const profileSkin = useGameNick((s) => s.skinUrl)
+  const [src, setSrc] = useState<string>(() =>
+    epoch || ms ? steveFace() : override || cachedHead(nick, undefined, px) || steveFace(),
   )
+  const [lookTick, setLookTick] = useState(0)
+
   useEffect(() => {
+    if (!epoch && !ms) return
+    const onLook = () => {
+      setLookTick((v) => v + 1)
+      if (epoch) void refreshGameNick()
+    }
+    window.addEventListener(LOOK_EVENT, onLook)
+    return () => window.removeEventListener(LOOK_EVENT, onLook)
+  }, [epoch, ms])
+
+  useEffect(() => {
+    if (epoch || ms) return
     if (override) {
       setSrc(override)
       return
@@ -112,6 +133,112 @@ export function useHead(nick?: string, size = 32, override?: string | null): str
       alive = false
       clearTimeout(timer)
     }
-  }, [nick, size, px, override])
+  }, [nick, size, px, override, epoch, ms])
+
+  useEffect(() => {
+    if (!epoch && !ms) return
+    let alive = true
+    const fallback = () => {
+      if (alive) setSrc(steveFace())
+    }
+    if (epoch) {
+      // Epoch skin lives on our profile, not in Mojang/mc-heads. A fresh hint
+      // wins right after equipping; it also expires into the server profile.
+      const active = getAccount()
+      const hinted =
+        active && isEpochKind(active.kind)
+          ? lookHint(lookOwner())?.texture?.skinUrl || ''
+          : ''
+      const skin = hinted || profileSkin || ''
+      if (!skin) {
+        setSrc(steveFace())
+        return () => {
+          alive = false
+        }
+      }
+      const hit = skinHeadCache.get(skin)
+      if (hit) {
+        setSrc(hit)
+        return () => {
+          alive = false
+        }
+      }
+      setSrc(steveFace())
+      void loadSkinHead(skin)
+        .then((url) => {
+          if (alive) setSrc(url)
+        })
+        .catch(fallback)
+      return () => {
+        alive = false
+      }
+    }
+    if (!hasTauri()) {
+      void loadHead(nick, kind, px)
+        .then((url) => {
+          if (alive) setSrc(url || steveFace())
+        })
+        .catch(fallback)
+      return () => {
+        alive = false
+      }
+    }
+    const query = uuid || nick || ''
+    if (!query) {
+      setSrc(steveFace())
+      return () => {
+        alive = false
+      }
+    }
+    setSrc(steveFace())
+    void mcTextures(query)
+      .then((tex) => {
+        if (!alive || !tex?.skin) return ''
+        return loadSkinHead(tex.skin)
+      })
+      .then((url) => {
+        if (alive) setSrc(url || steveFace())
+      })
+      .catch(fallback)
+    return () => {
+      alive = false
+    }
+  }, [epoch, ms, nick, kind, px, uuid, profileSkin, lookTick])
+
   return src
+}
+
+const skinHeadCache = new Map<string, string>()
+const skinHeadTasks = new Map<string, Promise<string>>()
+
+function faceFromSkin(img: HTMLImageElement): string {
+  const scale = img.naturalWidth / 64 || 1
+  const canvas = document.createElement('canvas')
+  canvas.width = 64
+  canvas.height = 64
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('canvas unavailable')
+  ctx.imageSmoothingEnabled = false
+  ctx.clearRect(0, 0, 64, 64)
+  ctx.drawImage(img, 8 * scale, 8 * scale, 8 * scale, 8 * scale, 0, 0, 64, 64)
+  if (img.naturalHeight >= 64 * scale) {
+    ctx.drawImage(img, 40 * scale, 8 * scale, 8 * scale, 8 * scale, 0, 0, 64, 64)
+  }
+  return canvas.toDataURL('image/png')
+}
+
+function loadSkinHead(skinUrl: string): Promise<string> {
+  const ready = skinHeadCache.get(skinUrl)
+  if (ready) return Promise.resolve(ready)
+  const running = skinHeadTasks.get(skinUrl)
+  if (running) return running
+  const task = loadImg(skinUrl)
+    .then(faceFromSkin)
+    .then((url) => {
+      skinHeadCache.set(skinUrl, url)
+      return url
+    })
+    .finally(() => skinHeadTasks.delete(skinUrl))
+  skinHeadTasks.set(skinUrl, task)
+  return task
 }

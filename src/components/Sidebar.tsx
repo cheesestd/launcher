@@ -136,6 +136,7 @@ export function Sidebar({ onNav }: { onNav: (s: ScreenId) => void }) {
               <Head
                 nick={inGameNick || 'MHF_Steve'}
                 kind={acc ? acc.kind : undefined}
+                uuid={acc?.uuid}
                 src={acc && acc.avatar}
                 size={56}
                 style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}

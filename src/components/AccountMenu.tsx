@@ -108,6 +108,7 @@ export function AccountMenu({
               <Head
                 nick={a.nick}
                 kind={a.kind}
+                uuid={a.uuid}
                 src={a.avatar}
                 size={40}
                 style={{ flex: 'none', objectFit: 'cover' }}

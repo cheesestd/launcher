@@ -6,6 +6,7 @@ import { GAME_NICK_KEY, PROFILE_SLUG_KEY } from './accounts'
 interface GameNickState {
   name: string
   accountNick: string
+  skinUrl: string | null
   conflict: boolean
   load: () => Promise<void>
 }
@@ -13,18 +14,24 @@ interface GameNickState {
 export const useGameNick = create<GameNickState>((set) => ({
   name: localStorage.getItem(GAME_NICK_KEY) || '',
   accountNick: '',
+  skinUrl: null,
   conflict: false,
   load: async () => {
     if (!hasEpochAccount()) {
       localStorage.removeItem(GAME_NICK_KEY)
       localStorage.removeItem(PROFILE_SLUG_KEY)
-      set({ name: '', accountNick: '', conflict: false })
+      set({ name: '', accountNick: '', skinUrl: null, conflict: false })
       return
     }
     try {
       const p = await gameProfile()
       const name = p.name || ''
-      set({ name, accountNick: p.accountNick || '', conflict: !!p.nameConflict })
+      set({
+        name,
+        accountNick: p.accountNick || '',
+        skinUrl: p.skinUrl || null,
+        conflict: !!p.nameConflict,
+      })
       if (name) localStorage.setItem(GAME_NICK_KEY, name)
       const slug = p.publicSlug || ''
       if (slug) localStorage.setItem(PROFILE_SLUG_KEY, slug)
@@ -40,5 +47,5 @@ export const refreshGameNick = () => useGameNick.getState().load()
 export function resetGameNick() {
   localStorage.removeItem(GAME_NICK_KEY)
   localStorage.removeItem(PROFILE_SLUG_KEY)
-  useGameNick.setState({ name: '', accountNick: '', conflict: false })
+  useGameNick.setState({ name: '', accountNick: '', skinUrl: null, conflict: false })
 }

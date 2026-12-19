@@ -11,18 +11,20 @@ export function Head({
   alt = '',
   title,
   id,
+  uuid,
 }: {
   nick?: string
   size?: number
   src?: string | null
   kind?: string
+  uuid?: string
   className?: string
   style?: CSSProperties
   alt?: string
   title?: string
   id?: string
 }) {
-  const url = useHead(headNick(nick, kind), size, src || null)
+  const url = useHead(headNick(nick, kind), size, src || null, kind, uuid)
   return (
     <img
       id={id}
