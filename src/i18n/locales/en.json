@@ -7340,5 +7340,12 @@
   "Не скопировать client.jar для Forge: {0}": "Couldn't copy client.jar for Forge: {0}",
   "Java не найдена. Установи Java 17 или задай JAVA_HOME / EPOCH_JAVA.": "Java not found. Install Java 17 or set JAVA_HOME / EPOCH_JAVA.",
   "Не удалось запустить Java ({0}): {1}\nПроверь, что Java 17 установлена.": "Couldn't launch Java ({0}): {1}\nMake sure Java 17 is installed.",
-  "Не удалось удалить старую сборку {0}: {1}": "Couldn't delete the old build {0}: {1}"
+  "Не удалось удалить старую сборку {0}: {1}": "Couldn't delete the old build {0}: {1}",
+  "Готовим вход в игру…": "Preparing game sign-in…",
+  "Нет сессии Epoch — войди в аккаунт Epoch заново.": "No Epoch session — sign in to your Epoch account again.",
+  "Сессия Epoch истекла — войди в аккаунт Epoch заново.": "Your Epoch session has expired — sign in to your Epoch account again.",
+  "Сервер Epoch не выдал профиль для входа в игру.": "The Epoch server did not return a game sign-in profile.",
+  "Сервер Epoch сейчас недоступен — проверь интернет и попробуй ещё раз.": "The Epoch server is unavailable right now — check your internet connection and try again.",
+  "Сервер Epoch ответил ошибкой при входе — попробуй ещё раз чуть позже.": "The Epoch server returned a sign-in error — try again a little later.",
+  "Файл входа в игру (authlib-injector) не скачался. Проверь интернет и запусти сборку ещё раз.": "The game sign-in file (authlib-injector) didn't download. Check your internet connection and launch the build again."
 }

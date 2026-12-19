@@ -754,7 +754,7 @@ fn pump_log<R: Read + Send + 'static>(reader: R, app: Option<AppHandle>, profile
     });
 }
 
-pub fn launch_version(
+pub async fn launch_version(
     app: Option<&AppHandle>,
     requested: &str,
     nick: &str,
@@ -858,24 +858,38 @@ pub fn launch_version(
         .get("kind")
         .and_then(|v| v.as_str())
         .unwrap_or("offline");
-    let access_token = if kind == "microsoft" {
-        let account_id = auth
-            .get("accountId")
-            .and_then(|v| v.as_str())
-            .ok_or_else(|| "Не указан аккаунт Microsoft".to_string())?;
-        auth::mc_token(account_id)
-            .ok_or_else(|| "Вход по лицензии Microsoft устарел — войди заново".to_string())?
-    } else {
-        "0".to_string()
-    };
-    let uuid = auth
+    let mut login_name = nick.to_string();
+    let mut access_token = "0".to_string();
+    let mut uuid = auth
         .get("uuid")
         .and_then(|v| v.as_str())
         .filter(|v| !v.is_empty())
         .map(str::to_string)
         .unwrap_or_else(|| offline_uuid(nick));
-    let user_type = if kind == "offline" { "legacy" } else { "msa" };
-    let xuid = auth.get("xuid").and_then(|v| v.as_str()).unwrap_or("");
+    let mut user_type = if kind == "offline" { "legacy" } else { "msa" };
+    let mut xuid = auth.get("xuid").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let mut authlib_agent: Option<String> = None;
+    if kind == "microsoft" {
+        let account_id = auth
+            .get("accountId")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| "Не указан аккаунт Microsoft".to_string())?;
+        access_token = auth::mc_token(account_id)
+            .ok_or_else(|| "Вход по лицензии Microsoft устарел — войди заново".to_string())?;
+    } else if kind == "epoch" {
+        progress("prepare", at_prepare, "Готовим вход в игру…");
+        let epoch = auth::epoch_launch().await?;
+        login_name = epoch.name;
+        uuid = epoch.uuid;
+        access_token = epoch.access_token;
+        user_type = "msa";
+        xuid.clear();
+        authlib_agent = Some(format!(
+            "-javaagent:{}={}",
+            epoch.injector.display(),
+            auth::yggdrasil_public_url()
+        ));
+    }
     let version_type = version
         .get("type")
         .and_then(|v| v.as_str())
@@ -890,11 +904,11 @@ pub fn launch_version(
     };
 
     let mut ctx: HashMap<&'static str, String> = HashMap::new();
-    ctx.insert("auth_player_name", nick.to_string());
+    ctx.insert("auth_player_name", login_name.clone());
     ctx.insert("auth_uuid", uuid);
     ctx.insert("auth_access_token", access_token.clone());
     ctx.insert("auth_session", access_token.clone());
-    ctx.insert("auth_xuid", xuid.to_string());
+    ctx.insert("auth_xuid", xuid);
     ctx.insert("clientid", String::new());
     ctx.insert("user_type", user_type.into());
     ctx.insert("user_properties", "{}".into());
@@ -922,6 +936,9 @@ pub fn launch_version(
         .and_then(|a| a.get("jvm"))
         .and_then(|v| v.as_array());
     let mut jvm = vec![format!("-Xmx{ram}M"), "-Dfile.encoding=UTF-8".into()];
+    if let Some(agent) = authlib_agent {
+        jvm.push(agent);
+    }
     jvm.extend(collect_args(jvm_list, &ctx));
     if !jvm.iter().any(|a| a == "-cp" || a == "-classpath") {
         jvm.push("-cp".into());
@@ -1000,7 +1017,7 @@ pub fn launch_version(
     if game.is_empty() {
         return Err(missing());
     }
-    ensure_pair(&mut game, "--username", nick);
+    ensure_pair(&mut game, "--username", &login_name);
     ensure_pair(
         &mut game,
         "--uuid",
@@ -2826,6 +2843,7 @@ async fn launch_managed(
         world,
         Some(pack::PACK_NAME),
     )
+    .await
 }
 
 #[tauri::command]
@@ -2851,6 +2869,7 @@ async fn launch_profile(
         None,
         Some(&profile),
     )
+    .await
 }
 
 #[tauri::command]
@@ -2947,6 +2966,7 @@ async fn launch_game(
         None,
         None,
     )
+    .await
 }
 
 #[tauri::command]

@@ -4,6 +4,7 @@ use crate::secrets;
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use serde_json::Value;
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -80,6 +81,158 @@ pub fn suppress_native_verification(url: &str) -> bool {
 
 pub fn mc_token(account_id: &str) -> Option<String> {
     secrets::get(&token_key(account_id))
+}
+
+// authlib-injector is loaded into the game's JVM as a Java agent. It redirects
+// authlib to our Yggdrasil server, so the game accepts our session token and
+// downloads the Epoch skin and cape from the textures property.
+const AUTHLIB_VERSION: &str = "1.2.8";
+const AUTHLIB_SHA256: &str = "9c7f4343e6c82034958ffb48c14a2cb0c85928be7283103ce17da00c6d5a7b10";
+const AUTHLIB_URLS: &[&str] = &[
+    "https://authlib-injector.yushi.moe/artifact/56/authlib-injector-1.2.8.jar",
+    "https://github.com/yushijinhun/authlib-injector/releases/download/v1.2.8/authlib-injector-1.2.8.jar",
+];
+
+pub struct EpochLaunch {
+    pub access_token: String,
+    pub uuid: String,
+    pub name: String,
+    pub injector: PathBuf,
+}
+
+pub fn yggdrasil_public_url() -> String {
+    if let Ok(url) = std::env::var("EPOCH_YGGDRASIL_URL") {
+        let url = url.trim().trim_end_matches('/');
+        if !url.is_empty() {
+            return url.to_string();
+        }
+    }
+    let base = crate::api_base();
+    let base = base.trim_end_matches('/');
+    let origin = base.strip_suffix("/v2").unwrap_or(base);
+    format!("{origin}/yggdrasil")
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(bytes);
+    digest.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn parse_epoch_token(value: &Value) -> Result<(String, String, String), String> {
+    let access_token = value
+        .get("accessToken")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let profile = value.get("selectedProfile");
+    let raw_id = profile
+        .and_then(|p| p.get("id"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .replace('-', "")
+        .to_ascii_lowercase();
+    let name = profile
+        .and_then(|p| p.get("name"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if access_token.is_empty()
+        || raw_id.len() != 32
+        || !raw_id.bytes().all(|b| b.is_ascii_hexdigit())
+        || name.is_empty()
+    {
+        return Err("Сервер Epoch не выдал профиль для входа в игру.".into());
+    }
+    Ok((access_token, raw_id, name))
+}
+
+async fn request_epoch_token() -> Result<Value, String> {
+    let token = secrets::get("epoch:token")
+        .ok_or_else(|| "Нет сессии Epoch — войди в аккаунт Epoch заново.".to_string())?;
+    let response = crate::api_client()
+        .post(crate::api_url("/auth/yggdrasil/token"))
+        .bearer_auth(token)
+        .json(&serde_json::json!({}))
+        .send()
+        .await
+        .map_err(|_| {
+            "Сервер Epoch сейчас недоступен — проверь интернет и попробуй ещё раз.".to_string()
+        })?;
+    let status = response.status();
+    if status.as_u16() == 401 || status.as_u16() == 403 {
+        return Err("Сессия Epoch истекла — войди в аккаунт Epoch заново.".into());
+    }
+    if !status.is_success() {
+        return Err(
+            "Сервер Epoch ответил ошибкой при входе — попробуй ещё раз чуть позже.".into(),
+        );
+    }
+    response.json().await.map_err(|_| {
+        "Сервер Epoch не выдал профиль для входа в игру.".to_string()
+    })
+}
+
+async fn ensure_authlib_injector() -> Result<PathBuf, String> {
+    const DOWNLOAD_ERROR: &str =
+        "Файл входа в игру (authlib-injector) не скачался. Проверь интернет и запусти сборку ещё раз.";
+    let dir = crate::data_dir().join("authlib");
+    let path = dir.join(format!("authlib-injector-{AUTHLIB_VERSION}.jar"));
+    if let Ok(bytes) = std::fs::read(&path) {
+        if sha256_hex(&bytes) == AUTHLIB_SHA256 {
+            return Ok(path);
+        }
+    }
+    std::fs::create_dir_all(&dir).map_err(|_| DOWNLOAD_ERROR.to_string())?;
+    let mut bytes: Option<Vec<u8>> = None;
+    for url in AUTHLIB_URLS {
+        let response = crate::api_client()
+            .get(*url)
+            .timeout(Duration::from_secs(30))
+            .send()
+            .await;
+        let Ok(response) = response else { continue };
+        if !response.status().is_success() {
+            continue;
+        }
+        let Ok(data) = response.bytes().await else {
+            continue;
+        };
+        if sha256_hex(&data) == AUTHLIB_SHA256 {
+            bytes = Some(data.to_vec());
+            break;
+        }
+    }
+    let Some(bytes) = bytes else {
+        return Err(DOWNLOAD_ERROR.into());
+    };
+    let temp = dir.join(format!(
+        ".authlib-injector-{AUTHLIB_VERSION}-{}.part",
+        std::process::id()
+    ));
+    std::fs::write(&temp, &bytes).map_err(|_| DOWNLOAD_ERROR.to_string())?;
+    if let Err(_error) = std::fs::rename(&temp, &path) {
+        let _ = std::fs::remove_file(&path);
+        if std::fs::rename(&temp, &path).is_err() {
+            let _ = std::fs::remove_file(&temp);
+            return Err(DOWNLOAD_ERROR.into());
+        }
+    }
+    Ok(path)
+}
+
+pub async fn epoch_launch() -> Result<EpochLaunch, String> {
+    let value = request_epoch_token().await?;
+    let (access_token, uuid, name) = parse_epoch_token(&value)?;
+    let injector = ensure_authlib_injector().await?;
+    Ok(EpochLaunch {
+        access_token,
+        uuid,
+        name,
+        injector,
+    })
 }
 
 pub fn forget(account_id: &str) -> Result<(), String> {
@@ -893,4 +1046,27 @@ pub async fn ms_session_validate(account_id: &str) -> Result<Value, String> {
         return Ok(serde_json::json!({ "status": "expired" }));
     }
     Ok(serde_json::json!({ "status": "unavailable" }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_epoch_yggdrasil_profile() {
+        let value = serde_json::json!({
+            "accessToken": "token123",
+            "selectedProfile": { "id": "f4e354a5aa9940508e57cc271b5372e9", "name": "siiam96" }
+        });
+        let (token, uuid, name) = parse_epoch_token(&value).expect("valid token response");
+        assert_eq!(token, "token123");
+        assert_eq!(uuid, "f4e354a5aa9940508e57cc271b5372e9");
+        assert_eq!(name, "siiam96");
+    }
+
+    #[test]
+    fn rejects_incomplete_epoch_yggdrasil_profile() {
+        let value = serde_json::json!({ "accessToken": "token123", "selectedProfile": { "id": "bad" } });
+        assert!(parse_epoch_token(&value).is_err());
+    }
 }
