@@ -32,8 +32,9 @@ import {
   serverCosmetics,
 } from '../lib/cosmeticsApi'
 import { CAPE_PRESETS, type CapePreset } from '../lib/capePresets'
+import { localCapeOf, setLocalCape, type LocalCape } from '../lib/localCape'
 import { applyWardrobeItem, addToWardrobe, bumpLook, gameProfile, loadWardrobe, rememberTexture, skinTarget, uploadCape, uploadTexture, type AppliedTexture, type WardrobeItem as StoredSkin } from '../lib/gameProfile'
-import { toPngBase64 } from '../lib/localLook'
+import { syncLocalLook, toPngBase64 } from '../lib/localLook'
 import { nickSkinUrl } from '../lib/characterStage'
 import { detectSlimFromUrl, loadImg } from '../lib/skinArms'
 import { loadLookSkin } from '../lib/lobbySkin'
@@ -237,6 +238,7 @@ export function Skins({ on }: { on: boolean }) {
   const [wardrobe, setWardrobe] = useState<StoredSkin[]>([])
   const [accountTex, setAccountTex] = useState<Record<string, { skin: string; slim?: boolean; cape?: string | null }>>({})
   const [msCapes, setMsCapes] = useState<MsCape[]>([])
+  const [msLocalCape, setMsLocalCape] = useState<LocalCape | null>(null)
   const [capeBusy, setCapeBusy] = useState<string | null>(null)
   const [capeHashes, setCapeHashes] = useState<Record<string, string>>({})
   const [uploadOpen, setUploadOpen] = useState(false)
@@ -407,6 +409,11 @@ export function Skins({ on }: { on: boolean }) {
   }, [acc?.id, acc?.kind, active])
 
   useEffect(() => {
+    const a = getAccount()
+    setMsLocalCape(a && a.kind === 'microsoft' ? localCapeOf(a.id) : null)
+  }, [acc?.id, acc?.kind, active])
+
+  useEffect(() => {
     const tex = acc ? accountTex[acc.id] : null
     if (!tex?.skin || picked !== 'acc:' + acc?.id) return
     setStage((prev) => (prev?.skin === tex.skin ? prev : { skin: tex.skin, slim: !!tex.slim }))
@@ -526,7 +533,10 @@ export function Skins({ on }: { on: boolean }) {
     setStage({ skin, slim })
     void toPngBase64(skin)
       .then(async (png) => {
-        if (hasTauri()) await setLocalSkin(png, '', slim).catch(() => undefined)
+        if (hasTauri()) {
+          const localCapePng = msLocalCape?.url ? await toPngBase64(msLocalCape.url).catch(() => '') : ''
+          await setLocalSkin(png, localCapePng, slim).catch(() => undefined)
+        }
         const target = skinTarget()
         const current = getAccount()
         const epochTarget = hasEpochAccount() && target !== 'license'
@@ -592,6 +602,8 @@ export function Skins({ on }: { on: boolean }) {
     setCapeBusy(cape?.id || 'none')
     try {
       await msSetCape(account.id, cape?.id || '')
+      setLocalCape(account.id, null)
+      setMsLocalCape(null)
       const profile = await msProfile(account.id).catch(() => null)
       const next = profile?.capes || msCapes.map((item) => ({ ...item, active: !!cape && item.id === cape.id }))
       setMsCapes(next)
@@ -605,9 +617,34 @@ export function Skins({ on }: { on: boolean }) {
         },
       }))
       rememberCapeLook(activeUrl)
+      if (stage?.skin) void syncLocalLook(stage.skin, activeUrl, stage.slim).catch(() => undefined)
       showToast(cape ? t('Плащ «{name}» надет', { name: cape.alias || t('Плащ') }) : t('Плащ снят'))
     } catch (error) {
       showToast(t('Не удалось сменить: {error}', { error: String(error) }), 'error')
+    } finally {
+      setCapeBusy(null)
+    }
+  }
+
+  const applyMsLocalCape = async (preset: CapePreset) => {
+    const account = getAccount()
+    if (!account || account.kind !== 'microsoft' || !hasTauri() || capeBusy) return
+    setCapeBusy(preset.id)
+    try {
+      const next: LocalCape = { url: preset.url, name: t(preset.name) }
+      setLocalCape(account.id, next)
+      setMsLocalCape(next)
+      setAccountTex((now) => ({
+        ...now,
+        [account.id]: {
+          skin: now[account.id]?.skin || stage?.skin || nickSkinUrl(account.nick),
+          slim: now[account.id]?.slim ?? stage?.slim ?? false,
+          cape: preset.url,
+        },
+      }))
+      rememberCapeLook(preset.url)
+      if (stage?.skin) void syncLocalLook(stage.skin, preset.url, stage.slim).catch(() => undefined)
+      showToast(t('Плащ «{name}» надет', { name: t(preset.name) }))
     } finally {
       setCapeBusy(null)
     }
@@ -854,7 +891,10 @@ export function Skins({ on }: { on: boolean }) {
     )
     void toPngBase64(outfit.skin.url)
       .then(async (png) => {
-        if (hasTauri()) await setLocalSkin(png, '', outfit.skin.slim).catch(() => undefined)
+        if (hasTauri()) {
+          const localCapePng = msLocalCape?.url ? await toPngBase64(msLocalCape.url).catch(() => '') : ''
+          await setLocalSkin(png, localCapePng, outfit.skin.slim).catch(() => undefined)
+        }
       })
       .catch(() => undefined)
       .finally(() => {
@@ -1053,8 +1093,9 @@ export function Skins({ on }: { on: boolean }) {
   ]
 
   const activeCapeUrl = acc
-    ? accountTex[acc.id]?.cape ??
-      (acc.kind === 'microsoft' ? msCapes.find((item) => item.active)?.url ?? null : null)
+    ? acc.kind === 'microsoft'
+      ? msLocalCape?.url ?? accountTex[acc.id]?.cape ?? msCapes.find((item) => item.active)?.url ?? null
+      : accountTex[acc.id]?.cape ?? null
     : null
   const activeCapeHash = activeCapeUrl?.match(/\/cape\/([a-f0-9]{64})\.png/)?.[1] || ''
 
@@ -1083,13 +1124,13 @@ export function Skins({ on }: { on: boolean }) {
                   action
                   art={<span className="ch-upload-art brush"><Icon id="i-x" /></span>}
                   name={t('Без')}
-                  on={!activeMsCape}
+                  on={!msLocalCape && !activeMsCape}
                   onClick={() => void applyMsCape(null)}
                 />
                 {CAPE_PRESETS.map((preset) => {
                   const ownedCape = preset.texture ? ownedByTexture.get(preset.texture) : undefined
                   const owned = !!ownedCape
-                  const active = !!ownedCape?.active
+                  const active = msLocalCape?.url ? msLocalCape.url === preset.url : !!ownedCape?.active
                   return (
                     <ItemTile
                       key={preset.id}
@@ -1097,10 +1138,10 @@ export function Skins({ on }: { on: boolean }) {
                       name={t(preset.name)}
                       status={owned ? t('На аккаунте') : undefined}
                       on={active}
-                      loading={!!ownedCape && capeBusy === ownedCape.id}
+                      loading={capeBusy === (ownedCape?.id || preset.id)}
                       onClick={() => {
                         if (ownedCape) void applyMsCape(ownedCape)
-                        else showToast(t('Этого плаща нет на аккаунте Microsoft'), 'error')
+                        else void applyMsLocalCape(preset)
                       }}
                     />
                   )

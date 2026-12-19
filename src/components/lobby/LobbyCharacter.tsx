@@ -21,6 +21,7 @@ import { headLook } from '../../lib/headLook'
 import { loadLookSkin, type LookSkin } from '../../lib/lobbySkin'
 import { LOOK_EVENT } from '../../lib/gameProfile'
 import { keptLookSkin, keepLookSkin } from '../../lib/lookCache'
+import { localCapeOf } from '../../lib/localCape'
 import { textureSource } from '../../lib/textureSource'
 import { mark3dLoaded } from '../../lib/lazy3d'
 import { webviewFailure } from '../../lib/webviewHealth'
@@ -445,6 +446,21 @@ export function LobbyCharacter({
       }
       let alive = true
       void textureSource(cape)
+        .then((src) => engine.setCape(src))
+        .then(() => {
+          if (!alive) engine.clearCape()
+        })
+        .catch(() => {
+          if (alive) engine.clearCape()
+        })
+      return () => {
+        alive = false
+      }
+    }
+    const local = localCapeOf(acc.id)
+    if (local?.url) {
+      let alive = true
+      void textureSource(local.url)
         .then((src) => engine.setCape(src))
         .then(() => {
           if (!alive) engine.clearCape()

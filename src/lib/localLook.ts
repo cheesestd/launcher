@@ -3,13 +3,15 @@
 
 
 
-import { setLocalSkin } from '../ipc/commands'
+import { mcTextures, setLocalSkin } from '../ipc/commands'
 import { hasTauri } from '../ipc/tauri'
 import { t } from '../i18n'
 import { hasEpochAccount } from './api'
 import { loadWardrobe } from './gameProfile'
+import { localCapeOf } from './localCape'
 import { loadImg } from './skinArms'
 import { textureSource } from './textureSource'
+import { getAccount } from '../state/accounts'
 
 const PNG_DATA_PREFIX = 'data:image/png;base64,'
 
@@ -56,7 +58,17 @@ export async function syncLocalLook(skin: string | null, cape: string | null | u
 
 
 export async function syncLocalLookFromAccount(): Promise<void> {
-  if (!hasTauri() || !hasEpochAccount()) return
+  if (!hasTauri()) return
+  const acc = getAccount()
+  if (acc?.kind === 'microsoft') {
+    const override = localCapeOf(acc.id)
+    if (!override?.url) return
+    const tex = await mcTextures(acc.uuid || acc.nick).catch(() => null)
+    if (!tex?.skin) return
+    await syncLocalLook(tex.skin, override.url, !!tex.slim)
+    return
+  }
+  if (!hasEpochAccount()) return
   const w = await loadWardrobe()
   await syncLocalLook(w.active.skinUrl, w.active.capeUrl, w.active.model === 'slim')
 }
