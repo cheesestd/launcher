@@ -17,7 +17,8 @@ export interface LookSkin {
 export const SLIM_DETECT_WAIT_MS = 2500
 
 export async function nickLookSkin(nick: string, wait?: Wait): Promise<LookSkin> {
-  const skin = nickSkinUrl(nick)
+  const base = nickSkinUrl(nick)
+  const skin = textureVersion ? base + (base.includes('?') ? '&' : '?') + 'v=' + textureVersion : base
   
   
   const slim = await answerOr(
@@ -30,21 +31,27 @@ export async function nickLookSkin(nick: string, wait?: Wait): Promise<LookSkin>
 }
 
 export async function loadLookSkin(nick: string, signedIn: boolean): Promise<LookSkin> {
+  const fresh = (u: string) => (textureVersion && !/^(data|blob):/i.test(u) ? u + (u.includes('?') ? '&' : '?') + 'v=' + textureVersion : u)
+  const fromActive = (active: { skinUrl: string | null; capeUrl: string | null; model: string } | null | undefined): LookSkin | null => {
+    if (!active) return null
+    const cape = active.capeUrl ? fresh(active.capeUrl) : null
+    if (!active.skinUrl) {
+      noteBareSkin(true)
+      return { skin: MANNEQUIN_URL, slim: false, cape }
+    }
+    noteBareSkin(false)
+    return { skin: fresh(active.skinUrl), slim: active.model === 'slim', cape }
+  }
+
+  const applied = lookHint(lookOwner())?.texture
+  if (applied) {
+    const hit = fromActive(applied)
+    if (hit) return hit
+  }
   if (!signedIn || skinSource() === 'mojang') return nickLookSkin(nick)
   
-  const applied = lookHint(lookOwner())?.texture
-  const wardrobe = applied ? null : await loadWardrobe().catch(() => null)
-  const active = applied ?? wardrobe?.active
-  
-  
-  const fresh = (u: string) => (textureVersion && !/^(data|blob):/i.test(u) ? u + (u.includes('?') ? '&' : '?') + 'v=' + textureVersion : u)
-  const cape = active?.capeUrl ? fresh(active.capeUrl) : null
-  
-  if (active && !active.skinUrl) {
-    noteBareSkin(true)
-    return { skin: MANNEQUIN_URL, slim: false, cape }
-  }
-  if (active?.skinUrl) noteBareSkin(false)
-  if (active?.skinUrl) return { skin: fresh(active.skinUrl), slim: active.model === 'slim', cape }
-  return { ...(await nickLookSkin(nick)), cape }
+  const wardrobe = await loadWardrobe().catch(() => null)
+  const active = fromActive(wardrobe?.active)
+  if (active) return active
+  return nickLookSkin(nick)
 }

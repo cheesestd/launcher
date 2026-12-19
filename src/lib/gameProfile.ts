@@ -71,12 +71,14 @@ export function bumpLook(texture = false): void {
 }
 const who = () => lookOwner()
 
+export const rememberTexture = (r: AppliedTexture): AppliedTexture => {
+  noteTexture(r, who())
+  bumpLook(true)
+  return r
+}
+
 const texturePut = (p: Promise<AppliedTexture>): Promise<AppliedTexture> =>
-  p.then((r) => {
-    noteTexture(r, who())
-    bumpLook(true)
-    return r
-  })
+  p.then((r) => rememberTexture(r))
 
 
 

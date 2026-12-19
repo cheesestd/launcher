@@ -19,7 +19,7 @@ import {
   saveServerWardrobe,
   serverCosmetics,
 } from '../lib/cosmeticsApi'
-import { applyWardrobeItem, addToWardrobe, loadWardrobe, skinTarget, uploadTexture, type AppliedTexture, type WardrobeItem as StoredSkin } from '../lib/gameProfile'
+import { applyWardrobeItem, addToWardrobe, loadWardrobe, rememberTexture, skinTarget, uploadTexture, type AppliedTexture, type WardrobeItem as StoredSkin } from '../lib/gameProfile'
 import { toPngBase64 } from '../lib/localLook'
 import { nickSkinUrl } from '../lib/characterStage'
 import { detectSlimFromUrl } from '../lib/skinArms'
@@ -381,8 +381,15 @@ export function Skins({ on }: { on: boolean }) {
         }
         if (msTarget && current) {
           try {
-            await msUploadSkin(current.id, png, slim)
+            const uploaded = await msUploadSkin(current.id, png, slim)
             done++
+            if (!applied) {
+              applied = rememberTexture({
+                skinUrl: uploaded?.skin || 'data:image/png;base64,' + png,
+                capeUrl: null,
+                model: slim ? 'slim' : 'classic',
+              })
+            }
           } catch (error) {
             lastError = error
           }

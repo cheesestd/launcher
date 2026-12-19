@@ -19,6 +19,7 @@ import {
 import { stageGeom } from '../../lib/lobbyStill'
 import { headLook } from '../../lib/headLook'
 import { loadLookSkin, type LookSkin } from '../../lib/lobbySkin'
+import { LOOK_EVENT } from '../../lib/gameProfile'
 import { keptLookSkin, keepLookSkin } from '../../lib/lookCache'
 import { textureSource } from '../../lib/textureSource'
 import { mark3dLoaded } from '../../lib/lazy3d'
@@ -58,6 +59,12 @@ type Look = LookSkin
 const PREFETCH_FRESH_MS = 15_000
 const EMOTE_GAP_MS = 20_000
 let prefetched: { key: string; at: number; look: Promise<Look> } | null = null
+
+if (typeof window !== 'undefined') {
+  window.addEventListener(LOOK_EVENT, () => {
+    prefetched = null
+  })
+}
 
 const lookAsk = (nick: string, signedIn: boolean) => nick + '|' + signedIn
 
@@ -183,6 +190,7 @@ export function LobbyCharacter({
   const [visible, setVisible] = useState(false)
   const [awake, setAwake] = useState(false)
   const [wardrobeTick, setWardrobeTick] = useState(0)
+  const [lookTick, setLookTick] = useState(0)
   const [tag, setTag] = useState<{ x: number; y: number } | null>(null)
   const tagRef = useRef<{ x: number; y: number } | null>(null)
   const drag = useRef<{ x: number; yaw: number } | null>(null)
@@ -202,14 +210,25 @@ export function LobbyCharacter({
     let alive = true
     
     
-    void keptLookSkin(nick).then((kept) => {
-      if (alive && kept) setLook((prev) => prev ?? kept)
-    })
+    if (!lookTick) {
+      void keptLookSkin(nick).then((kept) => {
+        if (alive && kept) setLook((prev) => prev ?? kept)
+      })
+    }
     void takeLook(nick, signedIn).then((l) => alive && setLook(l))
     return () => {
       alive = false
     }
-  }, [nick, signedIn, activeId])
+  }, [nick, signedIn, activeId, lookTick])
+
+  useEffect(() => {
+    const ping = () => {
+      prefetched = null
+      setLookTick((n) => n + 1)
+    }
+    window.addEventListener(LOOK_EVENT, ping)
+    return () => window.removeEventListener(LOOK_EVENT, ping)
+  }, [])
 
   useEffect(() => {
     if (m3d) return
