@@ -7347,5 +7347,6 @@
   "Сервер Epoch не выдал профиль для входа в игру.": "The Epoch server did not return a game sign-in profile.",
   "Сервер Epoch сейчас недоступен — проверь интернет и попробуй ещё раз.": "The Epoch server is unavailable right now — check your internet connection and try again.",
   "Сервер Epoch ответил ошибкой при входе — попробуй ещё раз чуть позже.": "The Epoch server returned a sign-in error — try again a little later.",
-  "Файл входа в игру (authlib-injector) не скачался. Проверь интернет и запусти сборку ещё раз.": "The game sign-in file (authlib-injector) didn't download. Check your internet connection and launch the build again."
+  "Файл входа в игру (authlib-injector) не скачался. Проверь интернет и запусти сборку ещё раз.": "The game sign-in file (authlib-injector) didn't download. Check your internet connection and launch the build again.",
+  "Выбрано": "Selected"
 }

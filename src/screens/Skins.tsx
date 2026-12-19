@@ -1138,7 +1138,9 @@ export function Skins({ on }: { on: boolean }) {
                       name={t(preset.name)}
                       locked={!available}
                       status={
-                        owned ? (
+                        active ? (
+                          <span className="ch-tile-account">{t('Выбрано')}</span>
+                        ) : owned ? (
                           <span className="ch-tile-account">{t('На аккаунте')}</span>
                         ) : open ? undefined : (
                           <span className="ch-tile-soon">{t('Скоро...')}</span>
@@ -1188,7 +1190,7 @@ export function Skins({ on }: { on: boolean }) {
                   locked={!active && !open}
                   status={
                     active ? (
-                      <span className="ch-tile-account">{t('На аккаунте')}</span>
+                      <span className="ch-tile-account">{t('Выбрано')}</span>
                     ) : open ? undefined : (
                       <span className="ch-tile-soon">{t('Скоро...')}</span>
                     )
