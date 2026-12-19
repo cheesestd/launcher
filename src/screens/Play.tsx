@@ -216,7 +216,7 @@ export function Play({ on }: { on: boolean }) {
             {}
             <span className={'lobby-mode-card' + (cardKind ? ' kind-' + cardKind : ' empty')}>
               <span className="lobby-mode-art">
-                <img className="lobby-mode-photo" src="/bg/epoch-card.png" alt="" />
+                <img className="lobby-mode-photo" src="/bg/epochmc.png" alt="" />
               </span>
               <span className="lobby-mode-body">
                 <span className="lobby-mode-lab">
