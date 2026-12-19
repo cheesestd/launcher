@@ -81,6 +81,8 @@ type SkinChip = 'all' | 'accounts' | 'mine' | 'wardrobe'
 
 const FIRST_PAGE = 24
 const PAGE = 24
+const CAPE_CELLS = 16
+const snapCapePx = (px: number) => Math.max(1, Math.round(px / CAPE_CELLS)) * CAPE_CELLS
 
 async function pngSha256(url: string): Promise<string> {
   const b64 = await toPngBase64(url)
@@ -92,7 +94,9 @@ async function pngSha256(url: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
-function CapePreview({ url, height = 64 }: { url: string; height?: number }) {
+// Cape back face: UV (1,1) sized 10x16 on the standard 64x32 cape texture.
+function CapePreview({ url, h: askedH = 64 }: { url: string; h?: number }) {
+  const h = snapCapePx(askedH)
   const ref = useRef<HTMLCanvasElement>(null)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
@@ -118,11 +122,32 @@ function CapePreview({ url, height = 64 }: { url: string; height?: number }) {
       alive = false
     }
   }, [url])
-  if (failed) return <span className="cosmetic-sign"><Icon id="i-image" /></span>
+  if (failed)
+    return (
+      <span
+        style={{
+          width: (h * 10) / 16 + 'px',
+          height: h + 'px',
+          borderRadius: '4px',
+          display: 'grid',
+          placeItems: 'center',
+          background: 'var(--m-inset)',
+          color: 'var(--m-fg-faint)',
+        }}
+      >
+        <Icon id="i-image" />
+      </span>
+    )
   return (
     <canvas
       ref={ref}
-      style={{ width: (height * 10) / 16 + 'px', height: height + 'px', imageRendering: 'pixelated', display: 'block' }}
+      style={{
+        width: (h * 10) / 16 + 'px',
+        height: h + 'px',
+        imageRendering: 'pixelated',
+        display: 'block',
+        borderRadius: '4px',
+      }}
     />
   )
 }
@@ -1043,27 +1068,43 @@ export function Skins({ on }: { on: boolean }) {
           if (!hasTauri()) {
             return <div className="ch-nothing">{t('Доступно в приложении')}</div>
           }
-          const capes = msCapes.filter((cape) => !!cape.url)
+          const activeMsCape = msCapes.find((cape) => cape.active)
+          const texOf = (url: string | null | undefined) => /\/texture\/([0-9a-f]{40,})/i.exec(url || '')?.[1]?.toLowerCase() || ''
+          const ownedByTexture = new Map<string, MsCape>()
+          for (const cape of msCapes) {
+            const key = texOf(cape.url)
+            if (key) ownedByTexture.set(key, cape)
+          }
           return (
             <>
-              {!capes.length ? <div className="ch-nothing">{t('Плащи не загрузились')}</div> : null}
+              {!msCapes.length ? <div className="ch-nothing">{t('Плащи не загрузились')}</div> : null}
               <ItemGrid>
                 <ItemTile
                   action
                   art={<span className="ch-upload-art brush"><Icon id="i-x" /></span>}
                   name={t('Без')}
-                  on={!capes.some((cape) => cape.active)}
+                  on={!activeMsCape}
                   onClick={() => void applyMsCape(null)}
                 />
-                {capes.map((cape) => (
-                  <ItemTile
-                    key={cape.id}
-                    art={<CapePreview url={cape.url as string} />}
-                    name={cape.alias || t('Плащ')}
-                    on={cape.active}
-                    onClick={() => void applyMsCape(cape)}
-                  />
-                ))}
+                {CAPE_PRESETS.map((preset) => {
+                  const ownedCape = preset.texture ? ownedByTexture.get(preset.texture) : undefined
+                  const owned = !!ownedCape
+                  const active = !!ownedCape?.active
+                  return (
+                    <ItemTile
+                      key={preset.id}
+                      art={<CapePreview url={preset.url} h={128} />}
+                      name={t(preset.name)}
+                      status={owned ? t('На аккаунте') : undefined}
+                      on={active}
+                      loading={!!ownedCape && capeBusy === ownedCape.id}
+                      onClick={() => {
+                        if (ownedCape) void applyMsCape(ownedCape)
+                        else showToast(t('Этого плаща нет на аккаунте Microsoft'), 'error')
+                      }}
+                    />
+                  )
+                })}
               </ItemGrid>
             </>
           )
@@ -1081,8 +1122,9 @@ export function Skins({ on }: { on: boolean }) {
               {CAPE_PRESETS.map((preset) => (
                 <ItemTile
                   key={preset.id}
-                  art={<CapePreview url={preset.url} />}
+                  art={<CapePreview url={preset.url} h={128} />}
                   name={t(preset.name)}
+                  status={!!capeHashes[preset.id] && activeCapeHash === capeHashes[preset.id] ? t('На аккаунте') : undefined}
                   on={!!capeHashes[preset.id] && activeCapeHash === capeHashes[preset.id]}
                   onClick={() => void applyEpochCape(preset)}
                 />
