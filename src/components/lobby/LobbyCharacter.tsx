@@ -18,10 +18,11 @@ import {
 } from '../../lib/characterStage'
 import { stageGeom } from '../../lib/lobbyStill'
 import { headLook } from '../../lib/headLook'
-import { loadLookSkin, type LookSkin } from '../../lib/lobbySkin'
+import { loadLookSkinFast, type LookSkin } from '../../lib/lobbySkin'
 import { LOOK_EVENT } from '../../lib/gameProfile'
 import { keptLookSkin, keepLookSkin } from '../../lib/lookCache'
-import { localCapeOf } from '../../lib/localCape'
+import { detectSlimFromUrl } from '../../lib/skinArms'
+import { MANNEQUIN_URL } from '../../state/bareSkin'
 import { textureSource } from '../../lib/textureSource'
 import { mark3dLoaded } from '../../lib/lazy3d'
 import { webviewFailure } from '../../lib/webviewHealth'
@@ -56,6 +57,8 @@ import type { CosmeticAnchorName, SkinAnimation, SkinViewEngine } from '../../ve
 
 
 type Look = LookSkin
+
+const BOOT_LOOK: Look = { skin: MANNEQUIN_URL, slim: false, cape: null, slimKnown: true }
 
 const PREFETCH_FRESH_MS = 15_000
 const EMOTE_GAP_MS = 20_000
@@ -144,8 +147,8 @@ function loadEmote(file: string): Promise<EmoteModel | null> {
 }
 
 function loadLook(nick: string, signedIn: boolean): Promise<Look> {
-  return loadLookSkin(nick, signedIn).then((look) => {
-    void keepLookSkin(nick, look)
+  return loadLookSkinFast(nick, signedIn).then((look) => {
+    if (look.slimKnown) void keepLookSkin(nick, look)
     return look
   })
 }
@@ -185,7 +188,7 @@ export function LobbyCharacter({
   const charAnim = useViewPrefs((s) => s.charAnim)
   const msCape = useViewPrefs((s) => s.msCape)
   const [m3d, setM3d] = useState<Mine3dModule | null>(null)
-  const [look, setLook] = useState<Look | null>(null)
+  const [look, setLook] = useState<Look>(BOOT_LOOK)
   const [ready, setReady] = useState(0)
   const [glEpoch, setGlEpoch] = useState(0)
   const [visible, setVisible] = useState(false)
@@ -209,14 +212,30 @@ export function LobbyCharacter({
 
   useEffect(() => {
     let alive = true
-    
-    
+    const refineSlim = (real: Look) => {
+      if (real.slimKnown) return
+      void detectSlimFromUrl(real.skin)
+        .catch(() => false)
+        .then((slim) => {
+          if (!alive) return
+          const known: Look = { ...real, slim: real.slim || slim, slimKnown: true }
+          setLook((cur) => (cur === BOOT_LOOK ? cur : cur.skin === real.skin ? { ...cur, slim: cur.slim || slim, slimKnown: true } : cur))
+          void keepLookSkin(nick, known)
+        })
+    }
     if (!lookTick) {
       void keptLookSkin(nick).then((kept) => {
-        if (alive && kept) setLook((prev) => prev ?? kept)
+        if (!alive || !kept) return
+        setLook((prev) => (prev === BOOT_LOOK ? { ...kept, slimKnown: true } : prev))
       })
     }
-    void takeLook(nick, signedIn).then((l) => alive && setLook(l))
+    void takeLook(nick, signedIn)
+      .then((real) => {
+        if (!alive) return
+        setLook(real)
+        refineSlim(real)
+      })
+      .catch(() => undefined)
     return () => {
       alive = false
     }
@@ -446,21 +465,6 @@ export function LobbyCharacter({
       }
       let alive = true
       void textureSource(cape)
-        .then((src) => engine.setCape(src))
-        .then(() => {
-          if (!alive) engine.clearCape()
-        })
-        .catch(() => {
-          if (alive) engine.clearCape()
-        })
-      return () => {
-        alive = false
-      }
-    }
-    const local = localCapeOf(acc.id)
-    if (local?.url) {
-      let alive = true
-      void textureSource(local.url)
         .then((src) => engine.setCape(src))
         .then(() => {
           if (!alive) engine.clearCape()

@@ -286,6 +286,24 @@
 .ch-tile-status.try { color: var(--m-rarity-rare) }
 .ch-tile-status.plus { color: var(--m-rarity-legendary) }
 .ch-tile-status.price { color: var(--m-fg) }
+.ch-tile-status.lock { color: var(--m-fg-faint); letter-spacing: 0.02em }
+.ch-tile-account {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  padding: 1px 7px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.45;
+  color: var(--m-accent);
+  background: color-mix(in srgb, var(--m-accent) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--m-accent) 55%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .ch-tile-lock {
   position: absolute;
   left: 2px;

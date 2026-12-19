@@ -11,10 +11,30 @@ export interface LookSkin {
   skin: string
   slim: boolean
   cape: string | null
+  /** The arm type is already known and must not be re-read from the picture. */
+  slimKnown?: boolean
 }
 
 
 export const SLIM_DETECT_WAIT_MS = 2500
+/** How long the lobby waits for the wardrobe before falling back to the skin by nick. */
+const WARDROBE_WAIT_MS = 900
+
+const freshUrl = (u: string) =>
+  textureVersion && !/^(data|blob):/i.test(u) ? u + (u.includes('?') ? '&' : '?') + 'v=' + textureVersion : u
+
+const fromActive = (
+  active: { skinUrl: string | null; capeUrl: string | null; model: string } | null | undefined,
+): LookSkin | null => {
+  if (!active) return null
+  const cape = active.capeUrl ? freshUrl(active.capeUrl) : null
+  if (!active.skinUrl) {
+    noteBareSkin(true)
+    return { skin: MANNEQUIN_URL, slim: false, cape, slimKnown: true }
+  }
+  noteBareSkin(false)
+  return { skin: freshUrl(active.skinUrl), slim: active.model === 'slim', cape, slimKnown: true }
+}
 
 export async function nickLookSkin(nick: string, wait?: Wait): Promise<LookSkin> {
   const base = nickSkinUrl(nick)
@@ -31,27 +51,27 @@ export async function nickLookSkin(nick: string, wait?: Wait): Promise<LookSkin>
 }
 
 export async function loadLookSkin(nick: string, signedIn: boolean): Promise<LookSkin> {
-  const fresh = (u: string) => (textureVersion && !/^(data|blob):/i.test(u) ? u + (u.includes('?') ? '&' : '?') + 'v=' + textureVersion : u)
-  const fromActive = (active: { skinUrl: string | null; capeUrl: string | null; model: string } | null | undefined): LookSkin | null => {
-    if (!active) return null
-    const cape = active.capeUrl ? fresh(active.capeUrl) : null
-    if (!active.skinUrl) {
-      noteBareSkin(true)
-      return { skin: MANNEQUIN_URL, slim: false, cape }
-    }
-    noteBareSkin(false)
-    return { skin: fresh(active.skinUrl), slim: active.model === 'slim', cape }
-  }
-
-  const applied = lookHint(lookOwner())?.texture
-  if (applied) {
-    const hit = fromActive(applied)
-    if (hit) return hit
-  }
+  const applied = fromActive(lookHint(lookOwner())?.texture)
+  if (applied) return applied
   if (!signedIn || skinSource() === 'mojang') return nickLookSkin(nick)
-  
-  const wardrobe = await loadWardrobe().catch(() => null)
+  const wardrobe = await answerOr(loadWardrobe().catch(() => null), WARDROBE_WAIT_MS, () => null)
   const active = fromActive(wardrobe?.active)
   if (active) return active
   return nickLookSkin(nick)
+}
+
+/**
+ * The lobby look without waiting for arm detection or a stalled wardrobe:
+ * the picture URL is returned at once, and the model arms are refined after.
+ */
+export async function loadLookSkinFast(nick: string, signedIn: boolean): Promise<LookSkin> {
+  const applied = fromActive(lookHint(lookOwner())?.texture)
+  if (applied) return applied
+  if (!signedIn || skinSource() === 'mojang') {
+    return { skin: freshUrl(nickSkinUrl(nick)), slim: false, cape: null, slimKnown: false }
+  }
+  const wardrobe = await answerOr(loadWardrobe().catch(() => null), WARDROBE_WAIT_MS, () => null)
+  const active = fromActive(wardrobe?.active)
+  if (active) return active
+  return { skin: freshUrl(nickSkinUrl(nick)), slim: false, cape: null, slimKnown: false }
 }
