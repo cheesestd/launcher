@@ -2,6 +2,7 @@ import { nickSkinUrl } from './characterStage'
 import { loadWardrobe, skinSource, textureVersion } from './gameProfile'
 import { lookHint } from './lookHint'
 import { lookOwner } from '../state/accounts'
+import { useGameNick } from '../state/gameNick'
 import { detectSlimFromUrl } from './skinArms'
 import { answerOr, type Wait } from './lobbyLook'
 import { MANNEQUIN_URL, noteBareSkin } from '../state/bareSkin'
@@ -18,7 +19,13 @@ export interface LookSkin {
 
 export const SLIM_DETECT_WAIT_MS = 2500
 /** How long the lobby waits for the wardrobe before falling back to the skin by nick. */
-const WARDROBE_WAIT_MS = 900
+const WARDROBE_WAIT_MS = 2500
+
+const fromProfile = (): LookSkin | null => {
+  const p = useGameNick.getState()
+  if (!p.skinReady) return null
+  return fromActive({ skinUrl: p.skinUrl, capeUrl: p.capeUrl, model: p.model || 'classic' })
+}
 
 const freshUrl = (u: string) =>
   textureVersion && !/^(data|blob):/i.test(u) ? u + (u.includes('?') ? '&' : '?') + 'v=' + textureVersion : u
@@ -54,10 +61,12 @@ export async function loadLookSkin(nick: string, signedIn: boolean): Promise<Loo
   const applied = fromActive(lookHint(lookOwner())?.texture)
   if (applied) return applied
   if (!signedIn || skinSource() === 'mojang') return nickLookSkin(nick)
+  const known = fromProfile()
+  if (known) return known
   const wardrobe = await answerOr(loadWardrobe().catch(() => null), WARDROBE_WAIT_MS, () => null)
   const active = fromActive(wardrobe?.active)
   if (active) return active
-  return nickLookSkin(nick)
+  return fromProfile() || { skin: MANNEQUIN_URL, slim: false, cape: null, slimKnown: true }
 }
 
 /**
@@ -70,8 +79,10 @@ export async function loadLookSkinFast(nick: string, signedIn: boolean): Promise
   if (!signedIn || skinSource() === 'mojang') {
     return { skin: freshUrl(nickSkinUrl(nick)), slim: false, cape: null, slimKnown: false }
   }
+  const known = fromProfile()
+  if (known) return known
   const wardrobe = await answerOr(loadWardrobe().catch(() => null), WARDROBE_WAIT_MS, () => null)
   const active = fromActive(wardrobe?.active)
   if (active) return active
-  return { skin: freshUrl(nickSkinUrl(nick)), slim: false, cape: null, slimKnown: false }
+  return fromProfile() || { skin: MANNEQUIN_URL, slim: false, cape: null, slimKnown: true }
 }

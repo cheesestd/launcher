@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { getAccount, useAccounts } from '../../state/accounts'
+import { getAccount, isEpochKind, useAccounts } from '../../state/accounts'
+import { useGameNick } from '../../state/gameNick'
 import { useHasEpoch } from '../../state/auth'
 import { setScreen } from '../../state/ui'
 import { useViewPrefs } from '../../state/viewPrefs'
@@ -191,6 +192,8 @@ export function LobbyCharacter({
   const viewerRef = useRef<SkinViewEngine | null>(null)
   const activeId = useAccounts((s) => s.active)
   const signedIn = useHasEpoch()
+  const profileKey = useGameNick((s) => [s.skinUrl, s.capeUrl, s.model, s.skinReady ? '1' : '0'].join('|'))
+  const prevProfileKey = useRef(profileKey)
   const charAnim = useViewPrefs((s) => s.charAnim)
   const msCape = useViewPrefs((s) => s.msCape)
   const [m3d, setM3d] = useState<Mine3dModule | null>(null)
@@ -215,6 +218,7 @@ export function LobbyCharacter({
   onRef.current = on
 
   const nick = (getAccount() || { nick: '' }).nick || 'MHF_Steve'
+  const epochAcc = isEpochKind((getAccount() || { kind: '' }).kind)
 
   useEffect(() => {
     let alive = true
@@ -229,7 +233,7 @@ export function LobbyCharacter({
           void keepLookSkin(nick, known)
         })
     }
-    if (!lookTick) {
+    if (!lookTick && !epochAcc) {
       void keptLookSkin(nick).then((kept) => {
         if (!alive || !kept) return
         setLook((prev) => (prev === BOOT_LOOK ? { ...kept, slimKnown: true } : prev))
@@ -245,16 +249,25 @@ export function LobbyCharacter({
     return () => {
       alive = false
     }
-  }, [nick, signedIn, activeId, lookTick])
+  }, [nick, signedIn, activeId, lookTick, epochAcc])
 
   useEffect(() => {
     const ping = () => {
       prefetched = null
+      lastSkin = null
       setLookTick((n) => n + 1)
     }
     window.addEventListener(LOOK_EVENT, ping)
     return () => window.removeEventListener(LOOK_EVENT, ping)
   }, [])
+
+  useEffect(() => {
+    if (prevProfileKey.current === profileKey) return
+    prevProfileKey.current = profileKey
+    prefetched = null
+    lastSkin = null
+    setLookTick((n) => n + 1)
+  }, [profileKey])
 
   useEffect(() => {
     if (m3d) return

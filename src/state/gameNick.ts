@@ -7,6 +7,9 @@ interface GameNickState {
   name: string
   accountNick: string
   skinUrl: string | null
+  capeUrl: string | null
+  model: string | null
+  skinReady: boolean
   conflict: boolean
   load: () => Promise<void>
 }
@@ -15,12 +18,15 @@ export const useGameNick = create<GameNickState>((set) => ({
   name: localStorage.getItem(GAME_NICK_KEY) || '',
   accountNick: '',
   skinUrl: null,
+  capeUrl: null,
+  model: null,
+  skinReady: false,
   conflict: false,
   load: async () => {
     if (!hasEpochAccount()) {
       localStorage.removeItem(GAME_NICK_KEY)
       localStorage.removeItem(PROFILE_SLUG_KEY)
-      set({ name: '', accountNick: '', skinUrl: null, conflict: false })
+      set({ name: '', accountNick: '', skinUrl: null, capeUrl: null, model: null, skinReady: false, conflict: false })
       return
     }
     try {
@@ -30,6 +36,9 @@ export const useGameNick = create<GameNickState>((set) => ({
         name,
         accountNick: p.accountNick || '',
         skinUrl: p.skinUrl || null,
+        capeUrl: p.capeUrl || null,
+        model: p.model || null,
+        skinReady: true,
         conflict: !!p.nameConflict,
       })
       if (name) localStorage.setItem(GAME_NICK_KEY, name)
@@ -47,5 +56,13 @@ export const refreshGameNick = () => useGameNick.getState().load()
 export function resetGameNick() {
   localStorage.removeItem(GAME_NICK_KEY)
   localStorage.removeItem(PROFILE_SLUG_KEY)
-  useGameNick.setState({ name: '', accountNick: '', skinUrl: null, conflict: false })
+  useGameNick.setState({
+    name: '',
+    accountNick: '',
+    skinUrl: null,
+    capeUrl: null,
+    model: null,
+    skinReady: false,
+    conflict: false,
+  })
 }
