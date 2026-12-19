@@ -31,6 +31,7 @@ import {
   saveServerWardrobe,
   serverCosmetics,
 } from '../lib/cosmeticsApi'
+import { CAPE_PRESETS, type CapePreset } from '../lib/capePresets'
 import { applyWardrobeItem, addToWardrobe, bumpLook, gameProfile, loadWardrobe, rememberTexture, skinTarget, uploadCape, uploadTexture, type AppliedTexture, type WardrobeItem as StoredSkin } from '../lib/gameProfile'
 import { toPngBase64 } from '../lib/localLook'
 import { nickSkinUrl } from '../lib/characterStage'
@@ -80,28 +81,6 @@ type SkinChip = 'all' | 'accounts' | 'mine' | 'wardrobe'
 
 const FIRST_PAGE = 24
 const PAGE = 24
-
-interface CapePreset {
-  id: string
-  name: string
-  url: string
-}
-
-const CAPE_PRESETS: CapePreset[] = [
-  { id: 'epoch', name: 'Плащ лаунчера', url: '/capes/epoch.png' },
-  { id: 'founder', name: 'Основатель', url: '/capes/founder.png' },
-  { id: 'bughunter', name: 'Охотник', url: '/capes/bughunter.png' },
-  { id: 'exterminator', name: 'Истребитель', url: '/capes/exterminator.png' },
-  { id: 'marathon', name: 'Марафонец', url: '/capes/marathon.png' },
-  { id: 'legend', name: 'Легенда', url: '/capes/legend.png' },
-  { id: 'favorite', name: 'Любимец', url: '/capes/favorite.png' },
-  { id: 'veteran', name: 'Ветеран', url: '/capes/veteran.png' },
-  { id: 'champion', name: 'Чемпион', url: '/capes/champion.png' },
-  { id: 'wanderer', name: 'Путник', url: '/capes/wanderer.png' },
-  { id: 'warden', name: 'Страж', url: '/capes/warden.png' },
-  { id: 'titan', name: 'Титан', url: '/capes/titan.png' },
-  { id: 'oneblock', name: 'OneBlock', url: '/capes/oneblock.png' },
-]
 
 async function pngSha256(url: string): Promise<string> {
   const b64 = await toPngBase64(url)
