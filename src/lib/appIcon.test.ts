@@ -21,8 +21,8 @@ describe('app icons', () => {
   test('default icon is used until the player picks another one', () => {
     expect(chosenIcon()).toBe('default')
   })
-  test('the three custom icons are present with previews', () => {
-    expect(APP_ICONS.map((i) => i.id)).toEqual(['default', 'emerald', 'fire', 'obsidian'])
+  test('the custom icons are present with previews', () => {
+    expect(APP_ICONS.map((i) => i.id)).toEqual(['default', 'emerald', 'fire', 'obsidian', 'sakura'])
     for (const i of APP_ICONS) expect(i.src).toBe('/app-icons/' + i.id + '.png')
   })
   test('a chosen icon survives restart and unknown values fall back', () => {

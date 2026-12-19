@@ -3,7 +3,7 @@ import { setAppIcon } from '../ipc/commands'
 import { readPref, writePref } from './prefs'
 import { t } from '../i18n'
 
-export type AppIconId = 'default' | 'emerald' | 'fire' | 'obsidian'
+export type AppIconId = 'default' | 'emerald' | 'fire' | 'obsidian' | 'sakura'
 
 export interface AppIconDef {
   id: AppIconId
@@ -16,6 +16,7 @@ export const APP_ICONS: readonly AppIconDef[] = [
   { id: 'emerald', get name() { return t('Изумруд') }, src: '/app-icons/emerald.png' },
   { id: 'fire', get name() { return t('Пламя') }, src: '/app-icons/fire.png' },
   { id: 'obsidian', get name() { return t('Обсидиан') }, src: '/app-icons/obsidian.png' },
+  { id: 'sakura', get name() { return t('Неоновая сакура') }, src: '/app-icons/sakura.png' },
 ]
 
 export const isIconId = (v: unknown): v is AppIconId => APP_ICONS.some((i) => i.id === v)

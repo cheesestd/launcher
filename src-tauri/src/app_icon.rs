@@ -7,6 +7,7 @@ use tauri::AppHandle;
 const EMERALD: &[u8] = include_bytes!("../icons/alt/emerald/runtime-256.png");
 const FIRE: &[u8] = include_bytes!("../icons/alt/fire/runtime-256.png");
 const OBSIDIAN: &[u8] = include_bytes!("../icons/alt/obsidian/runtime-256.png");
+const SAKURA: &[u8] = include_bytes!("../icons/alt/sakura/runtime-256.png");
 
 /// PNG выбранной иконки; `None` — штатная иконка приложения.
 fn png_of(id: &str) -> Result<Option<&'static [u8]>, String> {
@@ -15,6 +16,7 @@ fn png_of(id: &str) -> Result<Option<&'static [u8]>, String> {
         "emerald" => Ok(Some(EMERALD)),
         "fire" => Ok(Some(FIRE)),
         "obsidian" => Ok(Some(OBSIDIAN)),
+        "sakura" => Ok(Some(SAKURA)),
         other => Err(format!("unknown app icon: {other}")),
     }
 }
@@ -100,6 +102,7 @@ mod shortcuts {
         ("emerald", include_bytes!("../icons/alt/emerald/icon.ico")),
         ("fire", include_bytes!("../icons/alt/fire/icon.ico")),
         ("obsidian", include_bytes!("../icons/alt/obsidian/icon.ico")),
+        ("sakura", include_bytes!("../icons/alt/sakura/icon.ico")),
     ];
 
     fn known(id: &windows::core::GUID) -> Option<PathBuf> {
@@ -263,7 +266,7 @@ mod tests {
 
     #[test]
     fn every_icon_decodes_as_a_square_png() {
-        for id in ["emerald", "fire", "obsidian"] {
+        for id in ["emerald", "fire", "obsidian", "sakura"] {
             let img = decode(png_of(id).unwrap().unwrap()).unwrap();
             assert_eq!(img.width(), img.height(), "{id}");
             assert!(img.width() >= 128, "{id}");
