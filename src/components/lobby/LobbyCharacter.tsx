@@ -22,7 +22,7 @@ import { loadLookSkinFast, type LookSkin } from '../../lib/lobbySkin'
 import { LOOK_EVENT } from '../../lib/gameProfile'
 import { keptLookSkin, keepLookSkin } from '../../lib/lookCache'
 import { localCapeOf } from '../../lib/localCape'
-import { detectSlimFromUrl } from '../../lib/skinArms'
+import { detectSlimFromUrl, loadImg } from '../../lib/skinArms'
 import { MANNEQUIN_URL } from '../../state/bareSkin'
 import { textureSource } from '../../lib/textureSource'
 import { mark3dLoaded } from '../../lib/lazy3d'
@@ -60,6 +60,11 @@ import type { CosmeticAnchorName, SkinAnimation, SkinViewEngine } from '../../ve
 type Look = LookSkin
 
 const BOOT_LOOK: Look = { skin: MANNEQUIN_URL, slim: false, cape: null, slimKnown: true }
+
+/** Last decoded skin picture: a new scene dresses it before the network answers. */
+let lastSkin: { nick: string; key: string; src: string; picture: HTMLImageElement } | null = null
+/** Engines that already wear a skin (cached or loaded). */
+const dressed = new WeakSet<object>()
 
 const PREFETCH_FRESH_MS = 15_000
 const EMOTE_GAP_MS = 20_000
@@ -340,21 +345,90 @@ export function LobbyCharacter({
     const engine = viewerRef.current
     if (!engine || !m3d || !look) return
     let alive = true
+    const key = look.skin + '|' + (look.slim ? 'slim' : 'classic')
     engine.setModelType(look.slim ? m3d.SkinModelType.Slim : m3d.SkinModelType.Classic)
+    const reveal = () => {
+      if (!alive) return
+      fit()
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (!alive) return
+          setVisible(true)
+          onShownRef.current?.()
+        }),
+      )
+    }
+    const kept = !dressed.has(engine) && lastSkin && lastSkin.nick === nick ? lastSkin : null
+    const wearing: Promise<string | null> = kept
+      ? engine.setSkin(kept.picture).then(
+          () => {
+            if (!alive) return null
+            dressed.add(engine)
+            if (kept.key === key) reveal()
+            return kept.src
+          },
+          () => null,
+        )
+      : Promise.resolve(null)
+    if (kept && look.skin === MANNEQUIN_URL) {
+      void wearing.then((worn) => {
+        if (!alive) return
+        if (worn) {
+          dressed.add(engine)
+          reveal()
+          return
+        }
+        void textureSource(MANNEQUIN_URL)
+          .then((src) => engine.setSkin(src))
+          .then(() => {
+            if (!alive) return
+            dressed.add(engine)
+            reveal()
+          })
+          .catch(() => {})
+      })
+      return () => {
+        alive = false
+      }
+    }
     void textureSource(look.skin)
       .catch(() => nickSkinUrl(nick))
-      .then((src) => engine.setSkin(src))
-      .catch(() => engine.setSkin(nickSkinUrl(nick)).catch(() => {}))
-      .then(() => {
+      .then((src) => wearing.then((worn) => ({ src, worn })))
+      .then(({ src, worn }) => {
         if (!alive) return
-        fit()
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => {
+        if (worn === src) {
+          dressed.add(engine)
+          reveal()
+          return
+        }
+        return loadImg(src)
+          .then((picture) => engine.setSkin(picture).then(() => picture))
+          .catch(() => engine.setSkin(src).then(() => null))
+          .then((picture) => {
             if (!alive) return
-            setVisible(true)
-            onShownRef.current?.()
-          }),
-        )
+            dressed.add(engine)
+            if (picture) lastSkin = { nick, key, src, picture }
+            reveal()
+          })
+          .catch(() => {
+            if (!alive) return
+            if (dressed.has(engine)) {
+              reveal()
+              return
+            }
+            return loadImg(nickSkinUrl(nick))
+              .then((picture) => engine.setSkin(picture).then(() => picture))
+              .then((picture) => {
+                if (!alive) return
+                dressed.add(engine)
+                lastSkin = { nick, key, src: nickSkinUrl(nick), picture }
+                reveal()
+              })
+              .catch(() => reveal())
+          })
+      })
+      .catch(() => {
+        if (alive) reveal()
       })
     return () => {
       alive = false
