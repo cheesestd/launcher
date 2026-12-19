@@ -1065,6 +1065,15 @@ export function Skins({ on }: { on: boolean }) {
             const key = texOf(cape.url)
             if (key) ownedByTexture.set(key, cape)
           }
+          const entries = CAPE_PRESETS.map((preset) => {
+            const ownedCape = preset.texture ? ownedByTexture.get(preset.texture) : undefined
+            return { preset, ownedCape, owned: !!ownedCape }
+          })
+          const available = entries.filter((entry) => entry.owned)
+          const ordered =
+            available.length > 0 && available.length < entries.length
+              ? [...available, ...entries.filter((entry) => !entry.owned)]
+              : entries
           return (
             <>
               {!msCapes.length ? <div className="ch-nothing">{t('Плащи не загрузились')}</div> : null}
@@ -1076,28 +1085,38 @@ export function Skins({ on }: { on: boolean }) {
                   on={!activeMsCape}
                   onClick={() => void applyMsCape(null)}
                 />
-                {CAPE_PRESETS.map((preset) => {
-                  const ownedCape = preset.texture ? ownedByTexture.get(preset.texture) : undefined
-                  const owned = !!ownedCape
-                  return (
-                    <ItemTile
-                      key={preset.id}
-                      art={<CapePreview url={preset.url} h={128} />}
-                      name={t(preset.name)}
-                      locked={!owned}
-                      status={owned ? <span className="ch-tile-account">{t('На аккаунте')}</span> : undefined}
-                      note={owned ? undefined : t('Скоро...')}
-                      on={!!ownedCape?.active}
-                      loading={owned && capeBusy === ownedCape?.id}
-                      onClick={ownedCape ? () => void applyMsCape(ownedCape) : undefined}
-                    />
-                  )
-                })}
+                {ordered.map(({ preset, ownedCape, owned }) => (
+                  <ItemTile
+                    key={preset.id}
+                    art={<CapePreview url={preset.url} h={128} />}
+                    name={t(preset.name)}
+                    locked={!owned}
+                    status={
+                      owned ? (
+                        <span className="ch-tile-account">{t('На аккаунте')}</span>
+                      ) : (
+                        <span className="ch-tile-soon">{t('Скоро...')}</span>
+                      )
+                    }
+                    on={!!ownedCape?.active}
+                    loading={owned && capeBusy === ownedCape?.id}
+                    onClick={ownedCape ? () => void applyMsCape(ownedCape) : undefined}
+                  />
+                ))}
               </ItemGrid>
             </>
           )
         }
         if (isEpochKind(acc.kind)) {
+          const entries = CAPE_PRESETS.map((preset) => ({
+            preset,
+            active: !!capeHashes[preset.id] && activeCapeHash === capeHashes[preset.id],
+          }))
+          const available = entries.filter((entry) => entry.active)
+          const ordered =
+            available.length > 0 && available.length < entries.length
+              ? [...available, ...entries.filter((entry) => !entry.active)]
+              : entries
           return (
             <ItemGrid>
               <ItemTile
@@ -1107,26 +1126,28 @@ export function Skins({ on }: { on: boolean }) {
                 on={!activeCapeHash}
                 onClick={() => void applyEpochCape(null)}
               />
-              {CAPE_PRESETS.map((preset) => {
-                const active = !!capeHashes[preset.id] && activeCapeHash === capeHashes[preset.id]
-                return (
-                  <ItemTile
-                    key={preset.id}
-                    art={<CapePreview url={preset.url} h={128} />}
-                    name={t(preset.name)}
-                    locked={!active}
-                    status={active ? <span className="ch-tile-account">{t('На аккаунте')}</span> : undefined}
-                    note={active ? undefined : t('Скоро...')}
-                    on={active}
-                  />
-                )
-              })}
+              {ordered.map(({ preset, active }) => (
+                <ItemTile
+                  key={preset.id}
+                  art={<CapePreview url={preset.url} h={128} />}
+                  name={t(preset.name)}
+                  locked={!active}
+                  status={
+                    active ? (
+                      <span className="ch-tile-account">{t('На аккаунте')}</span>
+                    ) : (
+                      <span className="ch-tile-soon">{t('Скоро...')}</span>
+                    )
+                  }
+                  on={active}
+                />
+              ))}
               <ItemTile
                 action
                 locked
                 art={<span className="ch-upload-art brush"><Icon id="i-upload" /></span>}
                 name={t('Загрузить плащ')}
-                note={t('Скоро...')}
+                status={<span className="ch-tile-soon">{t('Скоро...')}</span>}
               />
             </ItemGrid>
           )
