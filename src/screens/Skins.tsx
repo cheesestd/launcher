@@ -10,7 +10,19 @@ import { SectionBar, type Section } from '../components/character/Sections'
 import { SkinBody } from '../components/SkinBody'
 import { PixelField } from '../components/lobby/PixelField'
 import { hasTauri } from '../ipc/tauri'
-import { listTextures, mcTextures, msUploadSkin, pickTexture, saveTexture, setLocalSkin, setTextureSlim, type TextureEntry } from '../ipc/commands'
+import {
+  listTextures,
+  mcTextures,
+  msProfile,
+  msSetCape,
+  msUploadSkin,
+  pickTexture,
+  saveTexture,
+  setLocalSkin,
+  setTextureSlim,
+  type MsCape,
+  type TextureEntry,
+} from '../ipc/commands'
 import { hasEpochAccount } from '../lib/api'
 import {
   ensureCosmeticToken,
@@ -19,10 +31,10 @@ import {
   saveServerWardrobe,
   serverCosmetics,
 } from '../lib/cosmeticsApi'
-import { applyWardrobeItem, addToWardrobe, gameProfile, loadWardrobe, rememberTexture, skinTarget, uploadTexture, type AppliedTexture, type WardrobeItem as StoredSkin } from '../lib/gameProfile'
+import { applyWardrobeItem, addToWardrobe, bumpLook, gameProfile, loadWardrobe, rememberTexture, skinTarget, uploadCape, uploadTexture, type AppliedTexture, type WardrobeItem as StoredSkin } from '../lib/gameProfile'
 import { toPngBase64 } from '../lib/localLook'
 import { nickSkinUrl } from '../lib/characterStage'
-import { detectSlimFromUrl } from '../lib/skinArms'
+import { detectSlimFromUrl, loadImg } from '../lib/skinArms'
 import { loadLookSkin } from '../lib/lobbySkin'
 import {
   chipHas,
@@ -54,7 +66,7 @@ import {
 import { starredFirst, starredIds, toggleStar } from '../state/cosmeticStars'
 import { showToast } from '../state/ui'
 import { useT } from '../i18n'
-import { EPOCH_USER_KEY, getAccount, useAccounts } from '../state/accounts'
+import { EPOCH_USER_KEY, getAccount, isEpochKind, useAccounts } from '../state/accounts'
 import '../styles/pixel/character.css'
 
 interface StageSkin {
@@ -68,6 +80,61 @@ type SkinChip = 'all' | 'accounts' | 'mine' | 'wardrobe'
 
 const FIRST_PAGE = 24
 const PAGE = 24
+
+interface CapePreset {
+  id: string
+  name: string
+  url: string
+}
+
+const CAPE_PRESETS: CapePreset[] = [
+  { id: 'epoch', name: 'Плащ лаунчера', url: '/capes/epoch.png' },
+]
+
+async function pngSha256(url: string): Promise<string> {
+  const b64 = await toPngBase64(url)
+  const binary = atob(b64)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  if (!globalThis.crypto?.subtle) return ''
+  const digest = await crypto.subtle.digest('SHA-256', bytes)
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+function CapePreview({ url, height = 64 }: { url: string; height?: number }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    let alive = true
+    setFailed(false)
+    void loadImg(url)
+      .then((img) => {
+        const cv = ref.current
+        if (!alive || !cv) return
+        const ctx = cv.getContext('2d')
+        if (!ctx) return
+        const s = img.width / 64
+        cv.width = 10
+        cv.height = 16
+        ctx.imageSmoothingEnabled = false
+        ctx.clearRect(0, 0, 10, 16)
+        ctx.drawImage(img, 1 * s, 1 * s, 10 * s, 16 * s, 0, 0, 10, 16)
+      })
+      .catch(() => {
+        if (alive) setFailed(true)
+      })
+    return () => {
+      alive = false
+    }
+  }, [url])
+  if (failed) return <span className="cosmetic-sign"><Icon id="i-image" /></span>
+  return (
+    <canvas
+      ref={ref}
+      style={{ width: (height * 10) / 16 + 'px', height: height + 'px', imageRendering: 'pixelated', display: 'block' }}
+    />
+  )
+}
 
 function LoadMore({ onMore }: { onMore: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -153,6 +220,9 @@ export function Skins({ on }: { on: boolean }) {
   const [mySkins, setMySkins] = useState<TextureEntry[]>([])
   const [wardrobe, setWardrobe] = useState<StoredSkin[]>([])
   const [accountTex, setAccountTex] = useState<Record<string, { skin: string; slim?: boolean; cape?: string | null }>>({})
+  const [msCapes, setMsCapes] = useState<MsCape[]>([])
+  const [capeBusy, setCapeBusy] = useState<string | null>(null)
+  const [capeHashes, setCapeHashes] = useState<Record<string, string>>({})
   const [uploadOpen, setUploadOpen] = useState(false)
   const [uploadArms, setUploadArms] = useState<SkinArms | null>(null)
   const [catalog, setCatalog] = useState<WardrobeItem[]>([])
@@ -272,7 +342,7 @@ export function Skins({ on }: { on: boolean }) {
           if (!alive || !profile?.skinUrl) return
           setAccountTex((now) => ({
             ...now,
-            [a.id]: { skin: profile.skinUrl as string, slim: profile.model === 'slim' },
+            [a.id]: { skin: profile.skinUrl as string, slim: profile.model === 'slim', cape: profile.capeUrl ?? null },
           }))
         })
       }
@@ -281,6 +351,50 @@ export function Skins({ on }: { on: boolean }) {
       alive = false
     }
   }, [accountsKey])
+
+  useEffect(() => {
+    let alive = true
+    void Promise.all(
+      CAPE_PRESETS.map(async (preset) => {
+        try {
+          return [preset.id, await pngSha256(preset.url)] as const
+        } catch {
+          return [preset.id, ''] as const
+        }
+      }),
+    ).then((pairs) => {
+      if (!alive) return
+      setCapeHashes(Object.fromEntries(pairs.filter(([, hash]) => !!hash)))
+    })
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  useEffect(() => {
+    const a = getAccount()
+    if (!hasTauri() || !a || a.kind !== 'microsoft') {
+      setMsCapes([])
+      return
+    }
+    let alive = true
+    void msProfile(a.id)
+      .then((profile) => {
+        if (alive) setMsCapes(profile.capes || [])
+      })
+      .catch(() => {
+        if (alive) setMsCapes([])
+      })
+    return () => {
+      alive = false
+    }
+  }, [acc?.id, acc?.kind, active])
+
+  useEffect(() => {
+    const tex = acc ? accountTex[acc.id] : null
+    if (!tex?.skin || picked !== 'acc:' + acc?.id) return
+    setStage((prev) => (prev?.skin === tex.skin ? prev : { skin: tex.skin, slim: !!tex.slim }))
+  }, [accountTex, acc?.id, picked])
 
   useEffect(() => {
     if (!acc?.nick) {
@@ -446,6 +560,85 @@ export function Skins({ on }: { on: boolean }) {
         showToast(t('Скин «{name}» надет', { name }))
       })
       .catch(() => showToast(t('Не удалось надеть скин'), 'error'))
+  }
+
+  const rememberCapeLook = (capeUrl: string | null) => {
+    if (stage?.skin) {
+      rememberTexture({ skinUrl: stage.skin, capeUrl, model: stage.slim ? 'slim' : 'classic' })
+    } else {
+      bumpLook(true)
+    }
+  }
+
+  const applyMsCape = async (cape: MsCape | null) => {
+    const account = getAccount()
+    if (!account || account.kind !== 'microsoft' || !hasTauri() || capeBusy) return
+    setCapeBusy(cape?.id || 'none')
+    try {
+      await msSetCape(account.id, cape?.id || '')
+      const profile = await msProfile(account.id).catch(() => null)
+      const next = profile?.capes || msCapes.map((item) => ({ ...item, active: !!cape && item.id === cape.id }))
+      setMsCapes(next)
+      const activeUrl = next.find((item) => item.active)?.url || null
+      setAccountTex((now) => ({
+        ...now,
+        [account.id]: {
+          skin: now[account.id]?.skin || stage?.skin || nickSkinUrl(account.nick),
+          slim: now[account.id]?.slim ?? stage?.slim,
+          cape: activeUrl,
+        },
+      }))
+      rememberCapeLook(activeUrl)
+      showToast(cape ? t('Плащ «{name}» надет', { name: cape.alias || t('Плащ') }) : t('Плащ снят'))
+    } catch (error) {
+      showToast(t('Не удалось сменить: {error}', { error: String(error) }), 'error')
+    } finally {
+      setCapeBusy(null)
+    }
+  }
+
+  const saveEpochCape = async (id: string, name: string, data: string | null) => {
+    const account = getAccount()
+    if (!account || !isEpochKind(account.kind) || !hasEpochAccount() || capeBusy) return
+    setCapeBusy(id)
+    try {
+      const applied = await uploadCape(data)
+      setAccountTex((now) => ({
+        ...now,
+        [account.id]: {
+          skin: now[account.id]?.skin || applied.skinUrl || stage?.skin || nickSkinUrl(account.nick),
+          slim: now[account.id]?.slim ?? stage?.slim,
+          cape: applied.capeUrl,
+        },
+      }))
+      showToast(data ? t('Плащ «{name}» надет', { name }) : t('Плащ снят'))
+    } catch (error) {
+      showToast(t('Не удалось сменить: {error}', { error: String(error) }), 'error')
+    } finally {
+      setCapeBusy(null)
+    }
+  }
+
+  const applyEpochCape = async (preset: CapePreset | null) => {
+    if (!preset) return saveEpochCape('none', '', null)
+    let data: string
+    try {
+      data = await toPngBase64(preset.url)
+    } catch (error) {
+      showToast(t('Не удалось сменить: {error}', { error: String(error) }), 'error')
+      return
+    }
+    await saveEpochCape(preset.id, t(preset.name), data)
+  }
+
+  const pickEpochCape = () => {
+    if (capeBusy) return
+    void pickTexture()
+      .then((picked) => {
+        if (!picked) return
+        return saveEpochCape('upload', t('Плащ'), picked.data)
+      })
+      .catch((error) => showToast(t('Не удалось сменить: {error}', { error: String(error) }), 'error'))
   }
 
   const chooseAccount = (id: string, nick: string) => {
@@ -682,6 +875,7 @@ export function Skins({ on }: { on: boolean }) {
   const sectionList: Section[] = [
     { key: 'looks', name: t('Образы'), icon: 'ws-looks' },
     { key: 'skin', name: t('Скины'), icon: 'ws-skin' },
+    { key: 'cape', name: t('Плащи'), icon: 'ws-cape' },
     ...sections.map((entry) => ({ key: entry.key, name: entry.name, icon: entry.icon })),
   ]
 
@@ -842,6 +1036,81 @@ export function Skins({ on }: { on: boolean }) {
     { key: 'wardrobe', name: t('Гардероб') },
   ]
 
+  const activeCapeUrl = acc
+    ? accountTex[acc.id]?.cape ??
+      (acc.kind === 'microsoft' ? msCapes.find((item) => item.active)?.url ?? null : null)
+    : null
+  const activeCapeHash = activeCapeUrl?.match(/\/cape\/([a-f0-9]{64})\.png/)?.[1] || ''
+
+  const capePanel = (
+    <FeedSection id="ch-feed-cape" title={t('Плащи')} height={260}>
+      {() => {
+        if (!acc) {
+          return <div className="ch-nothing">{t('Войди в аккаунт Epoch, чтобы надеть плащ')}</div>
+        }
+        if (acc.kind === 'microsoft') {
+          if (!hasTauri()) {
+            return <div className="ch-nothing">{t('Доступно в приложении')}</div>
+          }
+          const capes = msCapes.filter((cape) => !!cape.url)
+          return (
+            <>
+              {!capes.length ? <div className="ch-nothing">{t('Плащи не загрузились')}</div> : null}
+              <ItemGrid>
+                <ItemTile
+                  action
+                  art={<span className="ch-upload-art brush"><Icon id="i-x" /></span>}
+                  name={t('Без')}
+                  on={!capes.some((cape) => cape.active)}
+                  onClick={() => void applyMsCape(null)}
+                />
+                {capes.map((cape) => (
+                  <ItemTile
+                    key={cape.id}
+                    art={<CapePreview url={cape.url as string} />}
+                    name={cape.alias || t('Плащ')}
+                    on={cape.active}
+                    onClick={() => void applyMsCape(cape)}
+                  />
+                ))}
+              </ItemGrid>
+            </>
+          )
+        }
+        if (isEpochKind(acc.kind)) {
+          return (
+            <ItemGrid>
+              <ItemTile
+                action
+                art={<span className="ch-upload-art brush"><Icon id="i-x" /></span>}
+                name={t('Без')}
+                on={!activeCapeHash}
+                onClick={() => void applyEpochCape(null)}
+              />
+              {CAPE_PRESETS.map((preset) => (
+                <ItemTile
+                  key={preset.id}
+                  art={<CapePreview url={preset.url} />}
+                  name={t(preset.name)}
+                  on={!!capeHashes[preset.id] && activeCapeHash === capeHashes[preset.id]}
+                  onClick={() => void applyEpochCape(preset)}
+                />
+              ))}
+              <ItemTile
+                action
+                art={<span className="ch-upload-art brush"><Icon id="i-upload" /></span>}
+                name={t('Загрузить плащ')}
+                status="PNG 64×32"
+                onClick={pickEpochCape}
+              />
+            </ItemGrid>
+          )
+        }
+        return <div className="ch-nothing">{t('Войди в аккаунт Epoch, чтобы надеть плащ')}</div>
+      }}
+    </FeedSection>
+  )
+
   const skinPanel = (
     <FeedSection
       id="ch-feed-skin"
@@ -948,6 +1217,7 @@ export function Skins({ on }: { on: boolean }) {
               texture={stage.skin}
               slim={stage.slim}
               on={on}
+              cape={activeCapeUrl}
               cosmetics={stageCosmetics}
               emote={null}
               skinMasks={skinMasks}
@@ -1036,6 +1306,8 @@ export function Skins({ on }: { on: boolean }) {
                 />
               )}
             </FeedSection>
+
+            {capePanel}
 
             {skinPanel}
 

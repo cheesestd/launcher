@@ -438,8 +438,23 @@ export function LobbyCharacter({
     if (!engine || !ready || !visible) return
     const acc = getAccount()
     if (!acc || acc.kind !== 'microsoft' || !hasTauri() || !msCape) {
-      engine.clearCape()
-      return
+      const cape = look?.cape || null
+      if (!cape) {
+        engine.clearCape()
+        return
+      }
+      let alive = true
+      void textureSource(cape)
+        .then((src) => engine.setCape(src))
+        .then(() => {
+          if (!alive) engine.clearCape()
+        })
+        .catch(() => {
+          if (alive) engine.clearCape()
+        })
+      return () => {
+        alive = false
+      }
     }
     let alive = true
     void msProfile(acc.id)

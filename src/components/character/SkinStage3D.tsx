@@ -99,6 +99,7 @@ export function SkinStage3D({
   texture,
   slim,
   on,
+  cape = null,
   cosmetics = NO_COSMETICS,
   emote = null,
   skinMasks = NO_MASKS,
@@ -106,6 +107,7 @@ export function SkinStage3D({
   texture: string
   slim: boolean
   on: boolean
+  cape?: string | null
   cosmetics?: StageCosmetic[]
   emote?: StageEmote | null
   skinMasks?: string[]
@@ -239,6 +241,27 @@ export function SkinStage3D({
     engine.setModelType(slim ? m3d.SkinModelType.Slim : m3d.SkinModelType.Classic)
     fitViewer()
   }, [slim, m3d, engineReady])
+
+  useEffect(() => {
+    const engine = viewerRef.current
+    if (!engine || !engineReady) return
+    if (!cape) {
+      engine.clearCape()
+      return
+    }
+    let alive = true
+    void textureSource(cape)
+      .then((src) => engine.setCape(src))
+      .then(() => {
+        if (!alive) engine.clearCape()
+      })
+      .catch(() => {
+        if (alive) engine.clearCape()
+      })
+    return () => {
+      alive = false
+    }
+  }, [cape, engineReady])
 
   
   const cosmeticKey = cosmetics

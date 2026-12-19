@@ -468,19 +468,22 @@ pub async fn ms_profile(account_id: &str) -> Result<Value, String> {
             }))
         })
         .collect::<Vec<_>>();
-    let skin = value["skins"]
+    let active_skin = value["skins"]
         .as_array()
         .and_then(|list| {
             list.iter()
                 .find(|item| item["state"].as_str() == Some("ACTIVE"))
-        })
-        .and_then(|item| item["url"].as_str())
-        .map(https);
+                .or_else(|| list.first())
+        });
+    let skin = active_skin.and_then(|item| item["url"].as_str()).map(https);
+    let slim = active_skin
+        .and_then(|item| item["variant"].as_str())
+        .is_some_and(|variant| variant.eq_ignore_ascii_case("slim"));
     Ok(serde_json::json!({
         "uuid": value["id"].as_str().unwrap_or(""),
         "nick": value["name"].as_str().unwrap_or(""),
         "skin": skin,
-        "slim": false,
+        "slim": slim,
         "capes": capes,
     }))
 }
@@ -657,16 +660,18 @@ pub async fn ms_reset_skin(account_id: &str) -> Result<Value, String> {
 }
 
 pub async fn ms_set_cape(account_id: &str, cape_id: &str) -> Result<Value, String> {
-    let cape = cape_id.trim();
-    if cape.is_empty() || cape.len() > 128 {
-        return Err("Не указан плащ".into());
+    let cape = cape_id.trim().to_string();
+    if cape.len() > 128 {
+        return Err("Некорректный плащ".into());
     }
-    let body = serde_json::json!({ "capeId": cape });
     let response = with_ms_token(account_id, |token| {
-        http()
-            .put("https://api.minecraftservices.com/minecraft/profile/capes/active")
-            .bearer_auth(token)
-            .json(&body)
+        let url = "https://api.minecraftservices.com/minecraft/profile/capes/active";
+        if cape.is_empty() {
+            http().delete(url).bearer_auth(token)
+        } else {
+            let body = serde_json::json!({ "capeId": cape });
+            http().put(url).bearer_auth(token).json(&body)
+        }
     })
     .await?;
     let status = response.status();

@@ -108,6 +108,25 @@ export async function uploadTexture(
   throw last
 }
 
+export async function uploadCape(pngBase64: string | null): Promise<AppliedTexture> {
+  let last: unknown
+  for (let attempt = 1; attempt <= TEXTURE_ATTEMPTS; attempt++) {
+    try {
+      return await texturePut(
+        api<AppliedTexture>('/launcher/game-cape', {
+          method: 'POST',
+          body: JSON.stringify({ pngBase64 }),
+        }),
+      )
+    } catch (e) {
+      last = e
+      if (!worthRetry(e) || attempt === TEXTURE_ATTEMPTS) break
+      await new Promise((r) => setTimeout(r, 800 * attempt))
+    }
+  }
+  throw last
+}
+
 export interface WardrobeItem {
   id: string
   kind: 'skin'
