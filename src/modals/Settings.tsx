@@ -326,7 +326,7 @@ export function Settings({ on }: { on: boolean }) {
         </Group>
       </Block>
 
-      <Block keys="тема оформления дизайн стиль цвет кнопок акцент палитра латунь медь изумруд emerald аметист amethyst инферно inferno">
+      <Block keys="тема оформления дизайн стиль цвет кнопок акцент палитра латунь медь изумруд emerald аметист amethyst инферно inferno розовый pink сакура">
         <Group title={t('Тема оформления')}>
           <ThemePicker />
         </Group>
