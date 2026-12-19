@@ -87,13 +87,13 @@ import { AppIconPicker } from '../components/AppIconPicker'
 
 type SecId = 'look' | 'graphics' | 'sound' | 'game' | 'files' | 'about'
 
-const sections = (): { id: SecId; label: string }[] => [
-  { id: 'look', label: t('Вид') },
-  ...(GRAPHICS_PRESETS_PUBLIC ? [{ id: 'graphics' as const, label: t('Графика') }] : []),
-  { id: 'sound', label: t('Звук') },
-  { id: 'game', label: t('Игра') },
-  { id: 'files', label: t('Файлы') },
-  { id: 'about', label: t('Лаунчер') },
+const sections = (): { id: SecId; label: string; icon: string }[] => [
+  { id: 'look', label: t('Вид'), icon: 'i-image' },
+  ...(GRAPHICS_PRESETS_PUBLIC ? [{ id: 'graphics' as const, label: t('Графика'), icon: 'i-monitor' }] : []),
+  { id: 'sound', label: t('Звук'), icon: 'i-volume' },
+  { id: 'game', label: t('Игра'), icon: 'i-play' },
+  { id: 'files', label: t('Файлы'), icon: 'i-folder' },
+  { id: 'about', label: t('Лаунчер'), icon: 'i-download' },
 ]
 
 
@@ -1080,6 +1080,7 @@ export function Settings({ on }: { on: boolean }) {
                 setSec(s.id)
               }}
             >
+              <Icon id={s.icon} />
               {s.label}
             </button>
           ))}
@@ -1092,6 +1093,7 @@ export function Settings({ on }: { on: boolean }) {
                 {sections().map((s) => (
                   <div className="s2-found" key={s.id}>
                     <button className="s2-found-sec" onClick={() => setSec(s.id)}>
+                      <Icon id={s.icon} />
                       {s.label}
                       <Icon id="i-chev-r" />
                     </button>

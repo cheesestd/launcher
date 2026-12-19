@@ -419,3 +419,7 @@
   line-height: 1.45;
   color: var(--m-fg-faint);
 }
+
+/* Значки разделов — одним светлым тоном; неактивная вкладка приглушена. */
+.set-tab svg, .s2-found-sec svg { filter: brightness(0) invert(1); opacity: .72; }
+.set-tab:hover svg, .set-tab.on svg { opacity: 1; }
