@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -615,6 +616,60 @@ async fn curseforge_matches(fps: &[u32]) -> Option<HashMap<u32, String>> {
         }
     }
     Some(out)
+}
+
+fn file_stamp(path: &Path) -> Option<(u64, u64)> {
+    let meta = fs::metadata(path).ok()?;
+    let mtime = meta
+        .modified()
+        .ok()?
+        .duration_since(UNIX_EPOCH)
+        .ok()?
+        .as_secs();
+    Some((meta.len(), mtime))
+}
+
+/// Иконки из уже готового кэша. None значит, что часть файлов ещё не
+/// разобрана или кэш устарел — тогда список отдаётся сразу с локальными
+/// иконками, а каталог прогревается в фоне.
+pub(crate) fn cached_icons(paths: &[PathBuf]) -> Option<Vec<String>> {
+    if paths.is_empty() {
+        return Some(Vec::new());
+    }
+    let cache = cache_lock();
+    let cache = cache.lock().ok()?;
+    let now = now_secs();
+    let mut out = Vec::with_capacity(paths.len());
+    for path in paths {
+        let (size, mtime) = file_stamp(path)?;
+        let key = path.to_string_lossy();
+        let hash = cache.hashes.get(key.as_ref())?;
+        if hash.size != size || hash.mtime != mtime {
+            return None;
+        }
+        let entry = cache.icons.get(&hash.sha1)?;
+        let age = now.saturating_sub(entry.at);
+        if !entry.icon.is_empty() && age < POSITIVE_TTL {
+            out.push(entry.icon.clone());
+        } else if entry.icon.is_empty() && age < NEGATIVE_TTL {
+            out.push(String::new());
+        } else {
+            return None;
+        }
+    }
+    Some(out)
+}
+
+pub(crate) fn warm_catalog_icons(paths: Vec<PathBuf>) {
+    static WARMING: OnceLock<AtomicBool> = OnceLock::new();
+    let flag = WARMING.get_or_init(|| AtomicBool::new(false));
+    if flag.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    tauri::async_runtime::spawn(async move {
+        let _ = resolve_catalog_icons(&paths).await;
+        flag.store(false, Ordering::Release);
+    });
 }
 
 /// Возвращает иконку из каталога (URL) для каждого файла: сначала Modrinth

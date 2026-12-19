@@ -2060,7 +2060,13 @@ async fn list_content(profile: String, kind: String) -> Value {
     };
     rows.sort_by(|a, b| label(&a.0).cmp(&label(&b.0)));
     let paths: Vec<PathBuf> = rows.iter().map(|(_, path)| path.clone()).collect();
-    let catalog = content_icons::resolve_catalog_icons(&paths).await;
+    let catalog = match content_icons::cached_icons(&paths) {
+        Some(icons) => icons,
+        None => {
+            content_icons::warm_catalog_icons(paths);
+            Vec::new()
+        }
+    };
     let out: Vec<Value> = rows
         .into_iter()
         .enumerate()

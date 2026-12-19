@@ -76,6 +76,7 @@ export function BuildPage({ open, profile, onClose }: { open: boolean; profile: 
   const [kind, setKind] = useState('mod')
   const [headerIcon, setHeaderIcon] = useState('')
   const [content, setContent] = useState<ContentFile[]>([])
+  const [contentLoading, setContentLoading] = useState(false)
   const [logs, setLogs] = useState<LogFile[]>([])
   const [shots, setShots] = useState<ScreenshotFile[]>([])
   const [logText, setLogText] = useState('')
@@ -138,9 +139,21 @@ export function BuildPage({ open, profile, onClose }: { open: boolean; profile: 
 
   useEffect(() => {
     if (!open || tab !== 'content') return
+    let alive = true
+    setContentLoading(true)
     void listContent(profile, kind)
-      .then(setContent)
-      .catch(() => setContent([]))
+      .then((list) => {
+        if (alive) setContent(list)
+      })
+      .catch(() => {
+        if (alive) setContent([])
+      })
+      .finally(() => {
+        if (alive) setContentLoading(false)
+      })
+    return () => {
+      alive = false
+    }
   }, [open, profile, kind, tab])
 
   useEffect(() => {
@@ -322,7 +335,7 @@ export function BuildPage({ open, profile, onClose }: { open: boolean; profile: 
                       </div>
                     ))
                   ) : (
-                    <div className="bpg-none">{t('Пусто')}</div>
+                    <div className="bpg-none">{contentLoading ? t('Загрузка') : t('Пусто')}</div>
                   )}
                 </div>
                 <div className="bpg-none left" style={{ marginTop: 10 }}>
