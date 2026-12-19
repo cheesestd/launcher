@@ -23,6 +23,7 @@ mod music;
 mod oauth_window;
 pub mod pack;
 mod secrets;
+mod skins;
 
 type Slot = Arc<Mutex<Child>>;
 type Slots = Mutex<HashMap<String, Slot>>;
@@ -2578,6 +2579,25 @@ async fn ms_profile(account_id: String) -> Result<Value, String> {
 }
 
 #[tauri::command]
+async fn ms_upload_skin(
+    account_id: String,
+    png_base64: String,
+    slim: bool,
+) -> Result<Value, String> {
+    auth::ms_upload_skin(&account_id, &png_base64, slim).await
+}
+
+#[tauri::command]
+async fn ms_reset_skin(account_id: String) -> Result<Value, String> {
+    auth::ms_reset_skin(&account_id).await
+}
+
+#[tauri::command]
+async fn ms_set_cape(account_id: String, cape_id: String) -> Result<Value, String> {
+    auth::ms_set_cape(&account_id, &cape_id).await
+}
+
+#[tauri::command]
 fn open_url(url: String) -> Result<(), String> {
     if !(url.starts_with("https://") || url.starts_with("http://")) {
         return Err("Можно открывать только http(s)-ссылки".into());
@@ -3244,6 +3264,17 @@ pub fn run() {
             ms_session_refresh,
             ms_session_validate,
             ms_profile,
+            ms_upload_skin,
+            ms_reset_skin,
+            ms_set_cape,
+            skins::list_textures,
+            skins::save_texture,
+            skins::delete_texture,
+            skins::set_texture_slim,
+            skins::pick_texture,
+            skins::fetch_texture,
+            skins::set_local_skin,
+            skins::export_png,
             open_url,
             game_dir,
             files::set_game_dir,

@@ -1,6 +1,7 @@
                                                                                                                 
                                                                                      
 use crate::secrets;
+use base64::{engine::general_purpose::STANDARD, Engine as _};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -482,6 +483,129 @@ pub async fn ms_profile(account_id: &str) -> Result<Value, String> {
         "slim": false,
         "capes": capes,
     }))
+}
+
+async fn with_ms_token<F>(account_id: &str, mut build: F) -> Result<reqwest::Response, String>
+where
+    F: FnMut(&str) -> reqwest::RequestBuilder,
+{
+    let id = valid_id(account_id)?;
+    let mut last = None;
+    for attempt in 0..2 {
+        let token = mc_token(id).ok_or("Нет сохранённой сессии Microsoft")?;
+        let response = build(&token).send().await.map_err(|e| net_err(&e))?;
+        if response.status().as_u16() == 401 && attempt == 0 && ms_session_refresh(id).await.is_ok() {
+            continue;
+        }
+        last = Some(response);
+        break;
+    }
+    last.ok_or_else(|| "Minecraft отказал (HTTP 401)".to_string())
+}
+
+fn ms_api_error(status: reqwest::StatusCode) -> String {
+    match status.as_u16() {
+        401 => "Сессия Microsoft истекла — войди заново".into(),
+        403 => "Minecraft запретил это действие для аккаунта".into(),
+        429 => "Minecraft временно ограничил запросы (HTTP 429) — подожди минуту".into(),
+        code if code >= 500 => format!("Серверы Minecraft сейчас недоступны (HTTP {code})"),
+        code => format!("Minecraft отказал (HTTP {code})"),
+    }
+}
+
+pub async fn ms_upload_skin(
+    account_id: &str,
+    png_base64: &str,
+    slim: bool,
+) -> Result<Value, String> {
+    let raw = png_base64.trim();
+    let payload = raw
+        .split_once(',')
+        .map(|(_, rest)| rest)
+        .unwrap_or(raw);
+    let clean: String = payload.chars().filter(|c| !c.is_whitespace()).collect();
+    let png = STANDARD
+        .decode(clean)
+        .map_err(|_| "Некорректный PNG-скин".to_string())?;
+    const PNG_SIG: [u8; 8] = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+    if png.len() < 33 || png.len() > 2 * 1024 * 1024 || png[..8] != PNG_SIG {
+        return Err("Нужен PNG-скин 64×64".into());
+    }
+    let variant = if slim { "slim" } else { "classic" };
+    let boundary = format!("----EpochSkin{:x}", crate::now_ms());
+    let mut body = Vec::new();
+    body.extend_from_slice(
+        format!(
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"variant\"\r\n\r\n{variant}\r\n"
+        )
+        .as_bytes(),
+    );
+    body.extend_from_slice(
+        format!(
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"skin.png\"\r\nContent-Type: image/png\r\n\r\n"
+        )
+        .as_bytes(),
+    );
+    body.extend_from_slice(&png);
+    body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+    let content_type = format!("multipart/form-data; boundary={boundary}");
+    let response = with_ms_token(account_id, |token| {
+        http()
+            .post("https://api.minecraftservices.com/minecraft/profile/skins")
+            .bearer_auth(token)
+            .header("Content-Type", content_type.as_str())
+            .body(body.clone())
+    })
+    .await?;
+    let status = response.status();
+    if !status.is_success() {
+        return Err(ms_api_error(status));
+    }
+    let value: Value = response.json().await.unwrap_or(Value::Null);
+    let skin = value["skins"]
+        .as_array()
+        .and_then(|list| {
+            list.iter()
+                .find(|item| item["state"].as_str() == Some("ACTIVE"))
+                .or_else(|| list.first())
+        })
+        .and_then(|item| item["url"].as_str())
+        .map(|url| url.replacen("http://", "https://", 1));
+    Ok(serde_json::json!({ "skin": skin }))
+}
+
+pub async fn ms_reset_skin(account_id: &str) -> Result<Value, String> {
+    let response = with_ms_token(account_id, |token| {
+        http()
+            .delete("https://api.minecraftservices.com/minecraft/profile/skins")
+            .bearer_auth(token)
+    })
+    .await?;
+    let status = response.status();
+    if !status.is_success() {
+        return Err(ms_api_error(status));
+    }
+    Ok(serde_json::json!({ "ok": true }))
+}
+
+pub async fn ms_set_cape(account_id: &str, cape_id: &str) -> Result<Value, String> {
+    let cape = cape_id.trim();
+    if cape.is_empty() || cape.len() > 128 {
+        return Err("Не указан плащ".into());
+    }
+    let body = serde_json::json!({ "capeId": cape });
+    let response = with_ms_token(account_id, |token| {
+        http()
+            .put("https://api.minecraftservices.com/minecraft/profile/capes/active")
+            .bearer_auth(token)
+            .json(&body)
+    })
+    .await?;
+    let status = response.status();
+    if !status.is_success() {
+        return Err(ms_api_error(status));
+    }
+    Ok(serde_json::json!({ "ok": true }))
 }
 
 const GRANT_GONE: [&str; 8] = [

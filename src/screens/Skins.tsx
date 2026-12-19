@@ -10,7 +10,7 @@ import { SectionBar, type Section } from '../components/character/Sections'
 import { SkinBody } from '../components/SkinBody'
 import { PixelField } from '../components/lobby/PixelField'
 import { hasTauri } from '../ipc/tauri'
-import { listTextures, pickTexture, saveTexture, setLocalSkin, setTextureSlim, type TextureEntry } from '../ipc/commands'
+import { listTextures, msUploadSkin, pickTexture, saveTexture, setLocalSkin, setTextureSlim, type TextureEntry } from '../ipc/commands'
 import { hasEpochAccount } from '../lib/api'
 import {
   ensureCosmeticToken,
@@ -19,7 +19,7 @@ import {
   saveServerWardrobe,
   serverCosmetics,
 } from '../lib/cosmeticsApi'
-import { applyWardrobeItem, addToWardrobe, loadWardrobe, uploadTexture, type WardrobeItem as StoredSkin } from '../lib/gameProfile'
+import { applyWardrobeItem, addToWardrobe, loadWardrobe, skinTarget, uploadTexture, type AppliedTexture, type WardrobeItem as StoredSkin } from '../lib/gameProfile'
 import { toPngBase64 } from '../lib/localLook'
 import { nickSkinUrl } from '../lib/characterStage'
 import { detectSlimFromUrl } from '../lib/skinArms'
@@ -364,8 +364,31 @@ export function Skins({ on }: { on: boolean }) {
     void toPngBase64(skin)
       .then(async (png) => {
         if (hasTauri()) await setLocalSkin(png, '', slim).catch(() => undefined)
-        if (!hasEpochAccount()) return null
-        return uploadTexture('skin', png, slim, name)
+        const target = skinTarget()
+        const current = getAccount()
+        const epochTarget = hasEpochAccount() && target !== 'license'
+        const msTarget = hasTauri() && current?.kind === 'microsoft' && target !== 'epoch'
+        let applied: AppliedTexture | null = null
+        let done = 0
+        let lastError: unknown = null
+        if (epochTarget) {
+          try {
+            applied = await uploadTexture('skin', png, slim, name)
+            done++
+          } catch (error) {
+            lastError = error
+          }
+        }
+        if (msTarget && current) {
+          try {
+            await msUploadSkin(current.id, png, slim)
+            done++
+          } catch (error) {
+            lastError = error
+          }
+        }
+        if ((epochTarget || msTarget) && done === 0) throw lastError
+        return applied
       })
       .then((applied) => {
         if (applied?.skinUrl) setStage({ skin: applied.skinUrl, slim })
