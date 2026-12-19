@@ -6,6 +6,14 @@ export interface CapePreset {
   texture?: string
 }
 
+/** Capes opened for every account right now. */
+export const OPEN_CAPE_IDS = new Set([
+  'mojang-snow-golem',
+  'mojang-aurora',
+  'mojang-mojang-office',
+  'mojang-purple-heart',
+])
+
 export const CAPE_PRESETS: CapePreset[] = [
   { id: 'founder', name: 'Основатель', url: '/capes/founder.png' },
   { id: 'bughunter', name: 'Охотник', url: '/capes/bughunter.png' },

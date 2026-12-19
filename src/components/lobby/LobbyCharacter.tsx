@@ -21,6 +21,7 @@ import { headLook } from '../../lib/headLook'
 import { loadLookSkinFast, type LookSkin } from '../../lib/lobbySkin'
 import { LOOK_EVENT } from '../../lib/gameProfile'
 import { keptLookSkin, keepLookSkin } from '../../lib/lookCache'
+import { localCapeOf } from '../../lib/localCape'
 import { detectSlimFromUrl } from '../../lib/skinArms'
 import { MANNEQUIN_URL } from '../../state/bareSkin'
 import { textureSource } from '../../lib/textureSource'
@@ -465,6 +466,21 @@ export function LobbyCharacter({
       }
       let alive = true
       void textureSource(cape)
+        .then((src) => engine.setCape(src))
+        .then(() => {
+          if (!alive) engine.clearCape()
+        })
+        .catch(() => {
+          if (alive) engine.clearCape()
+        })
+      return () => {
+        alive = false
+      }
+    }
+    const local = localCapeOf(acc.id)
+    if (local?.url) {
+      let alive = true
+      void textureSource(local.url)
         .then((src) => engine.setCape(src))
         .then(() => {
           if (!alive) engine.clearCape()
