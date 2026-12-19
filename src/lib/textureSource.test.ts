@@ -54,7 +54,7 @@ describe('textureSource', () => {
   test('local and inline textures stay untouched: the core has nothing to fetch', async () => {
     fetched = []
     expect(await textureSource('/capes/epoch.png')).toBe('/capes/epoch.png')
-    expect(await textureSource('/capes/millida.png')).toBe('/capes/millida.png')
+    expect(await textureSource('/capes/founder.png')).toBe('/capes/founder.png')
     expect(await textureSource('data:image/png;base64,AAAA')).toBe('data:image/png;base64,AAAA')
     expect(fetched).toEqual([])
   })

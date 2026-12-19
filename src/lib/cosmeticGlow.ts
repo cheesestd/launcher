@@ -29,7 +29,7 @@ export function lightMaterial(map: Texture): MeshBasicMaterial {
       'gl_FragColor.rgb = min( gl_FragColor.rgb * gl_FragColor.a * 1.25, vec3( 1.0 ) );\ngl_FragColor.a = max( gl_FragColor.r, max( gl_FragColor.g, gl_FragColor.b ) );',
     )
   }
-  material.customProgramCacheKey = () => 'millida-light'
+  material.customProgramCacheKey = () => 'epoch-light'
   return material
 }
 

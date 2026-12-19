@@ -118,7 +118,7 @@ export function devCosmeticModels() {
                                                                       
                                                                               
 
-const LOCAL_DIR = process.env.EPOCH_COSMETICS_DIR || join(import.meta.dirname, '..', 'cosmetic-source', 'assets', 'millida')
+const LOCAL_DIR = process.env.EPOCH_COSMETICS_DIR || join(import.meta.dirname, '..', 'cosmetic-source', 'assets', 'epoch')
 const MIME = {
   '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
@@ -134,7 +134,6 @@ const slug = (value) =>
 
 const cleanName = (name) =>
   String(name || '')
-    .replace(/millida/gi, 'Epoch')
     .replace(/\s+/g, ' ')
     .trim()
 

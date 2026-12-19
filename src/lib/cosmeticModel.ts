@@ -259,7 +259,7 @@ export function buildCosmetic(
     let root = roots.get(anchor)
     if (!root) {
       root = new Group()
-      root.name = 'millida-cosmetic'
+      root.name = 'epoch-cosmetic'
       
       root.scale.set(1, -1, -1)
       root.position.y = anchorShift(anchor)

@@ -1027,7 +1027,7 @@ export class ParticleShow {
     this.texture.colorSpace = SRGBColorSpace
     if (!this.usable) return
     this.buildRig(geometry)
-    this.entity.name = 'millida-particles'
+    this.entity.name = 'epoch-particles'
     this.entity.position.y = -FEET_BELOW_NECK
     this.entity.scale.setScalar(PIXELS_PER_BLOCK)
     for (const def of this.defs.values()) {
@@ -1071,7 +1071,7 @@ export class ParticleShow {
       let root = roots.get(anchor)
       if (!root) {
         root = new Group()
-        root.name = 'millida-particle-rig'
+        root.name = 'epoch-particle-rig'
         root.scale.set(1, -1, -1)
         root.position.y = anchorShift(anchor)
         roots.set(anchor, root)

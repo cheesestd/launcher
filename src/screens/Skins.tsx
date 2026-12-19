@@ -88,7 +88,19 @@ interface CapePreset {
 }
 
 const CAPE_PRESETS: CapePreset[] = [
-  { id: 'millida', name: 'Плащ лаунчера', url: '/capes/millida.png' },
+  { id: 'epoch', name: 'Плащ лаунчера', url: '/capes/epoch.png' },
+  { id: 'founder', name: 'Основатель', url: '/capes/founder.png' },
+  { id: 'bughunter', name: 'Охотник', url: '/capes/bughunter.png' },
+  { id: 'exterminator', name: 'Истребитель', url: '/capes/exterminator.png' },
+  { id: 'marathon', name: 'Марафонец', url: '/capes/marathon.png' },
+  { id: 'legend', name: 'Легенда', url: '/capes/legend.png' },
+  { id: 'favorite', name: 'Любимец', url: '/capes/favorite.png' },
+  { id: 'veteran', name: 'Ветеран', url: '/capes/veteran.png' },
+  { id: 'champion', name: 'Чемпион', url: '/capes/champion.png' },
+  { id: 'wanderer', name: 'Путник', url: '/capes/wanderer.png' },
+  { id: 'warden', name: 'Страж', url: '/capes/warden.png' },
+  { id: 'titan', name: 'Титан', url: '/capes/titan.png' },
+  { id: 'oneblock', name: 'OneBlock', url: '/capes/oneblock.png' },
 ]
 
 async function pngSha256(url: string): Promise<string> {
