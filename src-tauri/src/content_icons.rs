@@ -637,7 +637,9 @@ pub(crate) fn cached_icons(paths: &[PathBuf]) -> Option<Vec<String>> {
         return Some(Vec::new());
     }
     let cache = cache_lock();
-    let cache = cache.lock().ok()?;
+    let Ok(cache) = cache.try_lock() else {
+        return None;
+    };
     let now = now_secs();
     let mut out = Vec::with_capacity(paths.len());
     for path in paths {
