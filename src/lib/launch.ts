@@ -105,7 +105,7 @@ export async function discordPresence(status?: string, _server?: string | null):
   const label = build || ''
   const icon = pack && pack.icon && pack.icon.startsWith('https://') ? pack.icon : ''
   const details = playing ? (label ? `Playing · ${label}` : 'Playing Minecraft') : 'In launcher'
-  const state = playing ? '' : 'Epoch Launcher'
+  const state = ''
   return ipcDiscordPresence(details, state, playing, icon, label, '', '')
     .then((st) => (st && st.userId) || '')
     .catch(() => '')

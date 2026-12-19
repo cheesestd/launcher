@@ -179,7 +179,6 @@ fn worker(generation: u64, rx: Receiver<Job>) {
                 *lock(&LAST_TRY) = None;
                 let presence = Presence {
                     details: "In launcher".into(),
-                    state: "Epoch Launcher".into(),
                     ..Presence::default()
                 };
                 apply(&mut client, &mut since, &presence);
