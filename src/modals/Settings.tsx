@@ -156,7 +156,7 @@ export function Settings({ on }: { on: boolean }) {
   const [javas, setJavas] = useState<JavaRuntime[]>([])
   const [javaDef, setJavaDef] = useState<JavaInfo | null>(null)
   const [majors, setMajors] = useState<number[]>([8, 11, 17, 21])
-  const [javaWant, setJavaWant] = useState(21)
+  const [javaWant, setJavaWant] = useState(17)
   const [javaBusy, setJavaBusy] = useState(0)
   const [upd, setUpd] = useState(pendingUpdate)
   const [updBusy, setUpdBusy] = useState(false)

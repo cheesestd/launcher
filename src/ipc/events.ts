@@ -12,6 +12,7 @@ export interface LaunchProgress {
   stage: string
   pct: number
   msg: string
+  packPct?: number
 }
 
 export function listenLaunchProgress(handler: (p: LaunchProgress) => void): Promise<UnlistenFn | null> {

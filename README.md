@@ -9,7 +9,7 @@
 
 *English | Russian version: [README.ru.md](README.ru.md)*
 
-Epoch Launcher is a desktop Minecraft launcher for Windows 10/11 and macOS 11+ built with Tauri 2 (Rust) and React. It installs, updates and launches a single managed build — FTB Continuum 2 on Minecraft 1.21.1 with NeoForge — and keeps Java, game files and updates in one place.
+Epoch Launcher is a desktop Minecraft launcher for Windows 10/11 and macOS 11+ built with Tauri 2 (Rust) and React. It installs, updates and launches a single managed build — Epoch: Brass Horizon on Minecraft 1.20.1 with Forge — and keeps Java, game files and updates in one place.
 
 ## Install
 
@@ -34,7 +34,7 @@ The launcher updates itself and the build automatically. You can also verify or 
 - One ready-to-play build: mods, resource packs, configs and updates are downloaded from our CDN and checked by SHA-256.
 - Build page with five tabs: Content, Screenshots, Logs, Files and Options.
 - Mod and shader icons are found by file hash in Modrinth and CurseForge, with icons from local jars and zips as fallback.
-- Java 21 is downloaded automatically; the Java version, vendor (Temurin, Zulu, Semeru), path, memory and graphics card can be changed in Options.
+- Java 17 is downloaded automatically; the Java version, vendor (Temurin, Zulu, Semeru), path, memory and graphics card can be changed in Options.
 - Launch hooks for advanced users: wrapper, pre-launch and post-exit commands, environment variables.
 - Epoch account, Microsoft licence and offline nickname sign-in.
 

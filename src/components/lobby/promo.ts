@@ -10,9 +10,9 @@ export const PROMO_ROTATE_MS = 7_000
 
 export const DISCORD_INVITE = 'https://discord.gg/7BBZ42Fek'
 
-export const TELEGRAM_CHAT = 'https://t.me/siiam96'
+export const TELEGRAM_CHAT = 'https://t.me/epochmc'
 
-export const TELEGRAM_CHAT_EN = 'https://t.me/siiam96'
+export const TELEGRAM_CHAT_EN = 'https://t.me/epochmc'
 
 export const telegramChat = (ruContent: boolean) => (ruContent ? TELEGRAM_CHAT : TELEGRAM_CHAT_EN)
 

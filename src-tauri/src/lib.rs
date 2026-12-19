@@ -794,8 +794,13 @@ pub fn launch_version(
     let classpath = build_classpath(&root, &id, &version, &natives)?;
     progress("java", at_java, "Ищем Java…");
     let mut java = find_java(&root).ok_or_else(|| {
-        "Java не найдена. Установи Java 21 или задай JAVA_HOME / EPOCH_JAVA.".to_string()
+        "Java не найдена. Установи Java 17 или задай JAVA_HOME / EPOCH_JAVA.".to_string()
     })?;
+    if slot_key == pack::PACK_NAME {
+        if let Some(bin) = files::managed_java_for(install::JAVA_MAJOR, "temurin") {
+            java = bin;
+        }
+    }
     let settings = read_profile_settings(&slot_key);
     let mut java_pinned = false;
     if let Some(path) = settings
@@ -1068,7 +1073,7 @@ pub fn launch_version(
     }
     let mut child = command.spawn().map_err(|e| {
         format!(
-            "Не удалось запустить Java ({}): {e}\nПроверь, что Java 21 установлена.",
+            "Не удалось запустить Java ({}): {e}\nПроверь, что Java 17 установлена.",
             java.display()
         )
     })?;
@@ -1230,13 +1235,13 @@ fn list_profiles() -> Value {
         "name": pack::PACK_NAME,
         "version": install::MC_VERSION,
         "fabric": false,
-        "loader": "neoforge",
+        "loader": "forge",
         "icon": managed_icon,
         "pack": pack::PACK_ID,
-        "installed": installed.iter().any(|id| id == install::NEOFORGE_ID),
+        "installed": installed.iter().any(|id| id == install::FORGE_ID),
     })];
     for id in installed {
-        if id == install::NEOFORGE_ID {
+        if id == install::FORGE_ID || id == "neoforge-21.1.268" {
             continue;
         }
         let version = read_version_json(&root, &id).unwrap_or_else(|_| json!({}));
@@ -1835,7 +1840,11 @@ async fn allowed_extra() -> Vec<String> {
             }
         }
     }
-    let url = "https://cdn.cheesestd.xyz/packs/continuum2/allowed.json";
+    let url = format!(
+        "https://cdn.cheesestd.xyz/packs/{}/allowed.json",
+        pack::PACK_ID
+    );
+    let url = url.as_str();
     let client = match reqwest::Client::builder().timeout(Duration::from_secs(6)).build() { Ok(c) => c, Err(_) => return Vec::new() };
     let value = match client.get(url).send().await { Ok(r) if r.status().is_success() => r.json::<Value>().await.ok(), _ => None };
     let Some(value) = value else {
@@ -2749,7 +2758,7 @@ async fn launch_managed(
     fs::create_dir_all(&dir).map_err(|e| format!("Не создать {}: {e}", dir.display()))?;
     launch_version(
         Some(app),
-        install::NEOFORGE_ID,
+        install::FORGE_ID,
         nick,
         ram_mb,
         auth,
@@ -2833,6 +2842,11 @@ async fn pack_reinstall(app: AppHandle) -> Result<String, String> {
 #[tauri::command]
 fn pack_pause(on: bool) {
     pack::pause(on)
+}
+
+#[tauri::command]
+fn pack_delete_legacy() -> Result<(), String> {
+    pack::delete_legacy(&game_root())
 }
 
 #[tauri::command]
@@ -3266,6 +3280,7 @@ pub fn run() {
             pack_verify,
             pack_reinstall,
             pack_pause,
+            pack_delete_legacy,
             warm_launch,
             epoch_api
         ])

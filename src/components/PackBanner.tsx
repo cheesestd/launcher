@@ -1,5 +1,6 @@
 import { Icon } from './Icon'
 import { usePackInstall } from '../state/packInstall'
+import { uiConfirm } from '../state/confirm'
 import { useT } from '../i18n'
 
 export function PackBanner() {
@@ -10,20 +11,40 @@ export function PackBanner() {
   const error = usePackInstall((s) => s.error)
   const status = usePackInstall((s) => s.status)
   const update = usePackInstall((s) => s.update)
+  const removeOldAndUpdate = usePackInstall((s) => s.removeOldAndUpdate)
   const pause = usePackInstall((s) => s.pause)
   const resume = usePackInstall((s) => s.resume)
   const cancel = usePackInstall((s) => s.cancel)
 
   if (phase === 'idle' || phase === 'checking') return null
 
+  const legacy = !!status?.legacy
+  const legacyReady = phase === 'ready' && legacy
+  const legacyUpdate = legacyReady && !!status?.update
+
   const label =
     phase === 'error'
       ? t('Сборка: {error}', { error })
       : phase === 'ready'
-        ? t('Доступно обновление сборки {version}', { version: status?.version ?? '' })
+        ? legacyReady
+          ? legacyUpdate
+            ? t('Вышла новая сборка {version}', { version: status?.version ?? '' })
+            : t('Старая сборка ещё установлена')
+          : t('Доступно обновление сборки {version}', { version: status?.version ?? '' })
         : phase === 'paused'
           ? t('Загрузка сборки на паузе · {pct}%', { pct: Math.round(pct) })
           : msg || t('Обновляем сборку…')
+
+  const confirmLegacy = async () => {
+    const ok = await uiConfirm(
+      t('Удалить старую сборку и скачать {name} {version}? Миры, скриншоты и настройки старой сборки будут удалены безвозвратно.', {
+        name: 'Epoch: Brass Horizon',
+        version: status?.version ?? '',
+      }),
+      { title: t('Новая сборка'), confirmLabel: t('Удалить и скачать') },
+    )
+    if (ok) await removeOldAndUpdate()
+  }
 
   return (
     <div className="upd-banner" role="status">
@@ -51,10 +72,17 @@ export function PackBanner() {
         </>
       ) : null}
       {phase === 'ready' ? (
-        <button className="btn sm primary" onClick={() => void update()}>
-          <Icon id="i-download" />
-          {t('Обновить')}
-        </button>
+        legacyReady ? (
+          <button className="btn sm primary" onClick={() => void confirmLegacy()}>
+            <Icon id="i-download" />
+            {legacyUpdate ? t('Обновить') : t('Удалить старую')}
+          </button>
+        ) : (
+          <button className="btn sm primary" onClick={() => void update()}>
+            <Icon id="i-download" />
+            {t('Обновить')}
+          </button>
+        )
       ) : null}
       {phase === 'error' ? (
         <button className="btn sm primary" onClick={() => void update()}>

@@ -9,8 +9,9 @@ use tauri::AppHandle;
 
 use crate::install;
 
-pub const PACK_ID: &str = "continuum2";
-pub const PACK_NAME: &str = "FTB Continuum 2";
+pub const PACK_ID: &str = "brasshorizon";
+pub const PACK_NAME: &str = "Epoch: Brass Horizon";
+pub const LEGACY_PACK_ID: &str = "continuum2";
 const CDN: &str = "https://cdn.cheesestd.xyz/packs";
 const STATE_FILE: &str = ".epoch-pack.json";
 const PROTECTED: [&str; 5] = ["saves", "screenshots", "logs", "crash-reports", "backups"];
@@ -70,10 +71,29 @@ pub struct PackStatus {
     pub missing_files: u64,
     pub missing_bytes: u64,
     pub free_bytes: u64,
+    pub legacy: bool,
 }
 
 pub fn game_dir(root: &Path) -> PathBuf {
     root.join("packs").join(PACK_ID)
+}
+
+pub fn legacy_dir(root: &Path) -> PathBuf {
+    root.join("packs").join(LEGACY_PACK_ID)
+}
+
+pub fn legacy_present(root: &Path) -> bool {
+    legacy_dir(root).is_dir()
+}
+
+/// Удаляет папку прошлой сборки вместе с её мирами, скриншотами и настройками.
+pub fn delete_legacy(root: &Path) -> Result<(), String> {
+    let dir = legacy_dir(root);
+    if !dir.exists() {
+        return Ok(());
+    }
+    fs::remove_dir_all(&dir)
+        .map_err(|e| format!("Не удалось удалить старую сборку {}: {e}", dir.display()))
 }
 
 pub fn is_managed(name: &str) -> bool {
@@ -200,6 +220,7 @@ pub async fn check(root: &Path) -> Result<PackStatus, String> {
         missing_files: plan.queue.len() as u64,
         missing_bytes: plan.total_bytes,
         free_bytes: crate::files::free_bytes(&dir).unwrap_or(0),
+        legacy: legacy_present(root),
     })
 }
 
@@ -218,11 +239,12 @@ pub async fn verify(app: Option<&AppHandle>, root: &Path) -> Result<Vec<String>,
         index += 1;
         if index % 20 == 0 {
             let pct = 88 + (index * 10 / total).min(10) as u32;
-            install::say(
+            let pack_pct = (index * 100 / total).min(100) as u32;
+            install::say_pack(
                 app,
-                "pack",
                 pct.min(99),
                 &format!("Проверяем файлы: {index} из {total}"),
+                pack_pct.min(99),
             );
         }
         let dest = local_path(&dir, path);
@@ -235,7 +257,7 @@ pub async fn verify(app: Option<&AppHandle>, root: &Path) -> Result<Vec<String>,
             _ => broken.push(path.clone()),
         }
     }
-    install::say(app, "pack", 99, "Сверка файлов закончена");
+    install::say_pack(app, 99, "Сверка файлов закончена", 100);
     Ok(broken)
 }
 
@@ -255,7 +277,7 @@ fn wipe(dir: &Path) -> Result<(), String> {
 pub async fn reinstall(app: Option<&AppHandle>, root: &Path) -> Result<String, String> {
     let dir = game_dir(root);
     fs::create_dir_all(&dir).map_err(|e| format!("Не создать {}: {e}", dir.display()))?;
-    install::say(app, "pack", 88, "Готовим переустановку сборки…");
+    install::say_pack(app, 88, "Готовим переустановку сборки…", 0);
     wipe(&dir)?;
     sync(app, root).await
 }
@@ -267,7 +289,7 @@ async fn sync_inner(app: Option<&AppHandle>, root: &Path) -> Result<String, Stri
     control().0.store(false, Ordering::Relaxed);
     control().1.store(false, Ordering::Relaxed);
     let client = install::client()?;
-    install::say(app, "pack", 88, "Смотрим версию сборки…");
+    install::say_pack(app, 88, "Смотрим версию сборки…", 0);
 
     let plan = plan(&client, &dir).await?;
     let Plan {
@@ -301,11 +323,11 @@ async fn sync_inner(app: Option<&AppHandle>, root: &Path) -> Result<String, Stri
     let count = queue.len();
     let files_total = queue.len();
     if count > 0 {
-        install::say(
+        install::say_pack(
             app,
-            "pack",
             89,
             &format!("Обновляем сборку: {count} файлов, {} МБ…", total / 1_048_576),
+            0,
         );
         let queue = Arc::new(Mutex::new(queue.into_iter()));
         let error: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
@@ -381,9 +403,9 @@ async fn sync_inner(app: Option<&AppHandle>, root: &Path) -> Result<String, Stri
                     }
                     shown.store(at, Ordering::Relaxed);
                     let pct = 89 + ((total.max(1) as f64).min(at as f64) * 10.0 / total.max(1) as f64) as u32;
-                    install::say(
+                    let pack_pct = ((total.max(1) as f64).min(at as f64) * 100.0 / total.max(1) as f64) as u32;
+                    install::say_pack(
                         app.as_ref(),
-                        "pack",
                         pct.min(99),
                         &format!(
                             "Сборка: {} из {} файлов · {} из {} МБ",
@@ -392,6 +414,7 @@ async fn sync_inner(app: Option<&AppHandle>, root: &Path) -> Result<String, Stri
                             at / 1_048_576,
                             total / 1_048_576
                         ),
+                        pack_pct.min(99),
                     );
                 }
             }));
@@ -425,7 +448,7 @@ async fn sync_inner(app: Option<&AppHandle>, root: &Path) -> Result<String, Stri
     }
     final_state.files.retain(|path, _| wanted_set.contains(path));
     write_state(&dir, &final_state)?;
-    install::say(app, "pack", 99, &format!("Сборка {version} готова"));
+    install::say_pack(app, 99, &format!("Сборка {version} готова"), 100);
     Ok(version)
 }
 

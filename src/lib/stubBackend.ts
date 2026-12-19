@@ -29,7 +29,7 @@ const answers: Record<string, (args?: Args) => unknown> = {
   get_profile_settings: () => ({ ramMb: 4096, autoTune: true }),
   load_profile_settings: () => ({ ramMb: 4096, autoTune: true, cds: false }),
   active_installs: () => [],
-  default_java: () => ({ path: '', version: 'Java 21' }),
+  default_java: () => ({ path: '', version: 'Java 17' }),
   detect_java: () => [],
   java_majors: () => [8, 11, 17, 21],
   list_java_runtimes: () => [],

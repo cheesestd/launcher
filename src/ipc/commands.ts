@@ -1784,6 +1784,7 @@ export interface PackStatus {
   missing_files: number
   missing_bytes: number
   free_bytes: number
+  legacy: boolean
 }
 
 export interface PackInfo {
@@ -1802,6 +1803,7 @@ export const packVerify = () => invoke<{ broken: string[]; count: number }>('pac
 export const packReinstall = () => invoke<string>('pack_reinstall')
 export const packPause = (on: boolean) => invoke<void>('pack_pause', { on })
 export const packCancel = () => invoke<void>('cancel_launch')
+export const packDeleteLegacy = () => invoke<void>('pack_delete_legacy')
 export const listBuildFiles = (profile: string, path = '') =>
   invoke<BuildFile[]>('list_build_files', { profile, path })
 export const revealBuildFile = (profile: string, path: string) =>

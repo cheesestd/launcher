@@ -177,11 +177,11 @@ export const BUILD_NAME_MAX = 40
 export const GROUP_NAME_MAX = 24
 export const TOAST_TEXT_MAX = 220
 
-export const MANAGED_PACK_TITLE = 'Epoch: Continuum II'
+export const MANAGED_PACK_TITLE = 'Epoch: Brass Horizon'
 
 /** Название сборки задаётся самой сборкой: у управляемой своё имя, у остальных — имя профиля. */
 export const buildTitle = (p?: Profile | null): string =>
-  p?.pack === 'continuum2' ? MANAGED_PACK_TITLE : p?.name || MANAGED_PACK_TITLE
+  p?.pack === 'brasshorizon' ? MANAGED_PACK_TITLE : p?.name || MANAGED_PACK_TITLE
 
 
 

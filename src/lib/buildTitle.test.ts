@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { MANAGED_PACK_TITLE, buildTitle } from './format'
 
-const managed = { name: 'FTB Continuum 2', version: '1.21.1', fabric: false, loader: 'neoforge', pack: 'continuum2' }
+const managed = { name: 'Epoch: Brass Horizon', version: '1.20.1', fabric: false, loader: 'forge', pack: 'brasshorizon' }
 const custom = { name: 'Моя сборка', version: '1.20.1', fabric: false, loader: 'forge', pack: null }
 
 test('the managed pack shows its own title', () => {

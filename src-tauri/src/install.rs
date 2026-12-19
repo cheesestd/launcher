@@ -9,15 +9,16 @@ use std::sync::Arc;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter};
 
-pub const MC_VERSION: &str = "1.21.1";
-pub const NEOFORGE_VERSION: &str = "21.1.268";
-pub const NEOFORGE_ID: &str = "neoforge-21.1.268";
-pub const JAVA_MAJOR: u32 = 21;
+pub const MC_VERSION: &str = "1.20.1";
+pub const FORGE_VERSION: &str = "47.3.0";
+pub const FORGE_MAVEN_VERSION: &str = "1.20.1-47.3.0";
+pub const FORGE_ID: &str = "1.20.1-forge-47.3.0";
+pub const JAVA_MAJOR: u32 = 17;
 
 const MANIFEST_URL: &str = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
 const RESOURCES: &str = "https://resources.download.minecraft.net";
-const NEOFORGE_INSTALLER: &str =
-    "https://maven.neoforged.net/releases/net/neoforged/neoforge/21.1.268/neoforge-21.1.268-installer.jar";
+const FORGE_INSTALLER: &str =
+    "https://maven.minecraftforge.net/net/minecraftforge/forge/1.20.1-47.3.0/forge-1.20.1-47.3.0-installer.jar";
 
 const WORKERS: usize = 12;
 const ATTEMPTS: u32 = 3;
@@ -30,6 +31,19 @@ pub fn say(app: Option<&AppHandle>, stage: &str, pct: u32, msg: &str) {
     let _ = app.emit(
         "launch-progress",
         serde_json::json!({ "stage": stage, "pct": pct, "msg": msg }),
+    );
+}
+
+/// Прогресс сборки: `pct` — общая шкала запуска (88–99), `pack_pct` — честный
+/// процент именно скачивания/проверки файлов сборки (0–100) для баннера.
+pub fn say_pack(app: Option<&AppHandle>, pct: u32, msg: &str, pack_pct: u32) {
+    let Some(app) = app else {
+        println!("[pack] {pct}% ({pack_pct}%) {msg}");
+        return;
+    };
+    let _ = app.emit(
+        "launch-progress",
+        serde_json::json!({ "stage": "pack", "pct": pct, "msg": msg, "packPct": pack_pct }),
     );
 }
 
@@ -249,7 +263,7 @@ async fn ensure_java(app: Option<&AppHandle>) -> Result<PathBuf, String> {
     if let Some(found) = crate::files::managed_java(JAVA_MAJOR) {
         return Ok(found);
     }
-    say(app, "java", 4, "Скачиваем Java 21…");
+    say(app, "java", 4, "Скачиваем Java 17…");
     crate::files::download_java_runtime(JAVA_MAJOR).await?;
     crate::files::managed_java(JAVA_MAJOR)
         .filter(|java| java.is_file())
@@ -293,7 +307,7 @@ async fn version_json(
 
 async fn ensure_vanilla(app: Option<&AppHandle>, client: &reqwest::Client, root: &Path) -> Result<(), String> {
     let dir = root.join("versions").join(MC_VERSION);
-    say(app, "files", 6, "Проверяем Minecraft 1.21.1…");
+    say(app, "files", 6, "Проверяем Minecraft 1.20.1…");
     let version = version_json(app, client, root).await?;
 
     if let Some(client_file) = version.get("downloads").and_then(|d| d.get("client")) {
@@ -389,31 +403,9 @@ fn extract_modern_natives(root: &Path, version: &Value, out: &Path) -> Result<()
     Ok(())
 }
 
-fn has_patched_client(root: &Path) -> bool {
-    let base = root.join("libraries").join("net").join("minecraft").join("client");
-    let Ok(dirs) = fs::read_dir(&base) else {
-        return false;
-    };
-    for dir in dirs.flatten() {
-        let Ok(files) = fs::read_dir(dir.path()) else {
-            continue;
-        };
-        for file in files.flatten() {
-            if file
-                .file_name()
-                .to_string_lossy()
-                .ends_with("-srg.jar")
-            {
-                return true;
-            }
-        }
-    }
-    false
-}
-
-fn neoforge_installed(root: &Path) -> bool {
-    let dir = root.join("versions").join(NEOFORGE_ID);
-    let json_path = dir.join(format!("{NEOFORGE_ID}.json"));
+fn forge_installed(root: &Path) -> bool {
+    let dir = root.join("versions").join(FORGE_ID);
+    let json_path = dir.join(format!("{FORGE_ID}.json"));
     let Ok(text) = fs::read_to_string(&json_path) else {
         return false;
     };
@@ -443,39 +435,39 @@ fn neoforge_installed(root: &Path) -> bool {
     if checked == 0 {
         return false;
     }
-    // Эти два файла установщик кладёт сам, в списке libraries их нет.
+    // Патченный клиент и universal-jar установщик кладёт в maven-папку Forge,
+    // в списке libraries версии их нет.
     let maven = root
         .join("libraries")
         .join("net")
-        .join("neoforged")
-        .join("neoforge")
-        .join(NEOFORGE_VERSION);
+        .join("minecraftforge")
+        .join("forge")
+        .join(FORGE_MAVEN_VERSION);
     for name in [
-        format!("neoforge-{NEOFORGE_VERSION}-client.jar"),
-        format!("neoforge-{NEOFORGE_VERSION}-universal.jar"),
+        format!("forge-{FORGE_MAVEN_VERSION}-client.jar"),
+        format!("forge-{FORGE_MAVEN_VERSION}-universal.jar"),
     ] {
         if !maven.join(name).is_file() {
             return false;
         }
     }
-    // Без пропатченного клиента нет мода minecraft и сборка падает на старте.
-    has_patched_client(root)
+    true
 }
 
-async fn ensure_neoforge(
+async fn ensure_forge(
     app: Option<&AppHandle>,
     client: &reqwest::Client,
     root: &Path,
     java: &Path,
 ) -> Result<(), String> {
-    if neoforge_installed(root) {
+    if forge_installed(root) {
         return Ok(());
     }
-    say(app, "files", 80, "Скачиваем установщик NeoForge…");
+    say(app, "files", 80, "Скачиваем установщик Forge…");
     let installer = crate::data_dir()
         .join("tmp")
-        .join(format!("neoforge-{NEOFORGE_VERSION}-installer.jar"));
-    fetch(client, NEOFORGE_INSTALLER, &installer, None, None).await?;
+        .join(format!("forge-{FORGE_MAVEN_VERSION}-installer.jar"));
+    fetch(client, FORGE_INSTALLER, &installer, None, None).await?;
 
     let profiles = root.join("launcher_profiles.json");
     if !profiles.is_file() {
@@ -484,7 +476,7 @@ async fn ensure_neoforge(
         let _ = fs::write(&profiles, body);
     }
 
-    say(app, "files", 82, "Устанавливаем NeoForge 21.1.268…");
+    say(app, "files", 82, "Устанавливаем Forge 47.3.0…");
     let java = java.to_path_buf();
     let target = root.to_path_buf();
     let output = tauri::async_runtime::spawn_blocking(move || {
@@ -498,10 +490,10 @@ async fn ensure_neoforge(
             .output()
     })
     .await
-    .map_err(|e| format!("Установщик NeoForge не запустился: {e}"))?
-    .map_err(|e| format!("Установщик NeoForge не запустился: {e}"))?;
+    .map_err(|e| format!("Установщик Forge не запустился: {e}"))?
+    .map_err(|e| format!("Установщик Forge не запустился: {e}"))?;
 
-    if !output.status.success() || !neoforge_installed(root) {
+    if !output.status.success() || !forge_installed(root) {
         let tail: String = String::from_utf8_lossy(&output.stdout)
             .lines()
             .chain(String::from_utf8_lossy(&output.stderr).lines())
@@ -510,23 +502,23 @@ async fn ensure_neoforge(
             .collect::<Vec<_>>()
             .join("\n");
         return Err(format!(
-            "NeoForge не установился (код {}).\n{tail}",
+            "Forge не установился (код {}).\n{tail}",
             output.status.code().unwrap_or(-1)
         ));
     }    Ok(())
 }
 
-/// Ставит всё, что нужно для запуска пака: Java 21, ваниль 1.21.1 и NeoForge.
+/// Ставит всё, что нужно для запуска пака: Java 17, ваниль 1.20.1 и Forge.
 pub async fn ensure(app: Option<&AppHandle>, root: &Path) -> Result<PathBuf, String> {
     fs::create_dir_all(root).map_err(|e| format!("Не создать {}: {e}", root.display()))?;
     let java = ensure_java(app).await?;
     let client = client()?;
     ensure_vanilla(app, &client, root).await?;
-    ensure_neoforge(app, &client, root, &java).await?;
+    ensure_forge(app, &client, root, &java).await?;
     say(app, "pack", 88, "Проверяем сборку…");
 
-    let merged = crate::merged_version(root, NEOFORGE_ID, 0)?;
-    let natives = root.join("versions").join(NEOFORGE_ID).join("natives");
+    let merged = crate::merged_version(root, FORGE_ID, 0)?;
+    let natives = root.join("versions").join(FORGE_ID).join("natives");
     let have_natives = natives
         .read_dir()
         .map(|mut dir| dir.next().is_some())
@@ -535,12 +527,12 @@ pub async fn ensure(app: Option<&AppHandle>, root: &Path) -> Result<PathBuf, Str
         extract_modern_natives(root, &merged, &natives)?;
     }
 
-    // NeoForge игнорирует только jar с именем профиля (-DignoreList=client-extra,<id>.jar).
+    // Forge игнорирует только jar с именем профиля (-DignoreList=...,<id>.jar).
     // Без этой копии ванильный client.jar остаётся в модулях и дублирует пакет minecraft.
     let own_jar = root
         .join("versions")
-        .join(NEOFORGE_ID)
-        .join(format!("{NEOFORGE_ID}.jar"));
+        .join(FORGE_ID)
+        .join(format!("{FORGE_ID}.jar"));
     if !own_jar.is_file() {
         let vanilla = root
             .join("versions")
@@ -548,7 +540,7 @@ pub async fn ensure(app: Option<&AppHandle>, root: &Path) -> Result<PathBuf, Str
             .join(format!("{MC_VERSION}.jar"));
         if vanilla.is_file() {
             fs::copy(&vanilla, &own_jar)
-                .map_err(|e| format!("Не скопировать client.jar для NeoForge: {e}"))?;
+                .map_err(|e| format!("Не скопировать client.jar для Forge: {e}"))?;
         }
     }
     Ok(java)

@@ -3,6 +3,7 @@ import { hasTauri } from '../ipc/tauri'
 import type { UnlistenFn } from '../ipc/tauri'
 import {
   packCancel,
+  packDeleteLegacy,
   packPause,
   packReinstall,
   packStatus,
@@ -24,6 +25,7 @@ interface PackInstallState {
   broken: number | null
   check: (autoStart?: boolean) => Promise<void>
   update: () => Promise<void>
+  removeOldAndUpdate: () => Promise<void>
   pause: () => Promise<void>
   resume: () => Promise<void>
   cancel: () => Promise<void>
@@ -37,7 +39,8 @@ async function watch(onProgress: (pct: number, msg: string) => void) {
   if (unlisten) return
   unlisten = await listenLaunchProgress((p) => {
     if (p.stage !== 'pack' && p.stage !== 'done') return
-    onProgress(Number(p.pct) || 0, String(p.msg || ''))
+    const pct = p.packPct !== undefined ? Number(p.packPct) : Number(p.pct)
+    onProgress(Number.isFinite(pct) ? pct : 0, String(p.msg || ''))
   })
 }
 
@@ -59,10 +62,28 @@ export const usePackInstall = create<PackInstallState>((set, get) => ({
     set({ phase: 'checking', error: '' })
     try {
       const status = await packStatus()
-      set({ status, phase: status.update ? 'ready' : 'idle' })
-      if (autoStart && status.update) await get().update()
+      set({ status, phase: status.update || status.legacy ? 'ready' : 'idle' })
+      if (autoStart && status.update && !status.legacy) await get().update()
     } catch (e) {
       set({ phase: 'idle', error: tx(e) })
+    }
+  },
+
+  removeOldAndUpdate: async () => {
+    if (!hasTauri()) return
+    const prev = get().status
+    try {
+      await packDeleteLegacy()
+    } catch (e) {
+      set({ phase: 'error', error: tx(e) })
+      return
+    }
+    const next = prev ? { ...prev, legacy: false } : prev
+    set({ status: next })
+    if (!prev || prev.update) {
+      await get().update()
+    } else {
+      set({ phase: 'idle', pct: 0, msg: '' })
     }
   },
 
