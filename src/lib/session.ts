@@ -19,6 +19,7 @@ import { errorText } from './errorReport'
 import { t } from '../i18n'
 
 export interface EpochProfile {
+  id?: string
   nickname?: string
   avatarUrl?: string
 }
@@ -30,6 +31,7 @@ export async function loadEpochProfile(): Promise<EpochProfile | null> {
   try {
     const me = await api<EpochProfile>('/users/me')
     EPOCH_PROFILE = me
+    if (me.id) localStorage.setItem(EPOCH_USER_KEY, me.id)
     const { list, save } = useAccounts.getState()
     const i = list.findIndex((x) => x.kind === 'epoch' || x.kind === 'tg')
     if (i >= 0 && me.nickname) {
