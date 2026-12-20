@@ -231,8 +231,6 @@ export function safeArgs(args?: Record<string, unknown>): Record<string, string 
   return out
 }
 
-const JOB_REPORTED = 'job-backed install: its failure arrives as InstallFailed from the job progress event'
-const API_ANSWER = 'thin proxy to our API: it logs its own 5xx, a 4xx is its answer to the player'
 const PLAYER_INPUT = 'probes what the player typed or picked: a refusal is the answer shown to them'
 
 export const EXPECTED_BY_COMMAND: Record<string, { why: string; when?: RegExp }> = {
@@ -240,36 +238,10 @@ export const EXPECTED_BY_COMMAND: Record<string, { why: string; when?: RegExp }>
     why: 'transport of every API call and of this report: the API logs its own 5xx, unhandled rejections already arrive as "promise:"',
   },
   app_version: { why: 'read by the reporter itself; a failure would report itself in a loop' },
-  update_fallback_check: { why: 'updater.ts reports it as updater-fallback' },
-  update_fallback_stage: { why: 'updater.ts reports it as updater-fallback' },
-  update_fallback_run: { why: 'updater.ts reports it as updater-fallback' },
-  show_after_update: { why: 'updater.ts reports it as updater-show-after-update' },
-  install_catalog_pack: { why: JOB_REPORTED },
-  update_catalog_pack: { why: JOB_REPORTED },
-  install_content: { why: JOB_REPORTED },
-  install_mod: { why: JOB_REPORTED },
-  install_version: { why: JOB_REPORTED },
-  install_modpack: { why: JOB_REPORTED },
-  install_modpack_version: { why: JOB_REPORTED },
-  update_modpack: { why: JOB_REPORTED },
-  cf_install: { why: JOB_REPORTED },
-  cf_install_world: { why: JOB_REPORTED },
-  install_catalog_file: { why: JOB_REPORTED },
-  cf_install_modpack: { why: JOB_REPORTED },
-  install_dep_items: { why: JOB_REPORTED },
-  epoch_mod_install: { why: JOB_REPORTED },
-  migrate_profile: { why: JOB_REPORTED },
-  bedrock_install: { why: JOB_REPORTED },
-  epoch_packs: { why: API_ANSWER },
-  pack_buy_url: { why: API_ANSWER },
-  unshare_profile: { why: API_ANSWER },
-  ping_server: { why: 'an offline or unreachable server is the answer the server list shows' },
   mc_textures: { why: 'looks up an arbitrary nick: "no such player" is the answer' },
   head_avatar: { why: 'head of an arbitrary nick from an outside service; a miss falls back to the placeholder' },
   test_java: { why: PLAYER_INPUT },
   fetch_texture: { why: PLAYER_INPUT },
-  pack_preview: { why: PLAYER_INPUT },
-  redeem_pack_key: { why: PLAYER_INPUT },
   set_game_dir: { why: 'the folder the player picked is unreachable or read-only', when: /^(Папка недоступна|Нет прав на запись):/ },
 }
 

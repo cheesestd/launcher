@@ -4,7 +4,6 @@ import { clearCosmeticAssets } from './cosmeticsAssets'
 import { dropCosmeticToken } from './cosmeticsApi'
 import { EPOCH_USER_KEY, useAccounts } from '../state/accounts'
 import { syncAuth } from '../state/auth'
-import { refreshPlayStats } from '../state/playStats'
 import { refreshProfiles } from '../state/profiles'
 import { refreshGameNick } from '../state/gameNick'
 import { showToast, useUi } from '../state/ui'
@@ -53,7 +52,6 @@ export function enterApp(again = false) {
   syncAuth()
   void refreshProfiles()
   void loadEpochProfile()
-  void refreshPlayStats()
   void refreshGameNick()
   if (!again) void maybeStartOnboarding()
   

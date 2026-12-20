@@ -5,17 +5,14 @@ import { BuildCard } from '../components/BuildCard'
 import { MusicControls } from '../components/MusicPop'
 import { useHeroWallpaper } from '../components/HeroWallpaper'
 import { LOADER_NAME } from '../lib/format'
-import { VIDEOS } from '../lib/wallpaper'
+import { VIDEOS, stillOf } from '../lib/wallpaper'
 import { hasTauri } from '../ipc/tauri'
-import { convertFileSrc, pickWallpaper } from '../ipc/commands'
 import { useProfiles } from '../state/profiles'
 import { useWallpaper } from '../state/wallpaper'
 import { useMusic } from '../state/music'
-import { showToast } from '../state/ui'
-import { usePlayStats } from '../state/playStats'
 import { realLaunch, startPrelaunch } from '../lib/launch'
 import { stopRunningGame, useGame } from '../state/game'
-import { tx, useT } from '../i18n'
+import { useT } from '../i18n'
 
 
 export function ClassicHome({ on }: { on: boolean }) {
@@ -25,10 +22,9 @@ export function ClassicHome({ on }: { on: boolean }) {
   const wp = useWallpaper()
   const hero = useHeroWallpaper(on)
   const setMusicOpen = useMusic((s) => s.setOpen)
-  const playStats = usePlayStats((s) => s.stats)
   const running = useGame((s) => s.list)
   const gameStopping = useGame((s) => s.stopping)
-  const hoursOf = (name: string) => playStats.builds.find((b) => b.key === name) || null
+  const still = stillOf(wp.wpCur)
 
   useEffect(() => {
     if (!wp.popOpen) return
@@ -95,20 +91,13 @@ export function ClassicHome({ on }: { on: boolean }) {
         <div className="hero-live" id="heroLive" ref={hero.wrapRef} onMouseMove={hero.onMouseMove} onMouseLeave={hero.onMouseLeave}>
           <img
             id="wpPoster"
-            className={hero.posterReady || !hero.posterSrc ? 'ready' : undefined}
+            className={still || hero.posterReady ? 'ready' : undefined}
             alt=""
-            src={hero.posterSrc || '/bg/bg1.jpg'}
+            src={still ? still.src : hero.posterSrc || '/bg/bg1.jpg'}
             style={fill}
           />
           <video id="wpVideo" ref={hero.videoRef} className={hero.videoReady ? 'ready' : undefined} muted loop playsInline preload="auto" style={fill}></video>
           <canvas id="wpCanvas" ref={hero.canvasRef} className={hero.canvasReady ? 'ready' : undefined}></canvas>
-          {wp.wpCur === 'custom' && wp.custom ? (
-            wp.custom.kind === 'video' ? (
-              <video key={wp.custom.path} className="ready" src={convertFileSrc(wp.custom.path)} muted loop playsInline autoPlay={wp.wpAnimOn} style={{ ...fill, zIndex: 1 }} />
-            ) : (
-              <img key={wp.custom.path} className="ready" alt="" src={convertFileSrc(wp.custom.path)} style={{ ...fill, zIndex: 1 }} />
-            )
-          ) : null}
           <div className="hero-scrim"></div>
 
           <div className="hero-overlay">
@@ -157,56 +146,6 @@ export function ClassicHome({ on }: { on: boolean }) {
               </div>
             ))}
           </div>
-          {wp.gallery.length ? <div className="cap">{t('Мои фоны')}</div> : null}
-          <div className="wp-grid">
-            {wp.gallery.map((c) => (
-              <div
-                key={c.path}
-                className={'wp-item' + (wp.wpCur === 'custom' && wp.custom && wp.custom.path === c.path ? ' on' : '')}
-                title={c.name || t('Свой фон')}
-                onClick={() => wp.setCustom(c)}
-              >
-                {c.kind === 'video' ? (
-                  <span className="wp-item-ph">
-                    <Icon id="i-play" />
-                  </span>
-                ) : (
-                  <img src={convertFileSrc(c.path)} alt="" style={fill} />
-                )}
-                <span>{c.name || t('Свой фон')}</span>
-                <button
-                  className="wp-item-del"
-                  title={t('Удалить фон')}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    wp.removeCustom(c.path)
-                  }}
-                >
-                  <Icon id="i-trash" />
-                </button>
-              </div>
-            ))}
-            <div
-              className="wp-item wp-item-add"
-              title={t('Загрузить свой фон')}
-              onClick={() => {
-                if (!hasTauri()) {
-                  showToast(t('Загрузка своего фона доступна в приложении'), 'error')
-                  return
-                }
-                void pickWallpaper()
-                  .then((w) => {
-                    if (w) wp.addCustom({ kind: w.kind, path: w.path, name: w.name })
-                  })
-                  .catch((e) => showToast(t('Не удалось загрузить фон: {error}', { error: tx(e) }), 'error'))
-              }}
-            >
-              <span className="wp-item-ph">
-                <Icon id="i-upload" />
-              </span>
-              <span>{t('Загрузить')}</span>
-            </div>
-          </div>
           <div className="wp-row">
             <span className="lab">{t('Анимация')}</span>
             <span
@@ -228,7 +167,7 @@ export function ClassicHome({ on }: { on: boolean }) {
           </div>
           <div className="build-grid" id="buildGrid">
             {byRecent.map((p) => (
-              <BuildCard key={p.name} p={p} hours={hoursOf(p.name)} />
+              <BuildCard key={p.name} p={p} />
             ))}
           </div>
         </>

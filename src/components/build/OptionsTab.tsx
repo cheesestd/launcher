@@ -181,13 +181,20 @@ export function OptionsTab({ profile, onIcon }: { profile: string; onIcon?: (ico
 
   const saveOpts = () => {
     if (!hasTauri() || !profile) return
-    const numeric = /^\d{1,3}$/.test(java.trim())
+    const raw = java.trim()
+    const numeric = /^\d{1,3}$/.test(raw)
+    const path = numeric ? '' : raw
     void saveProfileSettings(profile, {
       jvmArgs: jvm || '',
       width: +width || 0,
       height: +height || 0,
-      javaPath: numeric ? '' : java.trim(),
-    }).catch((e) => showToast(tx(e), 'error'))
+      javaPath: path,
+      ...(path ? { javaMajor: 0 } : {}),
+    })
+      .then(() => {
+        if (path) setJavaMajor(0)
+      })
+      .catch((e) => showToast(tx(e), 'error'))
   }
 
   const pinJavaMajor = (major: number) => {

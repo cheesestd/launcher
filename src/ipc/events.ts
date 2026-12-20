@@ -249,7 +249,3 @@ export function listenGameCrash(handler: (info: CrashInfo) => void): Promise<Unl
   return on<CrashInfo>('game-crash', handler)
 }
 
-export function listenRealtimeRelay(handler: (payload: unknown) => void): Promise<UnlistenFn | null> {
-  return on<unknown>('realtime-relay', handler)
-}
-

@@ -28,7 +28,7 @@ describe('13-lite.css: загрузчики', () => {
   it('в лёгком режиме и в «меньше движения» список один и тот же', () => {
     expect(lists.length).toBe(2)
     expect(lists[0]).toEqual(lists[1]!)
-    expect(lists[0]!.length).toBeGreaterThan(15)
+    expect(lists[0]!.length).toBeGreaterThan(10)
   })
 
   it('каждый класс из списка ещё существует в стилях', () => {

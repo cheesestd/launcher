@@ -43,6 +43,25 @@ pub fn free_bytes(dir: &Path) -> Option<u64> {
             return Some(free);
         }
     }
+    #[cfg(unix)]
+    {
+        let output = crate::hidden_command("df")
+            .arg("-kP")
+            .arg(&probe)
+            .output()
+            .ok()?;
+        if output.status.success() {
+            let text = String::from_utf8_lossy(&output.stdout);
+            if let Some(line) = text.lines().rev().find(|line| !line.trim().is_empty()) {
+                let fields: Vec<&str> = line.split_whitespace().collect();
+                if fields.len() >= 4 {
+                    if let Ok(kb) = fields[3].parse::<u64>() {
+                        return Some(kb.saturating_mul(1024));
+                    }
+                }
+            }
+        }
+    }
     let _ = probe;
     None
 }
@@ -884,7 +903,11 @@ pub fn list_java_runtimes() -> Value {
                 continue;
             }
             let name = e.file_name().to_string_lossy().to_string();
-            let Some(major) = name.split('~').next().and_then(|n| n.parse::<u32>().ok()) else {
+            let Some(major) = name
+                .split(['~', '-'])
+                .next()
+                .and_then(|n| n.parse::<u32>().ok())
+            else {
                 continue;
             };
             let size = dir_size(&path);
@@ -1129,6 +1152,7 @@ fn java_target() -> Result<(&'static str, &'static str), String> {
 
 /// Скачивает архив по ссылке, распаковывает и кладёт рантайм в data/java/<folder>.
 async fn install_java_archive(url: &str, major: u32, folder: &str) -> Result<String, String> {
+    crate::install::ensure_not_cancelled()?;
     let response = reqwest::get(url)
         .await
         .map_err(|e| format!("Не удалось скачать Java: {e}"))?;
@@ -1139,6 +1163,7 @@ async fn install_java_archive(url: &str, major: u32, folder: &str) -> Result<Str
         .bytes()
         .await
         .map_err(|e| format!("Не удалось прочитать Java: {e}"))?;
+    crate::install::ensure_not_cancelled()?;
 
     let tmp = data_dir().join("tmp");
     fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
@@ -1248,6 +1273,7 @@ pub(crate) async fn install_java_vendor(major: u32, vendor: &str) -> Result<Stri
     if let Some(bin) = managed_java_for(major, vendor) {
         return Ok(java_version(&bin).unwrap_or_else(|| format!("Java {major}")));
     }
+    crate::install::ensure_not_cancelled()?;
     let (os, arch) = java_target()?;
     // Adoptium и AdoptOpenJDK (Semeru) в пути называют macOS просто `mac`,
     // а Azul Metadata API — `macos` (принимает и `mac`).

@@ -23,6 +23,7 @@ mod music;
 #[cfg(windows)]
 mod oauth_window;
 pub mod pack;
+mod picture;
 mod secrets;
 mod skins;
 
@@ -765,6 +766,7 @@ pub async fn launch_version(
     world: Option<&str>,
     label: Option<&str>,
 ) -> Result<String, String> {
+    install::ensure_not_cancelled()?;
     let root = game_root();
     let id = resolve_version_id(&root, requested)?;
     // Имя, под которым сборка живёт в интерфейсе: по нему приходят game-exit и game-window.
@@ -1065,6 +1067,7 @@ pub async fn launch_version(
         progress("prepare", at_launch, "Команда перед запуском…");
         run_pre_launch(&hooks, &game_dir, &slot_key)?;
     }
+    install::ensure_not_cancelled()?;
     let mut command = match split_command(&hooks.wrapper).split_first() {
         Some((program, args)) => {
             let mut cmd = Command::new(program);
@@ -1302,25 +1305,6 @@ fn protected_builds() -> Value {
 }
 
 
-
-#[tauri::command]
-fn get_play_stats() -> Value {
-    json!({
-        "total_seconds": 0,
-        "sessions": 0,
-        "builds": [],
-        "servers": [],
-        "last_build": "",
-        "last_server": "",
-        "last_server_name": "",
-        "last_at": 0
-    })
-}
-
-#[tauri::command]
-fn get_playtime(_profile: String) -> u64 {
-    0
-}
 
 fn profile_settings_path(name: &str) -> PathBuf {
     let safe: String = name
@@ -2231,11 +2215,27 @@ pub(crate) fn open_native(target: &Path, reveal: bool) -> Result<(), String> {
     Ok(())
 }
 
+fn log_file_path(profile: &str, name: &str) -> Result<PathBuf, String> {
+    let (dir, _) = content_dir(profile, "mod").unwrap_or((game_root(), "mods"));
+    let base = dir.parent().map(|p| p.join("logs")).unwrap_or_default();
+    let clean = name.trim();
+    if clean.is_empty()
+        || clean == "."
+        || clean == ".."
+        || clean.contains("..")
+        || clean.contains('/')
+        || clean.contains('\\')
+        || clean.contains('\0')
+        || clean.contains(':')
+    {
+        return Err("Некорректное имя лога".into());
+    }
+    Ok(base.join(clean))
+}
+
 #[tauri::command]
 async fn share_log(profile: String, name: String) -> Result<String, String> {
-    let (dir, _) = content_dir(&profile, "mod").unwrap_or((game_root(), "mods"));
-    let base = dir.parent().map(|p| p.join("logs")).unwrap_or_default();
-    let file = base.join(name.trim_matches(['/', '\\']));
+    let file = log_file_path(&profile, &name)?;
     let meta = fs::metadata(&file).map_err(|e| format!("Лог не найден: {e}"))?;
     if meta.len() > 2 * 1024 * 1024 {
         return Err("Лог больше 2 МБ".into());
@@ -2316,9 +2316,7 @@ fn list_logs(profile: String) -> Value {
 
 #[tauri::command]
 fn read_log(profile: String, name: String) -> Result<String, String> {
-    let (dir, _) = content_dir(&profile, "mod").unwrap_or((game_root(), "mods"));
-    let base = dir.parent().map(|p| p.join("logs")).unwrap_or_default();
-    let file = base.join(name.trim_matches(['/', '\\']));
+    let file = log_file_path(&profile, &name)?;
     let meta = fs::metadata(&file).map_err(|e| format!("Лог не найден: {e}"))?;
     if meta.len() > 4 * 1024 * 1024 {
         return Err("Лог слишком большой (больше 4 МБ)".into());
@@ -2339,11 +2337,6 @@ fn active_installs() -> Value {
 #[tauri::command]
 fn tray_available() -> bool {
     true
-}
-
-#[tauri::command]
-fn autostart_state() -> bool {
-    false
 }
 
 #[cfg(windows)]
@@ -2508,9 +2501,6 @@ fn set_ui_texts(_texts: Value) -> u64 {
 
 #[tauri::command]
 fn set_webview_low_memory(_on: bool) {}
-
-#[tauri::command]
-fn remember_beat(_path: String, _body: Option<Value>) {}
 
 #[tauri::command]
 fn set_game_telemetry(_on: bool) {}
@@ -2758,6 +2748,7 @@ fn stop_game(profile: Option<String>) -> Result<(), String> {
 
 #[tauri::command]
 fn cancel_launch() -> Result<(), String> {
+    install::cancel();
     pack::cancel();
     Ok(())
 }
@@ -2833,9 +2824,13 @@ async fn launch_managed(
     server: Option<&str>,
     world: Option<&str>,
 ) -> Result<String, String> {
+    install::reset_cancel();
+    pack::reset_cancel();
     let root = game_root();
     install::ensure(Some(app), &root).await?;
+    install::ensure_not_cancelled()?;
     pack::sync(Some(app), &root).await?;
+    install::ensure_not_cancelled()?;
     let dir = pack::game_dir(&root);
     fs::create_dir_all(&dir).map_err(|e| format!("Не создать {}: {e}", dir.display()))?;
     launch_version(
@@ -2864,6 +2859,8 @@ async fn launch_profile(
     if pack::is_managed(&profile) {
         return launch_managed(&app, &nick, ram_mb, &auth, None, None).await;
     }
+    install::reset_cancel();
+    pack::reset_cancel();
     launch_version(
         Some(&app),
         &profile,
@@ -2909,6 +2906,7 @@ async fn pack_status() -> Result<pack::PackStatus, String> {
 
 #[tauri::command]
 async fn pack_update(app: AppHandle) -> Result<String, String> {
+    pack::reset_cancel();
     pack::sync(Some(&app), &game_root()).await
 }
 
@@ -2920,6 +2918,7 @@ async fn pack_verify(app: AppHandle) -> Result<Value, String> {
 
 #[tauri::command]
 async fn pack_reinstall(app: AppHandle) -> Result<String, String> {
+    pack::reset_cancel();
     pack::reinstall(Some(&app), &game_root()).await
 }
 
@@ -2961,6 +2960,8 @@ async fn launch_game(
     auth: Value,
     _prep_ms: Option<u64>,
 ) -> Result<String, String> {
+    install::reset_cancel();
+    pack::reset_cancel();
     launch_version(
         Some(&app),
         &version,
@@ -3139,7 +3140,7 @@ async fn epoch_login_poll(device_code: String) -> Result<Value, String> {
     if !status.is_success() {
         return Err(format!("http {}", status.as_u16()));
     }
-    let value: Value = response
+    let mut value: Value = response
         .json()
         .await
         .map_err(|e| format!("сервер вернул не JSON ({e})"))?;
@@ -3149,6 +3150,9 @@ async fn epoch_login_poll(device_code: String) -> Result<Value, String> {
                 secrets::set_many(vec![("epoch:token".to_string(), token.to_string())])?;
             }
         }
+    }
+    if let Some(object) = value.as_object_mut() {
+        object.remove("token");
     }
     Ok(value)
 }
@@ -3164,8 +3168,12 @@ async fn epoch_api(
 ) -> Result<Value, String> {
     let method = reqwest::Method::from_bytes(method.to_uppercase().as_bytes())
         .map_err(|_| "неверный HTTP-метод".to_string())?;
+    let clean_path = path.trim();
+    if !clean_path.starts_with('/') || clean_path.starts_with("//") || clean_path.contains('\\') {
+        return Err("Некорректный путь API".into());
+    }
     let mut request = api_client()
-        .request(method, api_url(&path))
+        .request(method, api_url(clean_path))
         .header("Accept", "application/json");
 
     if let Some(token) = secrets::get("epoch:token") {
@@ -3201,6 +3209,66 @@ async fn epoch_api(
     }
     Ok(serde_json::from_slice(&bytes)
         .unwrap_or_else(|_| Value::String(String::from_utf8_lossy(&bytes).to_string())))
+}
+
+#[derive(Clone, serde::Serialize)]
+struct CliAction {
+    action: &'static str,
+    build: Option<String>,
+}
+
+fn cli_action_from_args() -> Option<CliAction> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut action: Option<&'static str> = None;
+    let mut build: Option<String> = None;
+    for arg in &args {
+        if arg == "--clean" || arg == "clean" {
+            action = Some("clean");
+        } else if arg == "--launch" || arg == "launch" {
+            action = Some("launch");
+        } else if let Some(value) = arg.strip_prefix("--build=") {
+            if !value.trim().is_empty() {
+                build = Some(value.trim().to_string());
+            }
+        }
+    }
+    let action = action?;
+    if action == "launch" && build.is_none() {
+        build = Some(pack::PACK_NAME.to_string());
+    }
+    Some(CliAction { action, build })
+}
+
+#[tauri::command]
+fn take_cli_action() -> Option<CliAction> {
+    static ONCE: OnceLock<Option<CliAction>> = OnceLock::new();
+    ONCE.get_or_init(cli_action_from_args).clone()
+}
+
+#[tauri::command]
+fn is_flatpak() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        std::path::Path::new("/.flatpak-info").exists() || std::env::var_os("FLATPAK_ID").is_some()
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        false
+    }
+}
+
+#[tauri::command]
+fn skin_diagnose(nick: String, _online: bool, _kind: String) -> Value {
+    json!({
+        "nick": nick,
+        "verdict": "ok",
+        "text": "Скин выдаётся аккаунтом при входе в игру",
+        "fix": Value::Null,
+        "server": Value::Null,
+        "session": Value::Null,
+        "owned": Value::Null,
+        "builds": [],
+    })
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -3256,8 +3324,6 @@ pub fn run() {
             get_profile_groups,
             protected_builds,
             list_content,
-            get_play_stats,
-            get_playtime,
             load_profile_settings,
             save_profile_settings,
             set_profile_ram,
@@ -3293,8 +3359,12 @@ pub fn run() {
             fps_boost_state,
             active_installs,
             tray_available,
-            autostart_state,
             device_specs,
+            is_flatpak,
+            skin_diagnose,
+            take_cli_action,
+            picture::copy_picture,
+            picture::save_picture_as,
             disk_kind,
             take_webview_failure,
             read_crashes,
@@ -3311,7 +3381,6 @@ pub fn run() {
             ui_text_keys,
             set_ui_texts,
             set_webview_low_memory,
-            remember_beat,
             set_game_telemetry,
             music_tracks,
             open_music_folder,

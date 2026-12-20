@@ -15,8 +15,6 @@ import { flushTelemetry, track, trackFailure } from '../lib/telemetry'
 import { markEpochEver, epochEver } from './onboarding'
 import { firstRunState, gameStepDue, hasGameAccount, startGameStep } from './firstRun'
 import { apiErrorText, isTransientApiError } from '../lib/apiError'
-import { loginPollDelayMs, pokeGate, readLoginChannel } from '../lib/realtimePace'
-import { watchLoginChannel, type LoginWatch } from '../lib/loginRealtime'
 const checkOfflineEntry = () => import('../lib/offlineEntry').then((m) => m.checkOfflineEntry())
 import { t, useI18n } from '../i18n'
 
@@ -71,7 +69,6 @@ const openUrlAnywhere = (url: string) => {
 }
 
 let pollTimer: ReturnType<typeof setTimeout> | null = null
-let loginWatch: LoginWatch | null = null
 let loginFlow = 0
 
 
@@ -97,8 +94,6 @@ function resetLogin(hint?: string, dropCode = false) {
   if (pollTimer) clearTimeout(pollTimer)
   pollTimer = null
   loginFlow += 1
-  loginWatch?.stop()
-  loginWatch = null
   useLogin.getState().set({
     webBusy: false,
     webLabel: idleLabel(),
@@ -214,20 +209,10 @@ export async function startWebLogin(reopen = false, register = false) {
 
   const deadline = issued ? issued.deadline : Date.now() + Math.max(60, init.expiresInSec) * 1000
   const intervalMs = Math.max(2, init.intervalSec || 3) * 1000
-  let polling = false
   const schedule = () => {
     if (pollTimer) clearTimeout(pollTimer)
-    pollTimer = setTimeout(() => void poll(), loginPollDelayMs(!!loginWatch?.subscribed(), intervalMs))
+    pollTimer = setTimeout(() => void poll(), intervalMs)
   }
-  
-  const gate = pokeGate(
-    () => polling,
-    () => {
-      if (flow !== loginFlow) return
-      if (pollTimer) clearTimeout(pollTimer)
-      void poll()
-    },
-  )
 
   const poll = async () => {
     if (Date.now() > deadline) {
@@ -235,14 +220,12 @@ export async function startWebLogin(reopen = false, register = false) {
       return
     }
     let r
-    polling = true
     try {
       r = await epochLoginPoll(init.deviceCode)
     } catch (e) {
-      polling = false
       if (flow !== loginFlow) return
       if (isTransientApiError(e)) {
-        pollTimer = setTimeout(() => void poll(), intervalMs)
+        schedule()
         return
       }
       const reason = apiErrorText(e, t('Не удалось сохранить вход'))
@@ -276,16 +259,6 @@ export async function startWebLogin(reopen = false, register = false) {
     }
     if (r.status === 'expired') {
       resetLogin(t('Код устарел — нажми «Войти» ещё раз.'), true)
-      return
-    }
-    polling = false
-    const channel = readLoginChannel(r.channel)
-    if (channel && !loginWatch)
-      loginWatch = watchLoginChannel(channel, gate.poke, () => {
-        if (flow === loginFlow && !polling) schedule()
-      })
-    if (gate.take()) {
-      void poll()
       return
     }
     schedule()

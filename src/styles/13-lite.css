@@ -35,22 +35,8 @@ html.m-lite :is(
   .cosmetic-wait,
   .stage-spin,
   .cape-load,
-  .mr-loadbar.on::after,
   .mr-spin::before,
-  .skel-text,
-  .btn.skel-btn,
-  .ch-tile-load,
-  .fr-skel-ava,
-  .fr-skel-line,
-  .mm-dot,
-  .ml-panel .mpc-busy::before,
-  .ml-panel .mpc-skel-row i,
-  .milli-dots rect,
-  .ml-typing i,
-  
-  .pab-spin,
-  .rv2-pips.wait > i,
-  .bs-spin
+  .ch-tile-load
 ) {
   animation-iteration-count: infinite !important;
 }
@@ -74,22 +60,8 @@ html.m-lite :is(
     .cosmetic-wait,
     .stage-spin,
     .cape-load,
-    .mr-loadbar.on::after,
     .mr-spin::before,
-    .skel-text,
-    .btn.skel-btn,
-    .ch-tile-load,
-    .fr-skel-ava,
-    .fr-skel-line,
-    .mm-dot,
-    .ml-panel .mpc-busy::before,
-    .ml-panel .mpc-skel-row i,
-    .milli-dots rect,
-    .ml-typing i,
-    
-    .pab-spin,
-    .rv2-pips.wait > i,
-    .bs-spin
+    .ch-tile-load
   ) {
     animation-iteration-count: infinite !important;
   }

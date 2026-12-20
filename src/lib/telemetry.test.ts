@@ -36,12 +36,10 @@ let disk: string | null = null
 const prefWrites: Array<[string, string]> = []
 
 let diskPrefs: Record<string, string> = {}
-const remembered: Array<[string, unknown]> = []
 const forgets: unknown[] = []
 let forgetFails = false
 let sendFails = false
 
-let socketAnswer: 'sent' | 'same' | 'http' | 'throw' = 'http'
 const httpBeats: unknown[] = []
 
 mock.module('../ipc/tauri', () => ({ hasTauri: () => true }))
@@ -51,11 +49,6 @@ mock.module('../ipc/commands', () => ({
   uiPrefs: async () => diskPrefs,
   setUiPref: async (k: string, v: string) => void prefWrites.push([k, v]),
   rememberInstallId: async () => {},
-  rememberBeat: async (path: string, body: unknown) => void remembered.push([path, body]),
-  realtimeBeat: async () => {
-    if (socketAnswer === 'throw') throw new Error('core without the command')
-    return socketAnswer
-  },
   deviceSpecs: async () => ({ os: 'windows', os_version: '11', arch: 'x86_64' }),
   diskKind: async () => {
     if (disk === null) throw new Error('no core')
@@ -244,44 +237,13 @@ describe('очередь телеметрии', () => {
     T.setTelemetryEnabled(true)
   })
 
-  test('ядро получает стук онлайна и после недавнего стука, иначе вошедший лаунчер без окна пропадёт из счётчика', async () => {
-    remembered.length = 0
-    await T.liveBeatPayload('playing', {}, true)
-    await T.rememberLiveBeat('playing', { build: 'b', mc: '1.21.1', server: 'mc.example' })
-    expect(remembered).toHaveLength(1)
-    expect(remembered[0]![0]).toBe('/launcher/heartbeat')
-    expect(remembered[0]![1]).toMatchObject({ status: 'playing', build: 'b', mc: '1.21.1', server: 'mc.example' })
-    expect((remembered[0]![1] as { installId?: string }).installId).toBeTruthy()
-  })
-
-  test('выключенная телеметрия не передаёт ядру стук онлайна', async () => {
-    remembered.length = 0
-    T.setTelemetryEnabled(false)
-    await T.rememberLiveBeat('idle', {})
-    expect(remembered).toHaveLength(0)
-    T.setTelemetryEnabled(true)
-  })
-
-  test('a server or core without socket beats gets the HTTP beat exactly as before', async () => {
-    for (const answer of ['http', 'throw'] as const) {
-      socketAnswer = answer
-      httpBeats.length = 0
-      await T.liveBeat('idle', {}, true)
-      expect(httpBeats, answer).toHaveLength(1)
-    }
-    socketAnswer = 'http'
-  })
-
-  test('a socket that carries the state leaves no HTTP beat, and the core still remembers the body', async () => {
-    for (const answer of ['sent', 'same'] as const) {
-      socketAnswer = answer
-      httpBeats.length = 0
-      remembered.length = 0
-      await T.liveBeat('playing', { build: 'b' }, true)
-      expect(httpBeats, answer).toHaveLength(0)
-      expect(remembered[0]?.[1], answer).toMatchObject({ status: 'playing', build: 'b' })
-    }
-    socketAnswer = 'http'
+  test('живой стук уходит в ядро по HTTP', async () => {
+    httpBeats.length = 0
+    await T.liveBeat('idle', {}, true)
+    expect(httpBeats).toHaveLength(1)
+    httpBeats.length = 0
+    await T.liveBeat('playing', { build: 'b' }, true)
+    expect(httpBeats).toHaveLength(1)
   })
 
   

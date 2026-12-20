@@ -18,7 +18,6 @@ import { installId, telemetryEnabled } from './telemetry'
 import { soundMode, soundVolume } from './sound'
 import { skinSource } from './gameProfile'
 import { hasTray, launchWindowMode, restoreOnGameExit, trayCloseEnabled } from './window'
-import { statsShared } from '../state/playStats'
 import { getAccount, getEpochAccount, useAccounts } from '../state/accounts'
 import { accKindLabel } from './format'
 
@@ -159,7 +158,7 @@ export async function buildDiagnostics(): Promise<string> {
     'Звук: ' + soundMode() + ' · громкость ' + soundVolume() + '%',
     'При запуске игры: ' + windowModeLabel() + ' · возврат после игры: ' + yesNo(restoreOnGameExit()),
     'Трей: ' + (hasTray() ? 'доступен' : 'недоступен') + ' · закрывать в трей: ' + yesNo(trayCloseEnabled()),
-    'Телеметрия: ' + yesNo(telemetryEnabled()) + ' · статистика друзьям: ' + yesNo(statsShared()),
+    'Телеметрия: ' + yesNo(telemetryEnabled()),
     '',
     '--- Диагностика ---',
     'Сессия: ' + Math.round(performance.now() / 1000) + ' с',

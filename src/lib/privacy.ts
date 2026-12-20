@@ -13,8 +13,6 @@ export interface PrivacySettings {
   
   showActivity: boolean
   
-  showFriends: boolean
-  
   showPlaytime: boolean
   
   showAchievements: boolean
@@ -30,7 +28,6 @@ export const PRIVACY_FIELDS: PrivacyFlag[] = [
   'showActivity',
   'showServers',
   'showPlaytime',
-  'showFriends',
   'showAchievements',
   'showMarket',
 ]
@@ -39,7 +36,6 @@ export const PRIVACY_FIELDS: PrivacyFlag[] = [
 
 const DEFAULTS: PrivacySettings = {
   showActivity: true,
-  showFriends: true,
   showPlaytime: true,
   showAchievements: true,
   showMarket: true,

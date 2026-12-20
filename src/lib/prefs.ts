@@ -69,8 +69,6 @@ const DURABLE = [
   
   'm-wp',
   'm-wp-mode',
-  'm-wp-custom',
-  'm-wp-gallery',
   'm-edition',
   'm-bedrock-hint',
 ] as const

@@ -37,11 +37,11 @@ test('у каждой картинки галереи лежат и превью
   }
 })
 
-test('имена картинок галереи не пересекаются со сценой и своим фоном', () => {
+test('имена картинок галереи не пересекаются со сценой', () => {
   const ids = stills.STILLS.map((s) => s.id)
   expect(new Set(ids).size, 'две картинки под одним именем — выбрана будет первая').toBe(ids.length)
   for (const reserved of ['pixels', 'custom']) {
-    expect(ids, reserved + ' занято: так хранится сцена и свой фон').not.toContain(reserved)
+    expect(ids, reserved + ' занято: так хранится сцена').not.toContain(reserved)
   }
 })
 
@@ -52,36 +52,22 @@ test('основной фон Epoch стоит по умолчанию, а ст�
 })
 
 test('какая картинка ложится под сцену', () => {
-  const own = { kind: 'image', path: 'data:image/jpeg;base64,AAAA', name: 'моя' }
-  const clip = { kind: 'video', path: 'C:/wallpaper/wp_1.mp4', name: 'ролик' }
-  const cases: [string, { wpCur: string; custom: typeof own | null }, string | null, string][] = [
-    ['сцена', { wpCur: 'pixels', custom: null }, null, 'сцена в цвет кнопок рисуется без картинки'],
-    ['галерея', { wpCur: 'bg5', custom: null }, '/lobby/world.webp', 'картинка галереи берётся полным кадром, не превью'],
-    ['убранная из галереи', { wpCur: 'bg1', custom: null }, null, 'имя, которого в галерее нет, даёт сцену, а не пустой экран'],
-    ['свой фон', { wpCur: 'custom', custom: own }, own.path, 'своя картинка идёт как есть'],
-    ['свой ролик', { wpCur: 'custom', custom: clip }, null, 'ролик холст не рисует: стоит сцена, а не чёрный фон'],
-    ['свой фон без файла', { wpCur: 'custom', custom: null }, null, 'запись стёрта — стоит сцена'],
-    ['своя картинка при выбранной галерее', { wpCur: 'bg4', custom: own }, '/bg/bg4-wide.webp', 'загруженная картинка не перебивает выбранную из галереи'],
+  const cases: [string, { wpCur: string }, string | null, string][] = [
+    ['сцена', { wpCur: 'pixels' }, null, 'сцена в цвет кнопок рисуется без картинки'],
+    ['галерея', { wpCur: 'bg5' }, '/lobby/world.webp', 'картинка галереи берётся полным кадром, не превью'],
+    ['убранная из галереи', { wpCur: 'bg1' }, null, 'имя, которого в галерее нет, даёт сцену, а не пустой экран'],
+    ['старый свой фон', { wpCur: 'custom' }, null, 'свои фоны удалены — показывается сцена'],
   ]
   for (const [name, input, verdict, why] of cases) {
     expect(state.backdropOf(input), name + ': ' + why).toBe(verdict)
   }
 })
 
-test('удалён единственный свой фон — в лобби возвращается основной фон Epoch', () => {
-  const own = { kind: 'image', path: 'data:image/jpeg;base64,BBBB', name: 'моя' }
-  state.useWallpaper.setState({ gallery: [own], custom: own, wpCur: 'custom' })
-  state.useWallpaper.getState().removeCustom(own.path)
-  expect(state.useWallpaper.getState().wpCur, 'раньше вставала картинка «У камина», которую никто не выбирал').toBe('epoch')
-  expect(stored.get('m-wp')).toBe('epoch')
-})
-
-test('выбор фона с диска побеждает откат хранилища вебвью (выход через трей, перезапуск после обновления)', () => {
-  const own = { kind: 'image', path: '/w/wp_1.webp', name: 'Котеке' }
+test('сохранённый выбор фона восстанавливается после отката хранилища', () => {
   const fixed = { wpCur: 'pixels', wpMode: 'fixed' }
-  expect(state.restoredPick(fixed, 'custom', own), 'на диске свой фон, а вебвью откатилось на сцену — вернуть свой').toBe('custom')
-  expect(state.restoredPick(fixed, 'custom', null), 'файла своего фона нет — остаётся сцена').toBeNull()
-  expect(state.restoredPick({ wpCur: 'custom', wpMode: 'fixed' }, 'custom', own), 'совпадает — менять нечего').toBeNull()
-  expect(state.restoredPick(fixed, null, own), 'на диске ещё ничего — ничего не трогаем').toBeNull()
-  expect(state.restoredPick({ wpCur: 'bg2', wpMode: 'random' }, 'custom', own), 'случайный фон при запуске выбирает сам').toBeNull()
+  expect(state.restoredPick(fixed, 'bg5'), 'на диске картинка, а вебвью откатилось на сцену — вернуть её').toBe('bg5')
+  expect(state.restoredPick({ wpCur: 'bg5', wpMode: 'fixed' }, 'bg5'), 'совпадает — менять нечего').toBeNull()
+  expect(state.restoredPick(fixed, null), 'на диске ещё ничего — ничего не трогаем').toBeNull()
+  expect(state.restoredPick({ wpCur: 'bg2', wpMode: 'random' }, 'bg5'), 'случайный фон при запуске выбирает сам').toBeNull()
+  expect(state.restoredPick(fixed, 'custom'), 'старый свой фон заменяется основным фоном Epoch').toBe('epoch')
 })

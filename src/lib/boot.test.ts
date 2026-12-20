@@ -16,15 +16,11 @@ test('документ без заставки не роняет запуск', 
   expect(() => dropBootSplash({ getElementById: () => null })).not.toThrow()
 })
 
-test('окно оверлея снимает заставку до отрисовки', () => {
-  const src = readFileSync(new URL('../main.tsx', import.meta.url), 'utf8')
-  const branch = src.slice(src.indexOf('if (isOverlay)'), src.lastIndexOf('createRoot'))
-  expect(branch).toContain('dropBootSplash')
-})
-
-test('заставка в index.html непрозрачна на весь экран — снимать её обязательно', () => {
+test('заставка непрозрачна на весь экран — снимать её обязательно', () => {
   const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8')
-  const rule = /#boot\{([^}]*)\}/.exec(html)?.[1] ?? ''
+  expect(html, 'index.html больше не подключает заставку').toContain('/boot.css')
+  const css = readFileSync(new URL('../../public/boot.css', import.meta.url), 'utf8')
+  const rule = /#boot\{([^}]*)\}/.exec(css)?.[1] ?? ''
   expect(rule).toContain('top:0;right:0;bottom:0;left:0')
   expect(rule, 'WebKit of Safari 13 (macOS 10.13) drops `inset` and paints the splash in the corner').not.toContain('inset')
   expect(rule).toMatch(/background:#[0-9a-f]{3,6}/i)

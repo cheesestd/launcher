@@ -1,7 +1,6 @@
 import { useEffect } from 'react'
 import { Icon } from './Icon'
-import { PauseInstall } from './PauseInstall'
-import { runningMsg, stopInstall, useInstalls } from '../state/installs'
+import { runningMsg, useInstalls } from '../state/installs'
 import { useUi } from '../state/ui'
 import { tx, useT } from '../i18n'
 import { initDownloadSpeed, speedText, useDownloadSpeed } from '../lib/downloadSpeed'
@@ -33,12 +32,6 @@ export function Installs({ inLobby = false }: { inLobby?: boolean }) {
               </div>
             ) : null}
           </div>
-          <PauseInstall task={task} className="inst-stop" />
-          {task.state === 'run' ? (
-            <button className="inst-stop" aria-label={t('Отменить установку')} onClick={() => stopInstall(task.key)}>
-              <Icon id="i-x" />
-            </button>
-          ) : null}
         </div>
       ))}
     </div>

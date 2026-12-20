@@ -141,6 +141,9 @@ export const usePackInstall = create<PackInstallState>((set, get) => ({
       })
       const status = await packStatus().catch(() => null)
       set({ status })
+      setTimeout(() => {
+        if (get().phase === 'done') set({ phase: 'idle', pct: 0, msg: '' })
+      }, 4000)
     } catch (e) {
       set({ phase: 'error', error: tx(e) })
     } finally {
@@ -157,6 +160,9 @@ export const usePackInstall = create<PackInstallState>((set, get) => ({
       set({ phase: 'done', pct: 100, msg: t('Сборка переустановлена') })
       const status = await packStatus().catch(() => null)
       set({ status })
+      setTimeout(() => {
+        if (get().phase === 'done') set({ phase: 'idle', pct: 0, msg: '' })
+      }, 4000)
     } catch (e) {
       const text = String(tx(e))
       set({ phase: 'error', error: text })

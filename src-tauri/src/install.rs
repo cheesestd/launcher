@@ -4,10 +4,33 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter};
+
+static CANCELLED: AtomicBool = AtomicBool::new(false);
+pub const CANCEL_MESSAGE: &str = "Запуск отменён";
+
+pub fn reset_cancel() {
+    CANCELLED.store(false, Ordering::Relaxed);
+}
+
+pub fn cancel() {
+    CANCELLED.store(true, Ordering::Relaxed);
+}
+
+pub fn is_cancelled() -> bool {
+    CANCELLED.load(Ordering::Relaxed)
+}
+
+pub(crate) fn ensure_not_cancelled() -> Result<(), String> {
+    if is_cancelled() {
+        Err(CANCEL_MESSAGE.into())
+    } else {
+        Ok(())
+    }
+}
 
 pub const MC_VERSION: &str = "1.20.1";
 pub const FORGE_VERSION: &str = "47.3.0";
@@ -77,12 +100,26 @@ fn sha1_hex(bytes: &[u8]) -> String {
     hex::encode(hash.finalize())
 }
 
-fn ready(dest: &Path, size: Option<u64>) -> bool {
-    match (fs::metadata(dest), size) {
-        (Ok(meta), Some(size)) => meta.is_file() && meta.len() == size,
-        (Ok(meta), None) => meta.is_file() && meta.len() > 0,
-        _ => false,
+fn ready(dest: &Path, size: Option<u64>, sha1: Option<&str>) -> bool {
+    let Ok(meta) = fs::metadata(dest) else {
+        return false;
+    };
+    if !meta.is_file() {
+        return false;
     }
+    if let Some(size) = size {
+        if meta.len() != size {
+            return false;
+        }
+    } else if meta.len() == 0 {
+        return false;
+    }
+    if let Some(expected) = sha1 {
+        return fs::read(dest)
+            .map(|bytes| sha1_hex(&bytes) == expected)
+            .unwrap_or(false);
+    }
+    true
 }
 
 /// Скачивает файл в .part, проверяет sha1 и только потом ставит на место.
@@ -93,7 +130,8 @@ pub async fn fetch(
     size: Option<u64>,
     sha1: Option<&str>,
 ) -> Result<(), String> {
-    if ready(dest, size) {
+    ensure_not_cancelled()?;
+    if ready(dest, size, sha1) {
         return Ok(());
     }
     if let Some(parent) = dest.parent() {
@@ -101,9 +139,13 @@ pub async fn fetch(
     }
     let mut last = String::new();
     for attempt in 1..=ATTEMPTS {
+        ensure_not_cancelled()?;
         match fetch_once(client, url, dest, sha1).await {
             Ok(()) => return Ok(()),
             Err(e) => {
+                if is_cancelled() {
+                    return Err(CANCEL_MESSAGE.into());
+                }
                 last = e;
                 let _ = fs::remove_file(dest.with_extension("part"));
                 tokio::time::sleep(Duration::from_millis(300 * u64::from(attempt))).await;
@@ -196,7 +238,7 @@ async fn run_tasks(
     let last = Arc::new(AtomicU64::new(0));
     let mut pending = vec![];
     for task in tasks {
-        if ready(&task.dest, task.size) {
+        if ready(&task.dest, task.size, task.sha1.as_deref()) {
             done.fetch_add(1, Ordering::Relaxed);
             continue;
         }
@@ -221,6 +263,14 @@ async fn run_tasks(
         workers.push(tauri::async_runtime::spawn(async move {
             loop {
                 if error.lock().map(|e| e.is_some()).unwrap_or(true) {
+                    return;
+                }
+                if is_cancelled() {
+                    if let Ok(mut slot) = error.lock() {
+                        if slot.is_none() {
+                            *slot = Some(CANCEL_MESSAGE.into());
+                        }
+                    }
                     return;
                 }
                 let task = queue.lock().ok().and_then(|mut q| q.next());
@@ -260,11 +310,13 @@ async fn run_tasks(
 }
 
 async fn ensure_java(app: Option<&AppHandle>) -> Result<PathBuf, String> {
+    ensure_not_cancelled()?;
     if let Some(found) = crate::files::managed_java(JAVA_MAJOR) {
         return Ok(found);
     }
     say(app, "java", 4, "Скачиваем Java 17…");
     crate::files::download_java_runtime(JAVA_MAJOR).await?;
+    ensure_not_cancelled()?;
     crate::files::managed_java(JAVA_MAJOR)
         .filter(|java| java.is_file())
         .ok_or_else(|| "Java скачалась, но файл не найден".to_string())
@@ -306,6 +358,7 @@ async fn version_json(
 }
 
 async fn ensure_vanilla(app: Option<&AppHandle>, client: &reqwest::Client, root: &Path) -> Result<(), String> {
+    ensure_not_cancelled()?;
     let dir = root.join("versions").join(MC_VERSION);
     say(app, "files", 6, "Проверяем Minecraft 1.20.1…");
     let version = version_json(app, client, root).await?;
@@ -324,8 +377,10 @@ async fn ensure_vanilla(app: Option<&AppHandle>, client: &reqwest::Client, root:
         }
     }
 
+    ensure_not_cancelled()?;
     let tasks = library_tasks(root, &version);
     run_tasks(app, client, tasks, "files", 10, 45, "Библиотеки Minecraft…").await?;
+    ensure_not_cancelled()?;
 
     say(app, "assets", 46, "Проверяем ассеты…");
     let index_meta = version.get("assetIndex").cloned().unwrap_or(Value::Null);
@@ -460,6 +515,7 @@ async fn ensure_forge(
     root: &Path,
     java: &Path,
 ) -> Result<(), String> {
+    ensure_not_cancelled()?;
     if forge_installed(root) {
         return Ok(());
     }
@@ -468,6 +524,7 @@ async fn ensure_forge(
         .join("tmp")
         .join(format!("forge-{FORGE_MAVEN_VERSION}-installer.jar"));
     fetch(client, FORGE_INSTALLER, &installer, None, None).await?;
+    ensure_not_cancelled()?;
 
     let profiles = root.join("launcher_profiles.json");
     if !profiles.is_file() {
@@ -492,6 +549,7 @@ async fn ensure_forge(
     .await
     .map_err(|e| format!("Установщик Forge не запустился: {e}"))?
     .map_err(|e| format!("Установщик Forge не запустился: {e}"))?;
+    ensure_not_cancelled()?;
 
     if !output.status.success() || !forge_installed(root) {
         let tail: String = String::from_utf8_lossy(&output.stdout)
@@ -510,11 +568,14 @@ async fn ensure_forge(
 
 /// Ставит всё, что нужно для запуска пака: Java 17, ваниль 1.20.1 и Forge.
 pub async fn ensure(app: Option<&AppHandle>, root: &Path) -> Result<PathBuf, String> {
+    ensure_not_cancelled()?;
     fs::create_dir_all(root).map_err(|e| format!("Не создать {}: {e}", root.display()))?;
     let java = ensure_java(app).await?;
     let client = client()?;
     ensure_vanilla(app, &client, root).await?;
+    ensure_not_cancelled()?;
     ensure_forge(app, &client, root, &java).await?;
+    ensure_not_cancelled()?;
     say(app, "pack", 88, "Проверяем сборку…");
 
     let merged = crate::merged_version(root, FORGE_ID, 0)?;

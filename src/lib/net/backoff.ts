@@ -122,10 +122,8 @@ const route = (method: BackgroundRoute['method'], path: string | RegExp, everyMs
 
 
 const BACKGROUND_ROUTES: readonly BackgroundRoute[] = [
-  route('POST', '/friends/presence/heartbeat', 45_000),
   route('POST', '/launcher/heartbeat', 40_000),
   route('POST', '/launcher/telemetry', 300_000),
-  route('GET', '/realtime/token', 60_000),
 ]
 
 const routeKey = (pathname: string): string => pathname.split('?')[0]!

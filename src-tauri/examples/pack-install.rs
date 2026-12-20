@@ -31,7 +31,7 @@ fn main() {
     let nick = std::env::var("EPOCH_NICK").unwrap_or_else(|_| "EpochTest".to_string());
     println!("запускаем игру под ником {nick}");
     let auth = serde_json::json!({ "kind": "offline" });
-    let started = epoch_launcher_lib::launch_version(
+    let started = tauri::async_runtime::block_on(epoch_launcher_lib::launch_version(
         None,
         epoch_launcher_lib::install::FORGE_ID,
         &nick,
@@ -41,7 +41,7 @@ fn main() {
         None,
         None,
         None,
-    );
+    ));
     match started {
         Ok(state) => println!("процесс: {state}"),
         Err(e) => {

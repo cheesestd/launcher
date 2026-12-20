@@ -21,7 +21,6 @@ import {
   Login,
   PixelTip,
   LobbyKeeper,
-  WallpaperLibrary,
 } from './components/hosts'
 import { syncNativeTexts } from './lib/nativeTexts'
 import { getAccount, getEpochAccount, restoreAccounts, useAccounts } from './state/accounts'
@@ -34,7 +33,6 @@ import { Guard } from './components/Guard'
 import { useUi, closeModal, showToast } from './state/ui'
 import { modalToClose, openLayers } from './lib/escClose'
 import { useWallpaper } from './state/wallpaper'
-import { refreshPlayStats, rememberServerName, serverNameFor, watchPlaytimeWhileRunning } from './state/playStats'
 import { claimJoin } from './lib/joinClaim'
 import { refreshProfiles } from './state/profiles'
 import { initMusic, startMusicAfterLogin, stopMusicNow } from './state/music'
@@ -43,7 +41,6 @@ import { initUiTracking } from './lib/uiTrack'
 import { initWindowResume, windowReopened } from './lib/windowResume'
 import { initCli } from './lib/cli'
 import { initA11y } from './lib/a11y'
-import { initAutostart } from './lib/autostart'
 import { refreshMsAccounts } from './state/msLogin'
 import { enterApp, noAccountReason, showLogin } from './lib/session'
 import { hasEpochSession, initSecrets, refreshSessionState, type SessionCheck } from './lib/secure'
@@ -162,7 +159,6 @@ export function App() {
       () => useUi.getState().screen,
       (cb) => useUi.subscribe((st, prev) => void (st.screen !== prev.screen && cb(st.screen))),
     )
-    void initAutostart()
     initWindowResume()
     initCli()
     initA11y()
@@ -386,7 +382,6 @@ export function App() {
     
     
     
-    watchPlaytimeWhileRunning(() => useGame.getState().list.length > 0)
     void listenGameWindow(gameWindowShown)
     void listenGameCrash((info) => {
       const profile = String(info?.profile || '')
@@ -406,14 +401,12 @@ export function App() {
       useGame.getState().removeRunning(profile)
       
       if (useGame.getState().list.length) {
-        void refreshPlayStats()
         showToast(t('Игра «{name}» закрыта', { name: profile }))
         return
       }
       gameStartedAt = 0
       storeGameStart(0)
       setGameSession(null)
-      void refreshPlayStats()
       if (restoreOnGameExit()) restoreLauncher()
       void exitToastWithFps(profile)
     }).then((u) => {
@@ -422,10 +415,7 @@ export function App() {
     let unServer: UnlistenFn | null = null
     void listenGameServer((addr) => {
       if (addr) void claimJoin(addr)
-      const name = addr ? serverNameFor(addr) : ''
-      if (addr && name) rememberServerName(addr, name)
-      updateSessionServer(addr || null, name || null)
-      void refreshPlayStats()
+      updateSessionServer(addr || null, null)
     }).then((u) => {
       unServer = u
     })
@@ -504,7 +494,6 @@ export function App() {
         {}
         <LobbyKeeper />
         <AccountAddModal />
-        <WallpaperLibrary />
         <ConfirmModal />
         <ImageLightbox />
         <LaunchToast />

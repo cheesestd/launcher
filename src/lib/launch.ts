@@ -1,25 +1,20 @@
 
 
 import { hasTauri } from '../ipc/tauri'
-import { cancelLaunch, launchGame, launchProfile, loadProfileSettings, quickPlay, pinServerDat, raiseRunning, runningGames, rememberBeat, setTrayLastBuild, discordPresence as ipcDiscordPresence, openAntivirusSettings, openGameFolder } from '../ipc/commands'
+import { cancelLaunch, launchGame, launchProfile, loadProfileSettings, quickPlay, raiseRunning, runningGames, setTrayLastBuild, discordPresence as ipcDiscordPresence, openAntivirusSettings, openGameFolder } from '../ipc/commands'
 import { listenLaunchProgress } from '../ipc/events'
 import type { UnlistenFn } from '../ipc/tauri'
 import type { LaunchAuth } from '../ipc/commands'
-import { api, hasEpochAccount } from './api'
-import { pinAutoAdd } from './autoadd'
-import { beatKey, beatStatus, presenceBeatDue } from './presence'
-import { isPresenceTracked, realtimeRpc } from './realtime'
-import { PRESENCE_RPC } from './realtimePace'
+import { hasEpochAccount } from './api'
 import { effectiveNick, getAccount, isEpochKind, launchAuthKind, epochGameNick } from '../state/accounts'
 import { ensureMsAuth, startMsLogin } from '../state/msLogin'
 import { uiChoice, uiConfirm } from '../state/confirm'
 import { useProfiles } from '../state/profiles'
-import { setVerifiedSeconds } from '../state/playStats'
 import { showToast, useUi } from '../state/ui'
 import { stopRunningGame, syncRunningGame, useGame } from '../state/game'
 import { applyLaunchWindowMode } from './window'
 import { setLaunchBusy, surfaceLaunchFailure } from './launchHold'
-import { liveBeat, liveBeatPayload, rememberLiveBeat, trackFailure, trackTimed } from './telemetry'
+import { liveBeat, trackFailure, trackTimed } from './telemetry'
 import { launchAttribution } from './uiTrack'
 import { failedHost } from './userEnvError'
 import { buildTag } from './telemetryPrivacy'
@@ -112,100 +107,33 @@ export async function discordPresence(status?: string, _server?: string | null):
 }
 
 
-const PRESENCE_WAIT_MS = 2000
-
-
-
-
-
-function gameNick(): string {
-  const acc = getAccount()
-  return acc && acc.nick ? effectiveNick() : ''
-}
-
-let sentBeat: string | null = null
-let sendingBeat: string | null = null
-
-
 function rememberTrayBuild(profile: string) {
   if (!hasTauri() || !profile) return
   void Promise.resolve(setTrayLastBuild(profile)).catch((e) => console.warn('[launch] tray build was not remembered', e))
 }
 
 export function heartbeat(status?: string, server?: string | null) {
-  const beat = beatStatus(status, !!session, hasTauri())
+  const beat =
+    !hasTauri()
+      ? 'lobby'
+      : status === 'playing'
+        ? 'playing'
+        : session && (!status || status === 'lobby')
+          ? 'playing'
+          : 'lobby'
   if (beat === 'playing' && session && (!status || status === 'lobby'))
     server = session.serverName || session.server
   const playing = beat === 'playing'
-  
-  
-  
-  
-  const presence = Promise.race([
-    discordPresence(beat, server),
-    new Promise<string>((resolve) => setTimeout(() => resolve(''), PRESENCE_WAIT_MS)),
-  ])
+  void discordPresence(beat, server).catch(() => '')
   const build = (playing && session && session.profile) || null
   const pack = build ? useProfiles.getState().profiles.find((p) => p.name === build) : undefined
-  
   const slug = build && hasTauri() ? loadProfileSettings(build).catch(() => null) : Promise.resolve(null)
   const liveMeta = slug.then((st) => ({
     build: buildTag(build, st?.catalogPackSlug || st?.modpackSlug),
     mc: (pack && pack.version) || null,
-    
     server: playing && session ? publicServerLabel(session.server, server || session.serverName, []) : null,
   }))
-  const catalogPack = slug.then((st) => (st?.catalogPackSlug || '').trim() || null)
-  const liveStatus = playing ? 'playing' : 'idle'
-  if (!hasEpochAccount()) {
-    void liveMeta.then((meta) => liveBeat(liveStatus, meta))
-    return
-  }
-  
-  
-  void Promise.all([presence, liveMeta, catalogPack])
-    .then(async ([discordUserId, meta, catalogSlug]) => {
-      const state = {
-        status: beat,
-        server: (playing && (server || (session && (session.serverName || session.server)))) || null,
-        serverIp: (playing && session && session.server) || null,
-        build: (playing && session && session.profile) || null,
-        gameNick: (playing && gameNick()) || null,
-        catalogPack: (playing && catalogSlug) || null,
-        discordUserId: discordUserId || null,
-      }
-      
-      
-      if (hasTauri()) void Promise.resolve(rememberBeat('/friends/presence/heartbeat', state)).catch((e) => console.warn('[launch] presence beat was not handed to the core', e))
-      void rememberLiveBeat(liveStatus, meta).catch((e) => console.warn('[launch] online beat was not handed to the core', e))
-      const key = beatKey(state)
-      if (!presenceBeatDue(isPresenceTracked(), key, sentBeat, sendingBeat)) return
-      sendingBeat = key
-      try {
-        const telemetry = await liveBeatPayload(liveStatus, meta).catch(() => null)
-        const body = { ...state, ...(telemetry ? { telemetry } : {}) }
-        const r = await presenceOverSocket(body).catch(() =>
-          api('/friends/presence/heartbeat', { method: 'POST', body: JSON.stringify(body) }),
-        )
-        sentBeat = key
-        setVerifiedSeconds((r as { verifiedSeconds?: number | null })?.verifiedSeconds ?? null)
-      } finally {
-        if (sendingBeat === key) sendingBeat = null
-      }
-    })
-    .catch(() => {})
-}
-
-
-async function presenceOverSocket(body: unknown): Promise<unknown> {
-  if (!isPresenceTracked()) throw new Error('no socket presence')
-  return realtimeRpc(PRESENCE_RPC, body)
-}
-
-
-export function beatAfterReconnect() {
-  sentBeat = null
-  heartbeat('lobby')
+  void liveMeta.then((meta) => liveBeat(playing ? 'playing' : 'idle', meta)).catch(() => {})
 }
 
 
@@ -365,7 +293,6 @@ function doJoin(profile: string, world: string | null, server: string | null, se
   setLaunching(true)
   const before = gameSession()
   setGameSession(profile, server, serverName)
-  pinJoinedServer(profile, world ? null : server, serverName)
   heartbeat('playing', serverName || server)
   let stage = 'prepare'
   let unlisten: UnlistenFn | null = null
@@ -412,7 +339,11 @@ function doJoin(profile: string, world: string | null, server: string | null, se
       return res
     })
     .catch((e) => {
-      if (epoch !== cancelEpoch) throw e
+      if (epoch !== cancelEpoch) {
+        setGameSession(null)
+        heartbeat('lobby')
+        throw e
+      }
       setGameSession(null)
       heartbeat('lobby')
       if (String(e).includes(CANCELLED_TEXT)) throw e
@@ -438,28 +369,6 @@ function doJoin(profile: string, world: string | null, server: string | null, se
       stopProgress()
       if (epoch === cancelEpoch) setLaunching(false)
     })
-}
-
-
-function pinJoinedServer(profile: string, server: string | null, serverName?: string | null) {
-  if (!server || !hasTauri()) {
-    void pinAutoAdd(profile).finally(() => pinHostServer(profile))
-    return
-  }
-  void pinServerDat(profile, serverName || server, server)
-    .catch((e) => console.warn('[join] servers.dat', e))
-    .finally(() => pinHostServer(profile))
-}
-
-export function pinHostServer(profile: string) {
-  if (!hasTauri() || !profile) return
-  if (isNativeGame(useProfiles.getState().profiles.find((p) => p.name === profile))) return
-  try {
-    const raw = localStorage.getItem('m-host-pin')
-    if (!raw) return
-    const { name, addr } = JSON.parse(raw) as { name?: string; addr?: string }
-    if (addr) void pinServerDat(profile, name || t('Мой сервер'), addr).catch(() => {})
-  } catch {}
 }
 
 
@@ -596,8 +505,6 @@ function doLaunch(name: string) {
     setGameSession(name)
     heartbeat('playing')
   } catch {}
-  const pinProf = name || useProfiles.getState().selected || ''
-  void pinAutoAdd(pinProf).finally(() => pinHostServer(pinProf))
   
   let unlisten: UnlistenFn | null = null
   let finished = false
@@ -656,8 +563,16 @@ function doLaunch(name: string) {
     : Promise.resolve({})
   inv
     .then((res) => {
-      
-      
+      if (epoch !== cancelEpoch) {
+        stopProgress()
+        setPrelaunch({ open: false })
+        if (sessionBefore && sessionBefore.profile === name) setGameSession(sessionBefore.profile, sessionBefore.server, sessionBefore.serverName)
+        else {
+          setGameSession(null)
+          heartbeat('lobby')
+        }
+        return
+      }
       const not = notLaunched(res)
       if (not) {
         stopProgress()
@@ -694,12 +609,18 @@ function doLaunch(name: string) {
     })
     .catch((err) => {
       stopProgress()
-      
-      
-      if (epoch !== cancelEpoch) return
+      if (epoch !== cancelEpoch || mentionsCancel(err)) {
+        setPrelaunch({ open: false })
+        if (sessionBefore && sessionBefore.profile === name) setGameSession(sessionBefore.profile, sessionBefore.server, sessionBefore.serverName)
+        else {
+          setGameSession(null)
+          heartbeat('lobby')
+        }
+        return
+      }
       setPrelaunch({ open: false })
       setGameSession(null)
-      if (mentionsCancel(err)) return
+      heartbeat('lobby')
       const host = failedHost(err)
       const fail = launchFailure(err, lastStage, [
         [prof, '<build>'],
@@ -810,8 +731,6 @@ export function cancelPrelaunch() {
   cancelEpoch++
   if (plTimer) clearInterval(plTimer)
   const ui = useUi.getState()
-  
-  
   const repair = ui.prelaunch.mode === 'repair'
   if (hasTauri()) cancelLaunch().catch((e) => console.warn('[launch] the core did not confirm the cancel', e))
   if (repair) {
@@ -820,5 +739,7 @@ export function cancelPrelaunch() {
   }
   ui.setPrelaunch({ open: false })
   setLaunching(false)
+  setGameSession(null)
+  heartbeat('lobby')
   showToast(t('Запуск отменён'))
 }

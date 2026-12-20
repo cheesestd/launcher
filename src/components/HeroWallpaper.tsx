@@ -10,8 +10,11 @@ import { liveInterval } from '../lib/liveInterval'
 
 const PAUSE_DELAY = 1500
 
+const sceneFor = (id: string) =>
+  SCENES[id] ?? (id === 'pixels' ? (SCENES.taiga ?? SCENES.sunset ?? SCENES.cave ?? SCENES.end) : undefined)
+
 export function useHeroWallpaper(screenOn = true) {
-  const { wpCur, wpAnimOn, custom } = useWallpaper()
+  const { wpCur, wpAnimOn } = useWallpaper()
   
   
   const clipUrl = useMedia(videoMediaOf(wpCur))
@@ -43,7 +46,7 @@ export function useHeroWallpaper(screenOn = true) {
   const rafRef = useRef(0)
 
   const needsCanvasLoop = () =>
-    animRef.current && !isVideoWp(curRef.current) && !!SCENES[curRef.current] && onScreen()
+    animRef.current && !isVideoWp(curRef.current) && !!sceneFor(curRef.current) && onScreen()
 
   const stopLoop = () => {
     if (!rafRef.current) return
@@ -66,7 +69,8 @@ export function useHeroWallpaper(screenOn = true) {
       m.mx += (m.tmx - m.mx) * 0.06
       m.my += (m.tmy - m.my) * 0.06
       const g = ctx()
-      if (g && SCENES[curRef.current]) SCENES[curRef.current].draw(g, ts / 1000, m.mx * 1.6, m.my * 1.2)
+      const scene = sceneFor(curRef.current)
+      if (g && scene) scene.draw(g, ts / 1000, m.mx * 1.6, m.my * 1.2)
     }
     rafRef.current = requestAnimationFrame(loop)
   }
@@ -109,7 +113,8 @@ export function useHeroWallpaper(screenOn = true) {
     c.width = W
     c.height = H
     const g = c.getContext('2d')
-    if (g && SCENES[curRef.current]) SCENES[curRef.current].draw(g, 10, 0, 0)
+    const scene = sceneFor(curRef.current)
+    if (g && scene) scene.draw(g, 10, 0, 0)
   }, [])
 
   useEffect(() => {
@@ -170,7 +175,8 @@ export function useHeroWallpaper(screenOn = true) {
       setVideoReady(false)
       setPosterReady(false)
       const g = ctx()
-      if (g && SCENES[wpCur]) SCENES[wpCur].draw(g, 10, 0, 0)
+      const scene = sceneFor(wpCur)
+      if (g && scene) scene.draw(g, 10, 0, 0)
       requestAnimationFrame(() => setCanvasReady(true))
     }
   }, [wpCur, clipUrl])
@@ -179,9 +185,10 @@ export function useHeroWallpaper(screenOn = true) {
     sync()
     if (!isVideoWp(wpCur) && !wpAnimOn) {
       const g = ctx()
-      if (g && SCENES[wpCur]) SCENES[wpCur].draw(g, 10, 0, 0)
+      const scene = sceneFor(wpCur)
+      if (g && scene) scene.draw(g, 10, 0, 0)
     }
-  }, [wpAnimOn, wpCur, custom])
+  }, [wpAnimOn, wpCur])
 
   useEffect(() => {
     vis.current.screen = screenOn

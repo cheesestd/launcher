@@ -129,8 +129,6 @@ test('пауза затвора узнаётся, чтобы не показыв
 
 const routes: Array<[string, string, boolean, string]> = [
   ['POST', '/launcher/heartbeat', true, 'the online beat'],
-  ['POST', '/friends/presence/heartbeat', true, 'the presence beat'],
-  ['GET', '/realtime/token?x=1', true, 'the socket token'],
   ['POST', '/launcher/telemetry', true, 'telemetry'],
   ['POST', '/launcher/launch', false, 'a launch is an action'],
   ['GET', '/users/me', false, 'a profile read opened by hand'],
@@ -143,34 +141,32 @@ test.each(routes)('isPolledRoute(%p %p) -> %p: %s', (method, path, want, why) =>
 
 test('без метода адрес узнаётся по пути: ядро и телеметрия зовут затвор с одним адресом', () => {
   expect(isPolledRoute('/launcher/telemetry')).toBe(true)
-  expect(isPolledRoute('/users/me')).toBe(true)
+  expect(isPolledRoute('/launcher/heartbeat')).toBe(true)
+  expect(isPolledRoute('/users/me')).toBe(false)
   expect(isPolledRoute('/launcher/launch')).toBe(false)
 })
 
 test('затвор молчит всю паузу, растёт при повторах и открывается после успеха', () => {
   const g = createGate(() => 1)
-  const p = '/launcher/telemetry'
+  const p = '/launcher/heartbeat'
   expect(g.wait(p, 0)).toBe(0)
   g.fail(p, 'http 503', 0)
-  expect(g.wait(p, 1_000), 'the first window tops out at twice the route rhythm (15 s)').toBe(29_000)
-  expect(g.wait(p + '?x=1', 1_000), 'the query does not open a second door').toBe(29_000)
-  expect(g.wait(p, 30_000)).toBe(0)
-  g.fail(p, 'http 503', 30_000)
-  expect(g.wait(p, 30_000), 'the window doubles').toBe(60_000)
-  g.ok(p, 30_000)
-  expect(g.wait(p, 30_000)).toBe(0)
-  g.fail(p, 'http 503', 30_000)
-  expect(g.wait(p, 30_000), 'a success forgets the count').toBe(30_000)
+  expect(g.wait(p, 1_000), 'the first window tops out at twice the route rhythm (40 s)').toBe(79_000)
+  expect(g.wait(p + '?x=1', 1_000), 'the query does not open a second door').toBe(79_000)
+  expect(g.wait(p, 80_000)).toBe(0)
+  g.fail(p, 'http 503', 80_000)
+  expect(g.wait(p, 80_000), 'the window doubles up to the cap').toBe(120_000)
+  g.ok(p, 80_000)
+  expect(g.wait(p, 80_000)).toBe(0)
+  g.fail(p, 'http 503', 80_000)
+  expect(g.wait(p, 80_000), 'a success forgets the count').toBe(80_000)
 })
 
 test('затвор не открывает адрес раньше его обычного ритма', () => {
   const g = createGate(() => 0)
   const cases: Array<[string, number, string]> = [
-    ['/friends/presence/heartbeat', 45_000, 'a failed beat waits for its next slot'],
-    ['/launcher/telemetry', 20_000, 'a held poll returns no sooner than a healthy one would'],
-    ['/friends/stats', 600_000, 'a play stats snapshot goes every ten minutes, a failure must not make it every minute'],
+    ['/launcher/heartbeat', 40_000, 'a failed beat waits for its next slot'],
     ['/launcher/telemetry', 300_000, 'telemetry keeps its flush period'],
-    ['/tiers/state/u1', 10_000, 'a 2.5 s arena poll slows down to the route floor'],
   ]
   for (const [path, want, why] of cases) {
     g.fail(path, 'http 503', 0)
@@ -209,7 +205,7 @@ test('короткий сбой не трогает чужие паузы: ча�
   const g = createGate(() => 1)
   g.fail('/launcher/heartbeat', 'http 503', 0)
   g.ok('/launcher/telemetry', 1_000)
-  expect(g.wait('/launcher/heartbeat', 1_000)).toBe(29_000)
+  expect(g.wait('/launcher/heartbeat', 1_000)).toBe(79_000)
 })
 
 test('полоса недоступности: одна ошибка — не авария, две подряд — авария, любой ответ снимает', () => {
@@ -221,7 +217,7 @@ test('полоса недоступности: одна ошибка — не а
   g.fail('/launcher/heartbeat', 'http 503', 0)
   expect(OUTAGE_AFTER_FAILURES).toBe(2)
   expect(g.outage(), 'two background routes failing in a row is an outage').toBe('down')
-  g.fail('/realtime/token', 'нет связи (dns error — адрес сервера не определился: проверь DNS, VPN и антивирус)', 0)
+  g.fail('/launcher/telemetry', 'нет связи (dns error — адрес сервера не определился: проверь DNS, VPN и антивирус)', 0)
   expect(g.outage(), 'the latest failure names the cause').toBe('offline')
   g.ok('/catalog/packs')
   expect(g.outage(), 'any answer of the service hides the bar at once').toBeNull()

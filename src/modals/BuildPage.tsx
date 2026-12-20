@@ -131,11 +131,15 @@ export function BuildPage({ open, profile, onClose }: { open: boolean; profile: 
   }, [open])
 
   useEffect(() => {
-    if (!logFile) return
+    if (!open || !logFile) return
+    let alive = true
     void readLog(profile, logFile)
-      .then(setLogText)
-      .catch(() => setLogText(''))
-  }, [logFile, profile])
+      .then((text) => alive && setLogText(text))
+      .catch(() => alive && setLogText(''))
+    return () => {
+      alive = false
+    }
+  }, [open, tab, logFile, profile])
 
   useEffect(() => {
     if (!open || tab !== 'content') return

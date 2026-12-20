@@ -36,6 +36,10 @@ pub fn cancel() {
     control().0.store(true, Ordering::Relaxed)
 }
 
+pub fn reset_cancel() {
+    control().0.store(false, Ordering::Relaxed);
+}
+
 pub fn pause(on: bool) {
     control().1.store(on, Ordering::Relaxed)
 }
@@ -137,8 +141,22 @@ fn hash_file(path: &Path) -> Result<String, String> {
     Ok(hex::encode(hash.finalize()))
 }
 
-fn local_path(dir: &Path, path: &str) -> PathBuf {
-    dir.join(path.replace('/', std::path::MAIN_SEPARATOR_STR))
+fn safe_relative(path: &str) -> Result<PathBuf, String> {
+    let clean = path.replace('\\', "/");
+    if clean.is_empty()
+        || clean.starts_with('/')
+        || clean.contains(':')
+        || clean.split('/').any(|part| part.is_empty() || part == "." || part == "..")
+    {
+        return Err(format!("Некорректный путь в манифесте сборки: {path}"));
+    }
+    Ok(clean
+        .split('/')
+        .collect::<PathBuf>())
+}
+
+fn local_path(dir: &Path, path: &str) -> Result<PathBuf, String> {
+    Ok(dir.join(safe_relative(path)?))
 }
 
 struct Plan {
@@ -183,10 +201,10 @@ async fn plan(client: &reqwest::Client, dir: &Path) -> Result<Plan, String> {
         ) else {
             continue;
         };
+        let dest = local_path(dir, path)?;
         let size = file.get("size").and_then(|v| v.as_u64()).unwrap_or(0);
         total_all += size;
         wanted.insert(path.to_string(), sha.to_string());
-        let dest = local_path(dir, path);
         let same = state.files.get(path).map(String::as_str) == Some(sha)
             && fs::metadata(&dest).map(|m| m.len() == size).unwrap_or(false);
         if !same {
@@ -247,7 +265,7 @@ pub async fn verify(app: Option<&AppHandle>, root: &Path) -> Result<Vec<String>,
                 pack_pct.min(99),
             );
         }
-        let dest = local_path(&dir, path);
+        let dest = local_path(&dir, path)?;
         if !dest.is_file() {
             broken.push(path.clone());
             continue;
@@ -265,7 +283,7 @@ pub async fn verify(app: Option<&AppHandle>, root: &Path) -> Result<Vec<String>,
 fn wipe(dir: &Path) -> Result<(), String> {
     let state = read_state(dir);
     for path in state.files.keys() {
-        let dest = local_path(dir, path);
+        let dest = local_path(dir, path)?;
         if dest.is_file() {
             let _ = fs::remove_file(&dest);
         }
@@ -286,7 +304,6 @@ pub async fn reinstall(app: Option<&AppHandle>, root: &Path) -> Result<String, S
 async fn sync_inner(app: Option<&AppHandle>, root: &Path) -> Result<String, String> {
     let dir = game_dir(root);
     fs::create_dir_all(&dir).map_err(|e| format!("Не создать {}: {e}", dir.display()))?;
-    control().0.store(false, Ordering::Relaxed);
     control().1.store(false, Ordering::Relaxed);
     let client = install::client()?;
     install::say_pack(app, 88, "Смотрим версию сборки…", 0);
@@ -344,6 +361,15 @@ async fn sync_inner(app: Option<&AppHandle>, root: &Path) -> Result<String, Stri
             let app = app.cloned();
             let base = base.clone();
             let dir = dir.clone();
+            let initial_cancel = cancelled();
+            if initial_cancel {
+                if let Ok(mut slot) = error.lock() {
+                    if slot.is_none() {
+                        *slot = Some(CANCEL_TEXT.into());
+                    }
+                }
+                break;
+            }
             workers.push(tauri::async_runtime::spawn(async move {
                 loop {
                     if error.lock().map(|e| e.is_some()).unwrap_or(true) {
@@ -373,7 +399,17 @@ async fn sync_inner(app: Option<&AppHandle>, root: &Path) -> Result<String, Stri
                         return;
                     };
                     let url = format!("{base}/{path}");
-                    let dest = local_path(&dir, &path);
+                    let dest = match local_path(&dir, &path) {
+                        Ok(dest) => dest,
+                        Err(e) => {
+                            if let Ok(mut slot) = error.lock() {
+                                if slot.is_none() {
+                                    *slot = Some(e);
+                                }
+                            }
+                            return;
+                        }
+                    };
                     if let Err(e) = download(&client, &url, &dest, size, &sha).await {
                         if let Ok(mut slot) = error.lock() {
                             if slot.is_none() {
@@ -515,9 +551,16 @@ async fn download(
     let part = dest.with_extension("part");
     let mut last = String::new();
     for attempt in 1..=3u32 {
+        if cancelled() {
+            return Err(CANCEL_TEXT.into());
+        }
         match try_download(client, url, &part, dest, size, sha256).await {
             Ok(()) => return Ok(()),
             Err(e) => {
+                if cancelled() {
+                    let _ = fs::remove_file(&part);
+                    return Err(CANCEL_TEXT.into());
+                }
                 last = e;
                 let _ = fs::remove_file(&part);
                 tokio::time::sleep(std::time::Duration::from_millis(400 * u64::from(attempt))).await;

@@ -10,25 +10,19 @@ import { Recommend } from '../components/lobby/Recommend'
 import { LobbyAmbience } from '../components/lobby/LobbyAmbience'
 import { HubTile } from '../components/lobby/HubTile'
 import { PixelField } from '../components/lobby/PixelField'
-import { useHeroWallpaper } from '../components/HeroWallpaper'
-import { LOADER_NAME, buildTitle, fmtPlaytime } from '../lib/format'
+import { LOADER_NAME, buildTitle } from '../lib/format'
 import { VIDEOS, videoSrcOf } from '../lib/wallpaper'
 import { hasTauri } from '../ipc/tauri'
 import { useProfiles } from '../state/profiles'
 import { BuildPage } from '../modals/BuildPage'
 import { usePackInstall } from '../state/packInstall'
-import type { LobbyMode } from '../state/lobbyMode'
-import { playMode } from '../lib/lobbyPlay'
 
 import { useWallpaper } from '../state/wallpaper'
-import { convertFileSrc, pickWallpaper } from '../ipc/commands'
 import { showToast, useUi } from '../state/ui'
-import { cancelPrelaunch, launchInProgress } from '../lib/launch'
+import { cancelPrelaunch, launchInProgress, realLaunch, startPrelaunch } from '../lib/launch'
 import { scheduleLaunchWarm } from '../lib/launchWarm'
 import { playButtonState } from '../lib/launchView'
-import { isDayZero } from '../lib/retention'
 
-import { usePlayStats } from '../state/playStats'
 import { stopRunningGame, useGame } from '../state/game'
 
 
@@ -40,11 +34,9 @@ import '../styles/pixel/retention.css'
 
 function LobbyBackdrop({ on }: { on: boolean }) {
   const cur = useWallpaper((s) => s.wpCur)
-  const custom = useWallpaper((s) => s.custom)
   const anim = useWallpaper((s) => s.wpAnimOn)
   const video = VIDEOS.find((v) => v.id === cur)
-  const ownVideo = cur === 'custom' && custom?.kind === 'video'
-  const clip = ownVideo ? convertFileSrc(custom.path) : video && anim ? videoSrcOf(video.id) : ''
+  const clip = video && anim ? videoSrcOf(video.id) : ''
 
   if (clip) {
     return (
@@ -67,20 +59,9 @@ export function Play({ on }: { on: boolean }) {
   const t = useT()
   const profiles = useProfiles((s) => s.profiles)
   const wp = useWallpaper()
-  
-  const hero = useHeroWallpaper(false)
-  const playStats = usePlayStats((s) => s.stats)
-  const statsLoaded = usePlayStats((s) => s.loaded)
   const running = useGame((s) => s.list)
   const gameStopping = useGame((s) => s.stopping)
-  
   const prelaunch = useUi((s) => s.prelaunch)
-  const hoursOf = (name: string) => playStats.builds.find((b) => b.key === name) || null
-
-  
-  useEffect(() => {
-    if (on) void usePlayStats.getState().refresh()
-  }, [on])
 
 
   useEffect(() => {
@@ -140,48 +121,23 @@ export function Play({ on }: { on: boolean }) {
   
   
   
-  const dayZero = isDayZero({ ...playStats, loaded: statsLoaded }, running.length > 0 || prelaunch.open)
-  const mode = (profiles[0] ? { kind: 'build', name: profiles[0].name } : null) as LobbyMode | null
-  const sel = mode && mode.kind === 'build' ? profiles.find((p) => p.name === mode.name) || null : null
-  
-  
+  const sel = profiles[0] || null
+  const mode = sel ? { kind: 'build' as const, name: sel.name } : null
+
   const warmTarget = on && sel ? sel.name : null
   useEffect(() => scheduleLaunchWarm(warmTarget, launchInProgress), [warmTarget])
-  const cardKind = mode ? mode.kind : null
-  const btn = playButtonState({ modeKind: mode ? mode.kind : null, selected: sel ? sel.name : null, running, prelaunch })
-  const selHours = sel ? hoursOf(sel.name) : null
+  const cardKind = sel ? 'build' : null
+  const btn = playButtonState({ modeKind: sel ? 'build' : null, selected: sel ? sel.name : null, running, prelaunch })
+  const modeId = sel?.name
 
-  
-  const modeId = mode?.kind === 'build' ? mode.name : mode?.kind === 'version' ? mode.version : undefined
-
-  const modeMeta =
-    mode?.kind === 'build' && sel ? (
-      <>
-        {LOADER_NAME(sel) + ' · ' + sel.version}
-        {}
-        {selHours && selHours.seconds >= 3600 ? (
-          <span className="hero-num">
-            <Icon id="i-clock" />
-            <b>{fmtPlaytime(selHours.seconds)}</b>
-          </span>
-        ) : null}
-      </>
-    ) : mode?.kind === 'version' ? (
-      'Fabric'
-    ) : null
+  const modeMeta = sel ? <>{LOADER_NAME(sel) + ' · ' + sel.version}</> : null
 
   return (
     <>
       <BuildPage open={buildOpen} profile={sel?.name || profiles[0]?.name || ''} onClose={() => setBuildOpen(false)} />
       <section className={'screen lobby' + (on ? ' on' : '')} id="s-play">
       <div className="hero-live-wrap lobby-wrap">
-      <div
-        className="hero-live"
-        id="heroLive"
-        ref={hero.wrapRef}
-        onMouseMove={hero.onMouseMove}
-        onMouseLeave={hero.onMouseLeave}
-      >
+      <div className="hero-live" id="heroLive">
         <LobbyBackdrop on={on} />
         <LobbyAmbience on={on} />
 
@@ -200,7 +156,7 @@ export function Play({ on }: { on: boolean }) {
         <SkinCta />
       </div>
 
-      <div className={'lobby-side' + (dayZero ? ' day0' : '')}>
+      <div className="lobby-side">
         {}
         <Installs inLobby />
         <RunningGames />
@@ -219,9 +175,7 @@ export function Play({ on }: { on: boolean }) {
                 <img className="lobby-mode-photo" src="/bg/epochmc.png" alt="" />
               </span>
               <span className="lobby-mode-body">
-                <span className="lobby-mode-lab">
-                  {t(dayZero ? 'Давай начнём играть на' : 'Сейчас играем')}
-                </span>
+                <span className="lobby-mode-lab">{t('Сейчас играем')}</span>
                 <b>{buildTitle(sel || profiles[0] || null)}</b>
                 {modeMeta ? (
                   <span className="lobby-mode-meta">
@@ -282,11 +236,12 @@ export function Play({ on }: { on: boolean }) {
                   cancelPrelaunch()
                   return
                 }
-                if (!mode) {
+                if (!mode || !sel) {
                   showToast(t('Сборка не выбрана'), 'error')
                   return
                 }
-                void playMode(mode, profiles)
+                if (hasTauri()) realLaunch(sel.name)
+                else startPrelaunch(sel.name)
               }}
             >
               <span className="fill" style={btn.kind === 'installing' ? { width: btn.pct + '%' } : undefined}></span>
@@ -344,61 +299,6 @@ export function Play({ on }: { on: boolean }) {
                 <span>{v.name}</span>
               </div>
             ))}
-          </div>
-          {wp.gallery.length ? <div className="cap">{t('Мои фоны')}</div> : null}
-          <div className="wp-grid">
-            {wp.gallery.map((c) => (
-              <div
-                key={c.path}
-                className={'wp-item' + (wp.wpCur === 'custom' && wp.custom && wp.custom.path === c.path ? ' on' : '')}
-                onClick={() => wp.setCustom(c)}
-              >
-                {c.kind === 'video' ? (
-                  <span className="wp-item-ph">
-                    <Icon id="i-play" />
-                  </span>
-                ) : (
-                  <img
-                    src={convertFileSrc(c.path)}
-                    alt=""
-                    style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
-                  />
-                )}
-                <span>{c.name || t('Свой фон')}</span>
-                <button
-                  className="wp-item-del"
-                  aria-label={t('Удалить фон')}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    wp.removeCustom(c.path)
-                  }}
-                >
-                  <Icon id="i-trash" />
-                </button>
-              </div>
-            ))}
-            <div
-              className="wp-item wp-item-add"
-              onClick={() => {
-                if (!hasTauri()) {
-                  showToast(t('Загрузка своего фона доступна в приложении'), 'error')
-                  return
-                }
-                void pickWallpaper()
-                  .then((w) => {
-                    if (w) wp.addCustom({ kind: w.kind, path: w.path, name: w.name })
-                  })
-                  .catch((e) => {
-                    console.error('[wallpaper]', e)
-                    showToast(t('Не удалось загрузить фон'), 'error')
-                  })
-              }}
-            >
-              <span className="wp-item-ph">
-                <Icon id="i-upload" />
-              </span>
-              <span>{t('Загрузить')}</span>
-            </div>
           </div>
           <div className="wp-row">
             <span className="lab">{t('Анимация')}</span>

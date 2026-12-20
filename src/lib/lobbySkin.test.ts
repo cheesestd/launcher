@@ -4,8 +4,14 @@ import type { Wait } from './lobbyLook'
 let detect: () => Promise<boolean> = () => new Promise(() => {})
 
 mock.module('./characterStage', () => ({ nickSkinUrl: (nick: string) => 'https://skins.test/' + nick }))
-mock.module('./gameProfile', () => ({ loadWardrobe: async () => null, textureVersion: 0 }))
+mock.module('./gameProfile', () => ({
+  loadWardrobe: async () => null,
+  textureVersion: 0,
+  skinSource: () => 'epoch',
+  gameProfile: async () => ({ name: '', skinUrl: null, capeUrl: null, model: null }),
+}))
 mock.module('./lookHint', () => ({ lookHint: () => null }))
+mock.module('../state/gameNick', () => ({ useGameNick: { getState: () => ({ skinReady: false }) } }))
 mock.module('../state/accounts', () => ({ lookOwner: () => '' }))
 mock.module('./skinArms', () => ({ detectSlimFromUrl: () => detect() }))
 

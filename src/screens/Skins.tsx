@@ -529,58 +529,60 @@ export function Skins({ on }: { on: boolean }) {
     [previewItems],
   )
 
+  const applySkin = (skin: string, slim: boolean, name: string): Promise<AppliedTexture | null> =>
+    toPngBase64(skin).then(async (png) => {
+      if (hasTauri()) {
+        const localCapePng = msLocalCape?.url ? await toPngBase64(msLocalCape.url).catch(() => '') : ''
+        await setLocalSkin(png, localCapePng, slim).catch(() => undefined)
+      }
+      const target = skinTarget()
+      const current = getAccount()
+      const epochTarget = hasEpochAccount() && target !== 'license'
+      const msTarget = hasTauri() && current?.kind === 'microsoft' && target !== 'epoch'
+      let applied: AppliedTexture | null = null
+      let uploadedSkin: string | null = null
+      let done = 0
+      let lastError: unknown = null
+      if (epochTarget) {
+        try {
+          applied = await uploadTexture('skin', png, slim, name)
+          done++
+        } catch (error) {
+          lastError = error
+        }
+      }
+      if (msTarget && current) {
+        try {
+          const uploaded = await msUploadSkin(current.id, png, slim)
+          done++
+          uploadedSkin = uploaded?.skin || 'data:image/png;base64,' + png
+          if (!applied) {
+            applied = rememberTexture({
+              skinUrl: uploadedSkin,
+              capeUrl: null,
+              model: slim ? 'slim' : 'classic',
+            })
+          }
+        } catch (error) {
+          lastError = error
+        }
+      }
+      if ((epochTarget || msTarget) && done === 0) throw lastError
+      if (current) {
+        const nextSkin = applied?.skinUrl || uploadedSkin
+        if (nextSkin) {
+          setAccountTex((now) => ({
+            ...now,
+            [current.id]: { skin: nextSkin, slim, cape: now[current.id]?.cape ?? null },
+          }))
+        }
+      }
+      return applied
+    })
+
   const wear = (skin: string, slim: boolean, name: string) => {
     setStage({ skin, slim })
-    void toPngBase64(skin)
-      .then(async (png) => {
-        if (hasTauri()) {
-          const localCapePng = msLocalCape?.url ? await toPngBase64(msLocalCape.url).catch(() => '') : ''
-          await setLocalSkin(png, localCapePng, slim).catch(() => undefined)
-        }
-        const target = skinTarget()
-        const current = getAccount()
-        const epochTarget = hasEpochAccount() && target !== 'license'
-        const msTarget = hasTauri() && current?.kind === 'microsoft' && target !== 'epoch'
-        let applied: AppliedTexture | null = null
-        let uploadedSkin: string | null = null
-        let done = 0
-        let lastError: unknown = null
-        if (epochTarget) {
-          try {
-            applied = await uploadTexture('skin', png, slim, name)
-            done++
-          } catch (error) {
-            lastError = error
-          }
-        }
-        if (msTarget && current) {
-          try {
-            const uploaded = await msUploadSkin(current.id, png, slim)
-            done++
-            uploadedSkin = uploaded?.skin || 'data:image/png;base64,' + png
-            if (!applied) {
-              applied = rememberTexture({
-                skinUrl: uploadedSkin,
-                capeUrl: null,
-                model: slim ? 'slim' : 'classic',
-              })
-            }
-          } catch (error) {
-            lastError = error
-          }
-        }
-        if ((epochTarget || msTarget) && done === 0) throw lastError
-        if (current) {
-          const nextSkin = applied?.skinUrl || uploadedSkin
-          if (nextSkin) {
-            setAccountTex((now) => ({
-              ...now,
-              [current.id]: { skin: nextSkin, slim, cape: now[current.id]?.cape ?? null },
-            }))
-          }
-        }
-        return applied
-      })
+    void applySkin(skin, slim, name)
       .then((applied) => {
         if (applied?.skinUrl) setStage({ skin: applied.skinUrl, slim })
         showToast(t('Скин «{name}» надет', { name }))
@@ -880,18 +882,13 @@ export function Skins({ on }: { on: boolean }) {
         return !!item && !item.development
       }),
     )
-    void toPngBase64(outfit.skin.url)
-      .then(async (png) => {
-        if (hasTauri()) {
-          const localCapePng = msLocalCape?.url ? await toPngBase64(msLocalCape.url).catch(() => '') : ''
-          await setLocalSkin(png, localCapePng, outfit.skin.slim).catch(() => undefined)
-        }
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        setOutfitBusy(null)
+    void applySkin(outfit.skin.url, outfit.skin.slim, outfit.name)
+      .then((applied) => {
+        if (applied?.skinUrl) setStage({ skin: applied.skinUrl, slim: outfit.skin.slim })
         showToast(t('Образ «{name}» надет', { name: outfit.name }))
       })
+      .catch(() => showToast(t('Не удалось надеть скин'), 'error'))
+      .finally(() => setOutfitBusy(null))
   }
 
   const saveOutfit = () => {

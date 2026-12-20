@@ -14,16 +14,3 @@ export const DUO_EMOTE_CODES = [
 const KNOWN: ReadonlySet<string> = new Set(DUO_EMOTE_CODES)
 
 export const isDuoEmote = (code: string | null | undefined): boolean => !!code && KNOWN.has(code)
-
-export type DuoInvites = 'all' | 'friends' | 'none'
-
-export const DUO_INVITES_DEFAULT: DuoInvites = 'all'
-
-export const DUO_INVITE_OPTIONS: [DuoInvites, string][] = [
-  ['all', 'Все'],
-  ['friends', 'Друзья'],
-  ['none', 'Никто'],
-]
-
-export const isDuoInvites = (value: unknown): value is DuoInvites =>
-  value === 'all' || value === 'friends' || value === 'none'

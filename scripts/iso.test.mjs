@@ -17,7 +17,10 @@ function descriptor(type, name) {
   } else if (type === 2) {
     const ucs2 = Buffer.from(name, 'utf16le')
     ucs2.swap16()
-    sector.fill(0x20, 40, 72)
+    for (let i = 40; i < 72; i += 2) {
+      sector[i] = 0x20
+      sector[i + 1] = 0x00
+    }
     ucs2.copy(sector, 40, 0, Math.min(ucs2.length, 32))
   }
   return sector

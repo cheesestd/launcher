@@ -1,25 +1,15 @@
 import { Icon } from './Icon'
 import { BuildIcon } from './playhub/BuildIcon'
-import { LOADER_NAME, buildTitle, fmtPlaytime, loaderId, whenText } from '../lib/format'
+import { LOADER_NAME, buildTitle, loaderId } from '../lib/format'
 import { useProfiles } from '../state/profiles'
 import { realLaunch } from '../lib/launch'
-import { useLobby } from '../state/lobbyMode'
 import { useGame } from '../state/game'
-import type { PlayStats } from '../ipc/commands'
 import { RustBadge } from './build/RustBadge'
 import { useT } from '../i18n'
 
 type Profile = ReturnType<typeof useProfiles.getState>['profiles'][number]
 
-export function BuildCard({
-  p,
-  hours,
-  withLast,
-}: {
-  p: Profile
-  hours: PlayStats['builds'][number] | null
-  withLast?: boolean
-}) {
+export function BuildCard({ p }: { p: Profile }) {
   const t = useT()
   const selected = useProfiles((s) => s.selected)
   const setSelected = useProfiles((s) => s.setSelected)
@@ -27,7 +17,6 @@ export function BuildCard({
 
   const play = () => {
     setSelected(p.name)
-    useLobby.getState().pick({ kind: 'build', name: p.name })
     realLaunch(p.name)
   }
 
@@ -61,12 +50,6 @@ export function BuildCard({
           {LOADER_NAME(p) + ' · ' + p.version}
           <RustBadge profile={p.name} version={p.version} loader={loaderId(p)} />
         </span>
-        {hours ? (
-          <span className="meta build-hours">
-            <Icon id="i-clock" />
-            {fmtPlaytime(hours.seconds) + (withLast && hours.last ? ' · ' + whenText(hours.last) : '')}
-          </span>
-        ) : null}
       </span>
     </button>
   )

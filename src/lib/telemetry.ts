@@ -2,7 +2,7 @@
 
 
 import { hasTauri } from '../ipc/tauri'
-import { appVersion, deviceSpecs, diskKind, epochApi, realtimeBeat, rememberBeat, rememberInstallId, setGameTelemetry } from '../ipc/commands'
+import { appVersion, deviceSpecs, diskKind, epochApi, rememberInstallId, setGameTelemetry } from '../ipc/commands'
 import { LAUNCHER_API, apiHeaders } from './api'
 import { apiGate, createBackoff } from './net/backoff'
 import { detectGpu } from './gpu'
@@ -412,44 +412,14 @@ async function liveBeatBody(
 }
 
 
-export async function rememberLiveBeat(
-  status: 'idle' | 'playing',
-  meta?: { build?: string | null; mc?: string | null; server?: string | null },
-): Promise<void> {
-  if (!hasTauri() || !telemetryEnabled()) return
-  await rememberBeat('/launcher/heartbeat', await liveBeatBody(status, meta))
-}
-
-
-export async function realtimeClientInfo(): Promise<{ installId: string | null; version: string; os: string }> {
-  const dev = await initDevice()
-  return { installId: telemetryEnabled() ? dev.installId : null, version: dev.appVersion, os: dev.os }
-}
-
-
-async function socketBeat(body: LiveBeatPayload): Promise<boolean> {
-  let outcome: Awaited<ReturnType<typeof realtimeBeat>>
-  try {
-    outcome = await realtimeBeat(body)
-  } catch {
-    return false
-  }
-  if (outcome === 'http') return false
-  void Promise.resolve(rememberBeat('/launcher/heartbeat', body)).catch(noted('telemetry-beat'))
-  return true
-}
-
 export async function liveBeat(
   status: 'idle' | 'playing',
   meta?: { build?: string | null; mc?: string | null; server?: string | null },
   force = false,
 ): Promise<void> {
-  if (hasTauri() && telemetryEnabled() && (await socketBeat(await liveBeatBody(status, meta)))) return
   const payload = await liveBeatPayload(status, meta, force)
   if (!payload) return
   if (hasTauri()) {
-    void Promise.resolve(rememberBeat('/launcher/heartbeat', payload)).catch(noted('telemetry-beat'))
-    
     if (apiGate.wait('/launcher/heartbeat') > 0) return
     try {
       await epochApi('/launcher/heartbeat', 'POST', payload)

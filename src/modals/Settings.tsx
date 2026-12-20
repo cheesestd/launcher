@@ -13,7 +13,6 @@ import {
   listJavaRuntimes,
   openGameFolder,
   openUrl,
-  convertFileSrc,
   pickGameDir,
   pickJavaPath,
   removeJavaRuntime,
@@ -22,7 +21,6 @@ import {
   deviceSpecs,
   discordClear,
 } from '../ipc/commands'
-import { useMcVersionList } from '../state/mcVersionList'
 import { refreshProfiles, useProfiles } from '../state/profiles'
 import { useLobby } from '../state/lobbyMode'
 import type { JavaInfo, JavaRuntime } from '../ipc/commands'
@@ -43,7 +41,6 @@ import { isBetaVersion } from '../lib/betaVersion'
 import { useUpdate } from '../state/update'
 import { fetchSounds, playSound, setSoundMode, soundMode, soundVolume } from '../lib/sound'
 import type { SoundMode } from '../lib/sound'
-import { autostartOn, setAutostart } from '../lib/autostart'
 import { Slider } from '../components/Slider'
 import { Select } from '../components/Select'
 import { t, useT } from '../i18n'
@@ -78,10 +75,8 @@ import type { LaunchWindowMode } from '../lib/window'
 import type { SkinSource } from '../lib/gameProfile'
 import { useFestive, useFestiveMusic } from '../lib/festiveStore'
 import { useSnowChoice, useSnowOn } from '../lib/festiveSnow'
-import { canPickBackdrop, pickBackdrop } from '../lib/pickBackdrop'
 import { STILLS } from '../lib/wallpaper'
 import { useWallpaper } from '../state/wallpaper'
-import { openWallpaperLibrary } from '../components/wallpaperLibStore'
 import { TAB_MS_DEFAULT, useViewPrefs } from '../state/viewPrefs'
 import type { PerfMode } from '../state/viewPrefs'
 import { ThemePicker } from '../components/ThemePicker'
@@ -137,7 +132,6 @@ export function Settings({ on }: { on: boolean }) {
   const [ramGb, setRamGb] = useState(0)
   const [ramMax, setRamMax] = useState(RAM_MAX_GB)
   const ramTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const showSnapshots = useMcVersionList((s) => s.show)
   const [cacheMb, setCacheMb] = useState<number | null>(null)
   const [clearing, setClearing] = useState(false)
   const [moving, setMoving] = useState(false)
@@ -147,7 +141,6 @@ export function Settings({ on }: { on: boolean }) {
   const [discord, setDiscord] = useState(() => localStorage.getItem('m-discord') !== '0')
   const [backAfterGame, setBackAfterGame] = useState(restoreOnGameExit)
   const [tray, setTray] = useState(hasTray)
-  const [autostart, setAutostartOn] = useState(false)
   const [musicAuto, setMusicAuto] = useState(musicAutostartOn)
   const [soundMd, setSoundMd] = useState<SoundMode>(soundMode)
   const [soundVol, setSoundVol] = useState(soundVolume)
@@ -181,7 +174,6 @@ export function Settings({ on }: { on: boolean }) {
     if (!on || !hasTauri()) return
     setTray(hasTray())
     setTrayCloseOn(trayCloseEnabled())
-    void autostartOn().then(setAutostartOn)
     if (!ver) void appVersion().then(setVer).catch(() => {})
     if (cacheMb === null)
       void cacheSize()
@@ -281,27 +273,6 @@ export function Settings({ on }: { on: boolean }) {
   }
 
   const wp = useWallpaper()
-  const ownPictures = wp.gallery.filter((c) => c.kind !== 'video')
-
-  const uploadBackdrop = () => {
-    if (!canPickBackdrop()) {
-      onlyApp(t('Свой фон'))
-      return
-    }
-    void pickBackdrop()
-      .then((picked) => {
-        if (!picked) return
-        if (picked.kind === 'video') {
-          showToast(t('Фоном ставится картинка: PNG, JPG или WebP'), 'error')
-          return
-        }
-        wp.addCustom(picked)
-      })
-      .catch((e) => {
-        console.error('[settings] backdrop', e)
-        showToast(t('Фон не загрузился — попробуй другую картинку'), 'error')
-      })
-  }
 
   
 
@@ -337,7 +308,7 @@ export function Settings({ on }: { on: boolean }) {
         </Group>
       </Block>
 
-      <Block keys="фон лобби обои картинка фото свой фон загрузить сцена галерея">
+      <Block keys="фон лобби обои картинка фото сцена">
         <Group title={t('Фон')}>
           <div className="s2-wp">
             <button
@@ -359,57 +330,6 @@ export function Settings({ on }: { on: boolean }) {
                 <span>{v.name}</span>
               </button>
             ))}
-            {ownPictures.map((c) => (
-              <div
-                key={c.path}
-                role="button"
-                tabIndex={0}
-                aria-label={c.name || t('Свой фон')}
-                className={
-                  's2-wp-tile' + (wp.wpCur === 'custom' && wp.custom && wp.custom.path === c.path ? ' on' : '')
-                }
-                onClick={() => wp.setCustom(c)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') wp.setCustom(c)
-                }}
-              >
-                <img src={convertFileSrc(c.path)} alt="" />
-                <span>{c.name || t('Свой фон')}</span>
-                <button
-                  className="s2-wp-del s2-wp-pub"
-                  aria-label={t('Опубликовать в библиотеку')}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    if (onlyApp(t('Публикация фона'))) return
-                    openWallpaperLibrary('mine', c)
-                  }}
-                >
-                  <Icon id="i-send" />
-                </button>
-                <button
-                  className="s2-wp-del"
-                  aria-label={t('Удалить фон')}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    wp.removeCustom(c.path)
-                  }}
-                >
-                  <Icon id="i-trash" />
-                </button>
-              </div>
-            ))}
-            <button className="s2-wp-tile add" onClick={() => openWallpaperLibrary()}>
-              <span className="s2-wp-ph">
-                <Icon id="i-image" />
-              </span>
-              <span>{t('Библиотека')}</span>
-            </button>
-            <button className="s2-wp-tile add" onClick={uploadBackdrop}>
-              <span className="s2-wp-ph">
-                <Icon id="i-upload" />
-              </span>
-              <span>{t('Свой фон')}</span>
-            </button>
           </div>
         </Group>
       </Block>
@@ -703,14 +623,6 @@ export function Settings({ on }: { on: boolean }) {
             }}
           />
         </Row>
-        <Row title={t('Снапшоты в списке версий')} keys="версии тестовые снапшоты">
-          <Toggle
-            id="setSnapshots"
-            label={t('Снапшоты в списке версий')}
-            on={showSnapshots}
-            onChange={() => useMcVersionList.getState().setShow(!showSnapshots)}
-          />
-        </Row>
       </Group>
     </>
   )
@@ -949,24 +861,6 @@ export function Settings({ on }: { on: boolean }) {
           >
             {t('Открыть')}
           </button>
-        </Row>
-        <Row title={t('Запускать вместе с системой')} hint={t('Сразу в трей')} keys="автозапуск автозагрузка система windows трей включение">
-          <Toggle
-            label={t('Запускать вместе с системой')}
-            on={autostart}
-            onChange={() => {
-              const next = !autostart
-              setAutostartOn(next)
-              if (!hasTauri()) return
-              setAutostart(next)
-                .then(setAutostartOn)
-                .catch((err) => {
-                  console.error('[settings] autostart', err)
-                  setAutostartOn(!next)
-                  showToast(t('Система не дала — попробуй ещё раз'), 'error', false)
-                })
-            }}
-          />
         </Row>
         <Row title={t('Крестик прячет в трей')} hint={tray ? undefined : t('Трей недоступен в этой системе')} keys="трей закрывать окно свернуть">
           <Toggle

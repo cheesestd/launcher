@@ -95,12 +95,11 @@ const cdn = (files, { lie = {} } = {}) => async (url, init = {}) => {
     : new Response(bytes, { status: 200 })
 }
 
-test('17 объектов набора: вся выкладка манифеста названа так, как их просит ядро', () => {
+test('7 объектов набора: вся выкладка манифеста названа так, как их просит ядро', () => {
   const manifest = JSON.parse(readFileSync(MANIFEST, 'utf8'))
   const objects = objectsOf(manifest)
-  expect(objects.length).toBe(17)
-  expect(new Set(objects.map((o) => o.key)).size, 'имена объектов не повторяются').toBe(17)
-  expect(objects.filter((o) => o.key.endsWith('.zip')).length, 'пакет Arcania один').toBe(1)
+  expect(objects.length).toBe(7)
+  expect(new Set(objects.map((o) => o.key)).size, 'имена объектов не повторяются').toBe(7)
   for (const o of objects) expect(o.key).toMatch(/^[0-9a-f]{64}\.[a-z0-9]{2,5}$/)
 })
 

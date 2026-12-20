@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { activeInstalls, cancelInstall, pauseInstall } from '../ipc/commands'
+import { activeInstalls } from '../ipc/commands'
 import { listenInstallProgress } from '../ipc/events'
 import { hasTauri } from '../ipc/tauri'
 import { reportInstallFailure } from '../lib/crash'
@@ -185,33 +185,6 @@ export function runInstall<T>(o: RunOptions<T>): boolean {
       else showToast('' + e, 'error')
     })
   return true
-}
-
-export function stopInstall(key: string): void {
-  const task = useInstalls.getState().tasks[key]
-  if (!task || task.state !== 'run') return
-  useInstalls.getState().patch(key, { msg: t('Отменяем…') })
-  void cancelInstall(key)
-    .then((stopped) => {
-      
-      
-      if (!stopped) useInstalls.getState().drop(key)
-    })
-    .catch((e) => showToast(t('Не удалось отменить: {error}', { error: tx(e) }), 'error'))
-}
-
-
-
-export function togglePause(key: string): void {
-  const task = useInstalls.getState().tasks[key]
-  if (!task || task.state !== 'run' || !task.pausable) return
-  const paused = !task.paused
-  void pauseInstall(key, paused)
-    .then((ok) => {
-      if (ok) useInstalls.getState().patch(key, { paused })
-      else useInstalls.getState().patch(key, { pausable: false, paused: false })
-    })
-    .catch((e) => showToast(paused ? t('Не удалось поставить на паузу: {error}', { error: tx(e) }) : t('Не удалось продолжить: {error}', { error: tx(e) }), 'error'))
 }
 
 export const runningMsg = (task: InstallTask, text: string): string =>

@@ -13,8 +13,8 @@ describe('every text the launcher shows has a translation in every public langua
   const ui = extractKeys()
   const core = extractCoreKeys()
   test('the scan finds both interface and core texts', () => {
-    expect(ui.size, 'the t() scan found almost nothing: the extractor broke, and this test would pass on an empty list').toBeGreaterThan(3000)
-    expect(core.size, 'the core scan found almost nothing: Rust messages would go unchecked').toBeGreaterThan(500)
+    expect(ui.size, 'the t() scan found almost nothing: the extractor broke, and this test would pass on an empty list').toBeGreaterThan(900)
+    expect(core.size, 'the core scan found almost nothing: Rust messages would go unchecked').toBeGreaterThan(250)
   })
   for (const code of PUBLIC)
     test(code, () => {
