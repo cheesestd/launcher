@@ -1,10 +1,10 @@
-{
+﻿{
   "about": "Файлы, которые отдают кнопки «Скачать» Epoch Launcher. Проверка Verify downloads сверяет хранилище с этим списком при каждом прогоне: заменить файл незаметно нельзя. SHA-256 заполняется после сборки и подписи установщика; пока хеш пуст, файл пропускается с предупреждением.",
   "base": "https://github.com/cheesestd/launcher/releases/latest/download/",
   "files": [
     {
       "name": "EpochLauncherSetup.exe",
-      "sha256": "38fd1ec1295ed1a7cf3267fd76757321f70f9d40031970161e8499e06049897a",
+      "sha256": "a140f4ca51e122649947949322c84d8b768ff2ff7e19f59efc291e6bd0d4a426",
       "signed": "none",
       "signer": "Cheese Studio (SignPath pending)",
       "built": "local build, 20.12.2026"
