@@ -10,7 +10,7 @@ use tauri::AppHandle;
 use crate::install;
 
 pub const PACK_ID: &str = "brasshorizon";
-pub const PACK_NAME: &str = "Epoch: Brass Horizon";
+pub const PACK_NAME: &str = "Epoch: Evolution";
 pub const LEGACY_PACK_ID: &str = "continuum2";
 const CDN: &str = "https://cdn.cheesestd.xyz/packs";
 const STATE_FILE: &str = ".epoch-pack.json";

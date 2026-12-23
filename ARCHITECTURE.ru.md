@@ -21,7 +21,7 @@ src-tauri/src/*.rs      files, install, pack, content_icons, auth, cosmetics, se
 - [src-tauri/src/main.rs](src-tauri/src/main.rs) — точка входа, вызывает `run()` и скрывает консоль в релизной сборке.
 - [src-tauri/src/lib.rs](src-tauri/src/lib.rs) — сборка приложения Tauri: плагины updater и process, трей, команды в `generate_handler!`, запуск игры, настройки сборки, команды пака, список контента, логи, скриншоты и `epoch_api`.
 - [src-tauri/src/files.rs](src-tauri/src/files.rs) — папки игры, размер и кэш, поиск и скачивание Java (Temurin, Zulu, Semeru; zip и tar.gz для macOS, системные JDK через `java_home`), логи, дедупликация, бэкапы, перенос папки игры.
-- [src-tauri/src/install.rs](src-tauri/src/install.rs) — установка клиента Minecraft 1.20.1, библиотек, ассетов, Java 17 и Forge 47.3.0; выбор нативных библиотек под ОС и архитектуру (включая `natives-macos` и `natives-macos-arm64`).
+- [src-tauri/src/install.rs](src-tauri/src/install.rs) — установка клиента Minecraft 1.21.1, библиотек, ассетов, Java 21 и NeoForge 21.1.268; выбор нативных библиотек под ОС и архитектуру (включая `natives-macos` и `natives-macos-arm64`).
 - [src-tauri/src/pack.rs](src-tauri/src/pack.rs) — синхронизация сборки `brasshorizon` с `cdn.cheesestd.xyz/packs` (и удаление папки прошлой сборки `continuum2`), проверка SHA-256, докачка, пауза/отмена, проверка и переустановка.
 - [src-tauri/src/content_icons.rs](src-tauri/src/content_icons.rs) — иконки из локальных jar/zip, Modrinth по sha1/sha512, CurseForge по fingerprint, кэш на диске.
 - [src-tauri/src/auth.rs](src-tauri/src/auth.rs) — вход Epoch, device flow Microsoft (на macOS и Linux), цепочка Xbox Live/XSTS/Minecraft.
@@ -74,7 +74,7 @@ src-tauri/src/*.rs      files, install, pack, content_icons, auth, cosmetics, se
 
 `launch_managed` в [lib.rs](src-tauri/src/lib.rs) обслуживает единственную управляемую сборку:
 
-1. **Установка**: `install::ensure` проверяет наличие Java 17, затем ставит клиент Minecraft 1.20.1, библиотеки, ассеты и Forge 47.3.0 (`--installClient`). Прогресс идёт через `launch-progress`.
+1. **Установка**: `install::ensure` проверяет наличие Java 21, затем ставит клиент Minecraft 1.21.1, библиотеки, ассеты и NeoForge 21.1.268 (`--installClient`). Прогресс идёт через `launch-progress`.
 2. **Синхронизация пака**: `pack::sync` читает `latest.json` и `manifest.json`, качает только изменившиеся файлы в `*.part`, проверяет SHA-256, переименовывает и удаляет лишние файлы (сохраняя `saves`, `screenshots`, `logs`, `crash-reports`, `backups` и личные файлы).
 3. **Настройки сборки**: `launch_version` читает `data_dir/settings/<profile>.json`: свои аргументы JVM, размер окна/полный экран, путь/версию/вендора Java, видеокарту, CDS и хуки запуска.
 4. **Аргументы и JVM**: собирает classpath и аргументы Minecraft из JSON версии (разделитель classpath `;` в Windows и `:` в macOS/Linux), учитывает правила ОС (`windows`, `osx`, `linux`) и архитектуры, выбирает нативные библиотеки под платформу, добавляет `-Xmx`, `-XstartOnFirstThread` в macOS, флаги CDS (`-XX:+AutoCreateSharedArchive`, `-XX:SharedArchiveFile`), быстрый старт Java, выбор видеокарты (`reg add` в Windows, env в Linux; в macOS штатный выбор системы), обёртку/команды до запуска и переменные окружения.

@@ -18,11 +18,13 @@ const PENDING_TTL: Duration = Duration::from_secs(20 * 60);
 fn http() -> &'static reqwest::Client {
     static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
     CLIENT.get_or_init(|| {
-        reqwest::Client::builder()
-            .user_agent(concat!("Epoch Launcher/", env!("CARGO_PKG_VERSION")))
-            .timeout(Duration::from_secs(25))
-            .build()
-            .expect("http client")
+        crate::add_system_proxy(
+            reqwest::Client::builder()
+                .user_agent(concat!("Epoch Launcher/", env!("CARGO_PKG_VERSION")))
+                .timeout(Duration::from_secs(25)),
+        )
+        .build()
+        .expect("http client")
     })
 }
 

@@ -21,7 +21,7 @@ Top-level files of the core:
 - [src-tauri/src/main.rs](src-tauri/src/main.rs): the entry point, calls `run()` and hides the console in release builds.
 - [src-tauri/src/lib.rs](src-tauri/src/lib.rs): builds the Tauri app: the updater and process plugins, the tray, `AppState`-free commands in `generate_handler!`, launch pipeline, profile settings, pack update commands, content listing, logs, screenshots and `epoch_api`.
 - [src-tauri/src/files.rs](src-tauri/src/files.rs): game folders, disk usage, cache, Java lookup/download (Temurin, Zulu, Semeru; zip and tar.gz for macOS, system JDKs via `java_home`), logs, dedupe, backups, game folder moving.
-- [src-tauri/src/install.rs](src-tauri/src/install.rs): Minecraft 1.20.1 client, libraries, assets, Java 17 and Forge 47.3.0 installation; picks native libraries for the current OS and architecture (including `natives-macos` and `natives-macos-arm64`).
+- [src-tauri/src/install.rs](src-tauri/src/install.rs): Minecraft 1.21.1 client, libraries, assets, Java 21 and NeoForge 21.1.268 installation; picks native libraries for the current OS and architecture (including `natives-macos` and `natives-macos-arm64`).
 - [src-tauri/src/pack.rs](src-tauri/src/pack.rs): synchronization of the managed `brasshorizon` build from `cdn.cheesestd.xyz/packs` (plus removal of the legacy `continuum2` folder), SHA-256 verification, resume, pause/cancel, verify and reinstall.
 - [src-tauri/src/content_icons.rs](src-tauri/src/content_icons.rs): icons from local jars/zips, Modrinth by sha1/sha512 and CurseForge by fingerprint, disk cache.
 - [src-tauri/src/auth.rs](src-tauri/src/auth.rs): Epoch device login, Microsoft device flow (on macOS and Linux), Xbox Live/XSTS/Minecraft session chain.
@@ -74,7 +74,7 @@ Top-level files of the core:
 
 `launch_managed` in [lib.rs](src-tauri/src/lib.rs) handles the single managed build:
 
-1. **Install**: `install::ensure` makes sure Java 17 is available, then installs Minecraft 1.20.1 client, libraries, assets and Forge 47.3.0 (`--installClient`). Progress goes through `launch-progress`.
+1. **Install**: `install::ensure` makes sure Java 21 is available, then installs Minecraft 1.21.1 client, libraries, assets and NeoForge 21.1.268 (`--installClient`). Progress goes through `launch-progress`.
 2. **Pack sync**: `pack::sync` reads `latest.json` and `manifest.json`, downloads only changed files into `*.part`, checks SHA-256, renames them and removes stale files (keeping `saves`, `screenshots`, `logs`, `crash-reports`, `backups` and personal files).
 3. **Profile settings**: `launch_version` reads `data_dir/settings/<profile>.json`: custom JVM args, window size/fullscreen, Java path/major/vendor, GPU preference, CDS and launch hooks.
 4. **Arguments and JVM**: builds the classpath and Minecraft arguments from the version JSON (classpath separator `;` on Windows and `:` on macOS/Linux), honours OS rules (`windows`, `osx`, `linux`) and architecture, picks native libraries for the platform, adds `-Xmx`, `-XstartOnFirstThread` on macOS, optional CDS flags (`-XX:+AutoCreateSharedArchive`, `-XX:SharedArchiveFile`), Java quick-start, GPU preference (`reg add` on Windows, env on Linux; macOS uses the system default), wrapper/pre-launch hooks and environment variables.

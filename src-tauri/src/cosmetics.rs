@@ -178,3 +178,59 @@ pub fn cosmetics_clear_token() -> Result<(), String> {
         Err(error) => Err(format!("не удалось удалить {}: {error}", path.display())),
     }
 }
+
+fn valid_scoped_token(token: &str) -> bool {
+    let len = token.len();
+    (32..=256).contains(&len) && token.chars().all(|ch| ch.is_ascii_hexdigit())
+}
+
+/// Scoped token from epoch-cosmetics.json, if it is valid for the current API root and not expiring.
+pub fn stored_game_token() -> Option<String> {
+    let text = std::fs::read_to_string(scoped_token_path()).ok()?;
+    let value: Value = serde_json::from_str(&text).ok()?;
+    let token = value.get("token")?.as_str()?.trim().to_string();
+    if !valid_scoped_token(&token) {
+        return None;
+    }
+    if let Some(root) = value.get("apiRoot").and_then(|v| v.as_str()) {
+        if root.trim_end_matches('/') != crate::api_base().trim_end_matches('/') {
+            return None;
+        }
+    }
+    if let Some(expires) = value.get("expiresAt").and_then(|v| v.as_str()) {
+        if let Ok(at) = chrono::DateTime::parse_from_rfc3339(expires.trim()) {
+            if at.with_timezone(&chrono::Utc) <= chrono::Utc::now() + chrono::Duration::hours(1) {
+                return None;
+            }
+        }
+    }
+    Some(token)
+}
+
+/// Token handed to the game process through EPOCH_COSMETICS_TOKEN. Never passed on the command line.
+/// Refreshes the scoped token with the account session when it is missing or about to expire.
+pub async fn game_token() -> Option<String> {
+    if let Some(token) = stored_game_token() {
+        return Some(token);
+    }
+    let session = crate::secrets::get("epoch:token")?;
+    let response = crate::api_client()
+        .post(crate::api_url("/cosmetics/token"))
+        .bearer_auth(&session)
+        .header("Accept", "application/json")
+        .timeout(Duration::from_secs(15))
+        .send()
+        .await
+        .ok()?;
+    if !response.status().is_success() {
+        return None;
+    }
+    let body: Value = response.json().await.ok()?;
+    let token = body.get("token")?.as_str()?.trim().to_string();
+    if !valid_scoped_token(&token) {
+        return None;
+    }
+    let expires = body.get("expiresAt").and_then(|v| v.as_str()).map(str::to_string);
+    let _ = cosmetics_store_token(token.clone(), expires);
+    Some(token)
+}

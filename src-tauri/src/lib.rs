@@ -19,6 +19,7 @@ mod cosmetics;
 mod discord;
 mod files;
 pub mod install;
+mod looks_mod;
 mod music;
 #[cfg(windows)]
 mod oauth_window;
@@ -798,7 +799,7 @@ pub async fn launch_version(
     let classpath = build_classpath(&root, &id, &version, &natives)?;
     progress("java", at_java, "Ищем Java…");
     let mut java = find_java(&root).ok_or_else(|| {
-        "Java не найдена. Установи Java 17 или задай JAVA_HOME / EPOCH_JAVA.".to_string()
+        "Java не найдена. Установи Java 21 или задай JAVA_HOME / EPOCH_JAVA.".to_string()
     })?;
     if slot_key == pack::PACK_NAME {
         if let Some(bin) = files::managed_java_for(install::JAVA_MAJOR, "temurin") {
@@ -1087,6 +1088,12 @@ pub async fn launch_version(
     for (k, v) in &hooks.env {
         command.env(k, v);
     }
+    // Session-scoped environment for the looks_mod cosmetics renderer. The scoped token is never
+    // passed as a JVM argument (it would be visible in the process list) and never logged.
+    command.env("EPOCH_API_BASE", api_base());
+    if let Some(token) = cosmetics::game_token().await {
+        command.env("EPOCH_COSMETICS_TOKEN", token);
+    }
     apply_gpu_pref(&mut command, &java, &settings);
     #[cfg(windows)]
     {
@@ -1095,7 +1102,7 @@ pub async fn launch_version(
     }
     let mut child = command.spawn().map_err(|e| {
         format!(
-            "Не удалось запустить Java ({}): {e}\nПроверь, что Java 17 установлена.",
+            "Не удалось запустить Java ({}): {e}\nПроверь, что Java 21 установлена.",
             java.display()
         )
     })?;
@@ -1257,13 +1264,13 @@ fn list_profiles() -> Value {
         "name": pack::PACK_NAME,
         "version": install::MC_VERSION,
         "fabric": false,
-        "loader": "forge",
+        "loader": "neoforge",
         "icon": managed_icon,
         "pack": pack::PACK_ID,
-        "installed": installed.iter().any(|id| id == install::FORGE_ID),
+        "installed": installed.iter().any(|id| id == install::NEOFORGE_ID),
     })];
     for id in installed {
-        if id == install::FORGE_ID || id == "neoforge-21.1.268" {
+        if id == install::NEOFORGE_ID {
             continue;
         }
         let version = read_version_json(&root, &id).unwrap_or_else(|_| json!({}));
@@ -1848,7 +1855,7 @@ async fn allowed_extra() -> Vec<String> {
         pack::PACK_ID
     );
     let url = url.as_str();
-    let client = match reqwest::Client::builder().timeout(Duration::from_secs(6)).build() { Ok(c) => c, Err(_) => return Vec::new() };
+    let client = match add_system_proxy(reqwest::Client::builder().timeout(Duration::from_secs(6))).build() { Ok(c) => c, Err(_) => return Vec::new() };
     let value = match client.get(url).send().await { Ok(r) if r.status().is_success() => r.json::<Value>().await.ok(), _ => None };
     let Some(value) = value else {
         return fs::read_to_string(&cache)
@@ -2449,7 +2456,7 @@ fn minecraft_news() -> Value {
 #[tauri::command]
 async fn api_reachability() -> Value {
     let started = now_ms();
-    let ok = reqwest::Client::new()
+    let ok = api_client()
         .get("https://api.minecraftservices.com")
         .timeout(std::time::Duration::from_secs(6))
         .send()
@@ -2833,9 +2840,20 @@ async fn launch_managed(
     install::ensure_not_cancelled()?;
     let dir = pack::game_dir(&root);
     fs::create_dir_all(&dir).map_err(|e| format!("Не создать {}: {e}", dir.display()))?;
+    // Ставим мод косметики в сборку (best-effort: ошибка установки не должна срывать запуск).
+    match looks_mod::install(&dir).await {
+        Ok(message) => {
+            let _ = app.emit("looks-mod-install", json!({ "ok": true, "message": message }));
+            println!("{message}");
+        }
+        Err(message) => {
+            let _ = app.emit("looks-mod-install", json!({ "ok": false, "message": message }));
+            eprintln!("{message}");
+        }
+    }
     launch_version(
         Some(app),
-        install::FORGE_ID,
+        install::NEOFORGE_ID,
         nick,
         ram_mb,
         auth,
@@ -3001,6 +3019,15 @@ pub(crate) fn api_url(path: &str) -> String {
     }
 }
 
+pub(crate) fn add_system_proxy(builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
+    if let Some(proxy) = system_proxy() {
+        if let Ok(proxy) = reqwest::Proxy::all(&proxy) {
+            return builder.proxy(proxy);
+        }
+    }
+    builder
+}
+
 fn system_proxy() -> Option<String> {
     for key in [
         "HTTPS_PROXY",
@@ -3024,6 +3051,26 @@ fn system_proxy() -> Option<String> {
 
     #[cfg(windows)]
     {
+        let enabled = hidden_command("reg")
+            .args([
+                "query",
+                r"HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings",
+                "/v",
+                "ProxyEnable",
+            ])
+            .output()
+            .ok()
+            .map(|out| {
+                let text = String::from_utf8_lossy(&out.stdout);
+                text.lines()
+                    .find(|line| line.contains("ProxyEnable"))
+                    .and_then(|line| line.split_whitespace().last())
+                    .is_some_and(|value| value.trim() == "0x1" || value.trim() == "1")
+            })
+            .unwrap_or(false);
+        if !enabled {
+            return None;
+        }
         let output = hidden_command("reg")
             .args([
                 "query",
@@ -3111,15 +3158,10 @@ pub(crate) fn api_client() -> reqwest::Client {
     static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
     CLIENT
         .get_or_init(|| {
-            let mut builder = reqwest::Client::builder()
+            let builder = reqwest::Client::builder()
                 .user_agent(concat!("Epoch Launcher/", env!("CARGO_PKG_VERSION")))
                 .timeout(Duration::from_secs(25));
-            if let Some(proxy) = system_proxy() {
-                if let Ok(proxy) = reqwest::Proxy::all(&proxy) {
-                    builder = builder.proxy(proxy);
-                }
-            }
-            builder.build().unwrap_or_else(|_| reqwest::Client::new())
+            add_system_proxy(builder).build().unwrap_or_else(|_| reqwest::Client::new())
         })
         .clone()
 }

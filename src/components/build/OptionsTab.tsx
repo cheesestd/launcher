@@ -354,7 +354,7 @@ export function OptionsTab({ profile, onIcon }: { profile: string; onIcon?: (ico
           <span className="bpg-core-v">
             <b>{profileData ? LOADER_NAME(profileData) : 'Forge'}</b>
             <span className="bpg-core-dot">·</span>
-            <b>{profileData ? 'Minecraft ' + profileData.version : 'Minecraft 1.20.1'}</b>
+            <b>{profileData ? 'Minecraft ' + profileData.version : 'Minecraft 1.21.1'}</b>
           </span>
         </div>
       </div>

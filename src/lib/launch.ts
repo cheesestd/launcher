@@ -433,7 +433,9 @@ export function stopWaitingGame(profile: string) {
 }
 
 
-export function realLaunch(name: string) {
+export const MANAGED_SERVER = '45.93.200.58:25565'
+
+export function realLaunch(name: string, server?: string) {
   if (launching) {
     showToast(t('Игра уже запускается'))
     return
@@ -447,24 +449,24 @@ export function realLaunch(name: string) {
       void raiseRunning(prof)
         .then((outcome) => {
           const after = afterRaise(outcome, { running: t('Игра уже запущена'), starting: t('Игра уже запускается') })
-          if (after.launch) doLaunch(name)
+          if (after.launch) doLaunch(name, server)
           else if (after.notice) showToast(after.notice)
         })
-        .catch(() => doLaunch(name))
+        .catch(() => doLaunch(name, server))
       return
     }
     void confirmSecondCopy(prof).then((ok) => {
-      if (ok) doLaunch(name)
+      if (ok) doLaunch(name, server)
     })
     return
   }
-  launchWithRoom(name)
+  launchWithRoom(name, server)
 }
 
 let checkingRoom = false
 
 
-function launchWithRoom(name: string) {
+function launchWithRoom(name: string, server?: string) {
   if (checkingRoom) return
   checkingRoom = true
   void import('./launchFix')
@@ -472,11 +474,11 @@ function launchWithRoom(name: string) {
     .catch(() => true)
     .then((go) => {
       checkingRoom = false
-      if (go) doLaunch(name)
+      if (go) doLaunch(name, server)
     })
 }
 
-function doLaunch(name: string) {
+function doLaunch(name: string, server?: string) {
   if (launching) {
     showToast(t('Игра уже запускается'))
     return
@@ -502,8 +504,8 @@ function doLaunch(name: string) {
     return
   }
   try {
-    setGameSession(name)
-    heartbeat('playing')
+    setGameSession(name, server ?? null)
+    heartbeat('playing', server ?? null)
   } catch {}
   
   let unlisten: UnlistenFn | null = null
@@ -534,6 +536,10 @@ function doLaunch(name: string) {
     if (epoch !== cancelEpoch) throw new Error(CANCELLED_TEXT)
     void claimJoin(null)
     const prepMs = Math.round(performance.now() - launchStartedAt)
+    const target = prof || useProfiles.getState().selected || ''
+    if (server) {
+      return quickPlay(target, a.nick, ramMbFor(target), null, server, a.auth, prepMs)
+    }
     return prof
       ? launchProfile(prof, a.nick, ramMbFor(prof), a.auth, prepMs)
       : launchGame('latest', a.nick, false, ramMbFor('default'), a.auth, prepMs)
@@ -588,6 +594,7 @@ function doLaunch(name: string) {
       void packInfo().then((pack) => trackTimed('game_launch', launchStartedAt, { ...launchInfo, ...pack }))
       useGame.getState().addRunning(prof || 'default')
       if (prof) rememberTrayBuild(prof)
+      if (server) rememberPlay(prof || 'default', null, server, null)
       window.dispatchEvent(new Event('epoch-game-started'))
       stopProgress()
       showToast(t('Игра запущена'))
@@ -643,7 +650,7 @@ function doLaunch(name: string) {
       if (horizon && prof) {
         surfaceLaunchFailure()
         void import('./horizon')
-          .then((m) => m.javaFallback(prof, horizon, () => realLaunch(prof)))
+          .then((m) => m.javaFallback(prof, horizon, () => realLaunch(prof, server)))
           .catch(() => showLaunchError(err))
         return
       }
@@ -654,7 +661,7 @@ function doLaunch(name: string) {
             const fix = m.classifyLaunchError(text)
             if (!fix) return showLaunchError(err)
             surfaceLaunchFailure()
-            if (await m.offerLaunchFix(prof, fix)) realLaunch(prof)
+            if (await m.offerLaunchFix(prof, fix)) realLaunch(prof, server)
           })
           .catch(() => showLaunchError(err))
         return

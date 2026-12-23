@@ -1,5 +1,5 @@
-// Headless-проверка установки и запуска: качает Java 17, ваниль 1.20.1,
-// Forge и пак. С флагом --launch ещё и запускает игру.
+// Headless-проверка установки и запуска: качает Java 21, ваниль 1.21.1,
+// NeoForge и пак. С флагом --launch ещё и запускает игру.
 // Запуск: cargo run --example pack-install [--launch]
 use std::path::PathBuf;
 
@@ -33,7 +33,7 @@ fn main() {
     let auth = serde_json::json!({ "kind": "offline" });
     let started = tauri::async_runtime::block_on(epoch_launcher_lib::launch_version(
         None,
-        epoch_launcher_lib::install::FORGE_ID,
+        epoch_launcher_lib::install::NEOFORGE_ID,
         &nick,
         6144,
         &auth,

@@ -38,7 +38,7 @@ export function PackBanner() {
   const confirmLegacy = async () => {
     const ok = await uiConfirm(
       t('Удалить старую сборку и скачать {name} {version}? Миры, скриншоты и настройки старой сборки будут удалены безвозвратно.', {
-        name: 'Epoch: Brass Horizon',
+        name: 'Epoch: Evolution',
         version: status?.version ?? '',
       }),
       { title: t('Новая сборка'), confirmLabel: t('Удалить и скачать') },

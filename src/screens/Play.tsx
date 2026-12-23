@@ -19,7 +19,7 @@ import { usePackInstall } from '../state/packInstall'
 
 import { useWallpaper } from '../state/wallpaper'
 import { showToast, useUi } from '../state/ui'
-import { cancelPrelaunch, launchInProgress, realLaunch, startPrelaunch } from '../lib/launch'
+import { cancelPrelaunch, launchInProgress, MANAGED_SERVER, realLaunch, startPrelaunch } from '../lib/launch'
 import { scheduleLaunchWarm } from '../lib/launchWarm'
 import { playButtonState } from '../lib/launchView'
 
@@ -240,7 +240,7 @@ export function Play({ on }: { on: boolean }) {
                   showToast(t('Сборка не выбрана'), 'error')
                   return
                 }
-                if (hasTauri()) realLaunch(sel.name)
+                if (hasTauri()) realLaunch(sel.name, MANAGED_SERVER)
                 else startPrelaunch(sel.name)
               }}
             >
