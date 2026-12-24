@@ -79,9 +79,9 @@ export interface ApiAssetEnvelope {
   keyVersion: number
 }
 
-// Серверная косметика включена: мод looks_mod в сборке читает гардероб из Epoch API.
+// Косметика выключена до готовности мода в сборке и выдачи ассетов игрокам.
 export function serverCosmetics(): boolean {
-  return true
+  return false
 }
 
 export function loadServerCatalog(locale: string = getLocale()): Promise<ApiCatalog> {

@@ -55,6 +55,7 @@ import { loadWorn, WARDROBE_EVENT, type WornCosmetic } from '../../state/outfits
 import { emoteShowMs, showPicker } from '../../lib/lobbyShow'
 import { Nametag, nametagSpot } from '../character/Nametag'
 import { useT } from '../../i18n'
+import { serverCosmetics } from '../../lib/cosmeticsApi'
 import type { CosmeticAnchorName, SkinAnimation, SkinViewEngine } from '../../vendor/mine3d'
 
 
@@ -463,11 +464,14 @@ export function LobbyCharacter({
     const shows: ParticleShow[] = []
     const apply = async () => {
       const mine = ++token
+      if (!serverCosmetics()) {
+        engine.clearCosmetics()
+        return
+      }
       const worn = loadWorn(activeId || '')
       if (!worn.length) {
         if (!alive || mine !== token) return
         engine.clearCosmetics()
-        if (look?.skin) void engine.setSkin(look.skin).catch(() => undefined)
         return
       }
       const catalog = await loadWardrobeCatalog().catch(() => [] as WardrobeItem[])
@@ -477,10 +481,7 @@ export function LobbyCharacter({
         .map((entry) => ({ worn: entry, item: byId.get(entry.id) }))
         .filter((entry): entry is { worn: WornCosmetic; item: WardrobeItem } => !!entry.item)
       engine.clearCosmetics()
-      if (!resolved.length) {
-        if (look?.skin) void engine.setSkin(look.skin).catch(() => undefined)
-        return
-      }
+      if (!resolved.length) return
       const attach = engine as unknown as { attachCosmetic(anchor: CosmeticAnchorName, object: unknown): void }
       const outfit = resolved.map((entry) => entry.item)
       if (look?.skin) {
@@ -490,7 +491,9 @@ export function LobbyCharacter({
           const masks = await resolveMaskUrls(outfit, slimSkin)
           const url = await maskedSkinUrl(skin, masks, slimSkin)
           if (!alive || mine !== token) return
-          await engine.setSkin(url).catch(() => undefined)
+          const src = await textureSource(url).catch(() => url)
+          if (!alive || mine !== token) return
+          await engine.setSkin(src).catch(() => undefined)
         })()
       }
       for (const { worn: entry, item } of resolved) {

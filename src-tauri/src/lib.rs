@@ -19,6 +19,7 @@ mod cosmetics;
 mod discord;
 mod files;
 pub mod install;
+#[allow(dead_code)]
 mod looks_mod;
 mod music;
 #[cfg(windows)]
@@ -1087,12 +1088,6 @@ pub async fn launch_version(
         .stderr(Stdio::piped());
     for (k, v) in &hooks.env {
         command.env(k, v);
-    }
-    // Session-scoped environment for the looks_mod cosmetics renderer. The scoped token is never
-    // passed as a JVM argument (it would be visible in the process list) and never logged.
-    command.env("EPOCH_API_BASE", api_base());
-    if let Some(token) = cosmetics::game_token().await {
-        command.env("EPOCH_COSMETICS_TOKEN", token);
     }
     apply_gpu_pref(&mut command, &java, &settings);
     #[cfg(windows)]
@@ -2840,17 +2835,7 @@ async fn launch_managed(
     install::ensure_not_cancelled()?;
     let dir = pack::game_dir(&root);
     fs::create_dir_all(&dir).map_err(|e| format!("Не создать {}: {e}", dir.display()))?;
-    // Ставим мод косметики в сборку (best-effort: ошибка установки не должна срывать запуск).
-    match looks_mod::install(&dir).await {
-        Ok(message) => {
-            let _ = app.emit("looks-mod-install", json!({ "ok": true, "message": message }));
-            println!("{message}");
-        }
-        Err(message) => {
-            let _ = app.emit("looks-mod-install", json!({ "ok": false, "message": message }));
-            eprintln!("{message}");
-        }
-    }
+    // Looks Mod is not rolled out yet: the jar is not installed and cosmetics stay closed.
     launch_version(
         Some(app),
         install::NEOFORGE_ID,

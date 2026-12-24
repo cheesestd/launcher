@@ -190,7 +190,7 @@ export function Play({ on }: { on: boolean }) {
                     </button>
                   </span>
                 ) : null}
-                {packStatus?.update ? (
+                {packStatus?.update && !packStatus?.legacy ? (
                   <span className="meta" id="lobbyPackUpdate">
                     <span className="hero-num">
                       <Icon id="i-download" />

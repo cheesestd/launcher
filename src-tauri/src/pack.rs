@@ -12,6 +12,7 @@ use crate::install;
 pub const PACK_ID: &str = "brasshorizon";
 pub const PACK_NAME: &str = "Epoch: Evolution";
 pub const LEGACY_PACK_ID: &str = "continuum2";
+const BRASS_HORIZON_VERSION: &str = "1.0.0";
 const CDN: &str = "https://cdn.cheesestd.xyz/packs";
 const STATE_FILE: &str = ".epoch-pack.json";
 const PROTECTED: [&str; 5] = ["saves", "screenshots", "logs", "crash-reports", "backups"];
@@ -86,18 +87,42 @@ pub fn legacy_dir(root: &Path) -> PathBuf {
     root.join("packs").join(LEGACY_PACK_ID)
 }
 
+/// Старая Epoch: Brass Horizon (Forge 1.20.1) лежит в той же папке пакета,
+/// поэтому узнаём её по версии состояния или по старым модам Forge 1.20.1.
+fn brass_horizon_present(dir: &Path) -> bool {
+    let state = read_state(dir);
+    if state.version.is_empty() {
+        return false;
+    }
+    if state.version == BRASS_HORIZON_VERSION {
+        return true;
+    }
+    state.files.keys().any(|path| {
+        path.starts_with("mods/")
+            && (path.contains("1.20.1")
+                || path.contains("(FORGE)")
+                || path.contains("Forge-1.20")
+                || path.contains("forge-1.20"))
+    })
+}
+
 pub fn legacy_present(root: &Path) -> bool {
-    legacy_dir(root).is_dir()
+    legacy_dir(root).is_dir() || brass_horizon_present(&game_dir(root))
 }
 
 /// Удаляет папку прошлой сборки вместе с её мирами, скриншотами и настройками.
 pub fn delete_legacy(root: &Path) -> Result<(), String> {
-    let dir = legacy_dir(root);
-    if !dir.exists() {
-        return Ok(());
+    let old = legacy_dir(root);
+    if old.exists() {
+        fs::remove_dir_all(&old)
+            .map_err(|e| format!("Не удалось удалить старую сборку {}: {e}", old.display()))?;
     }
-    fs::remove_dir_all(&dir)
-        .map_err(|e| format!("Не удалось удалить старую сборку {}: {e}", dir.display()))
+    let dir = game_dir(root);
+    if brass_horizon_present(&dir) && dir.exists() {
+        fs::remove_dir_all(&dir)
+            .map_err(|e| format!("Не удалось удалить старую сборку {}: {e}", dir.display()))?;
+    }
+    Ok(())
 }
 
 pub fn is_managed(name: &str) -> bool {
