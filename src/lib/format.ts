@@ -181,7 +181,7 @@ export const MANAGED_PACK_TITLE = 'Epoch: Evolution'
 
 /** Название сборки задаётся самой сборкой: у управляемой своё имя, у остальных — имя профиля. */
 export const buildTitle = (p?: Profile | null): string =>
-  p?.pack === 'brasshorizon' ? MANAGED_PACK_TITLE : p?.name || MANAGED_PACK_TITLE
+  p?.pack === 'evolution' ? MANAGED_PACK_TITLE : p?.name || MANAGED_PACK_TITLE
 
 
 

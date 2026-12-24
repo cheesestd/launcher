@@ -10,7 +10,7 @@ use std::time::Duration;
 
 const MANIFEST_URL: &str = "https://cdn.cheesestd.xyz/looks-mod/manifest.json";
 const DOWNLOAD_BASE: &str = "https://cdn.cheesestd.xyz/looks-mod/";
-const PACK_LATEST_URL: &str = "https://cdn.cheesestd.xyz/packs/brasshorizon/latest.json";
+const PACK_LATEST_URL: &str = "https://cdn.cheesestd.xyz/packs/evolution/latest.json";
 const TARGET_MC: &str = "1.21.1";
 const TARGET_LOADER: &str = "neoforge";
 const FILE_PREFIX: &str = "looks-mod-neoforge-1.21.1-";

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { MANAGED_PACK_TITLE, buildTitle } from './format'
 
-const managed = { name: 'Epoch: Evolution', version: '1.20.1', fabric: false, loader: 'forge', pack: 'brasshorizon' }
+const managed = { name: 'Epoch: Evolution', version: '1.20.1', fabric: false, loader: 'forge', pack: 'evolution' }
 const custom = { name: 'Моя сборка', version: '1.20.1', fabric: false, loader: 'forge', pack: null }
 
 test('the managed pack shows its own title', () => {
