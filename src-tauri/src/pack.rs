@@ -236,8 +236,11 @@ async fn plan(client: &reqwest::Client, dir: &Path) -> Result<Plan, String> {
         let size = file.get("size").and_then(|v| v.as_u64()).unwrap_or(0);
         total_all += size;
         wanted.insert(path.to_string(), sha.to_string());
-        let same = state.files.get(path).map(String::as_str) == Some(sha)
-            && fs::metadata(&dest).map(|m| m.len() == size).unwrap_or(false);
+        // Файл считается установленным, если он записан в состоянии с тем же хэшем
+        // и ещё существует на диске. Размер не сверяем: часть конфигов (iris,
+        // indigo, packetfixer) игра переписывает при запуске, и это не должно
+        // выглядеть как доступное обновление сборки.
+        let same = state.files.get(path).map(String::as_str) == Some(sha) && dest.is_file();
         if !same {
             queue.push((path.to_string(), size, sha.to_string()));
         }
@@ -367,8 +370,10 @@ async fn sync_inner(app: Option<&AppHandle>, root: &Path) -> Result<String, Stri
     let done = Arc::new(AtomicU64::new(0));
     let done_files = Arc::new(AtomicUsize::new(0));
     let shown = Arc::new(AtomicU64::new(0));
+    // Версию в состоянии обновляем только после успешной докачки всех файлов,
+    // чтобы отменённое обновление не выглядело установленным.
     let checked = Arc::new(Mutex::new(State {
-        version: version.clone(),
+        version: state.version.clone(),
         files: state.files.clone(),
     }));
     let saved_at = Arc::new(AtomicU64::new(0));

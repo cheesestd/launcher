@@ -2178,7 +2178,7 @@ fn reveal_build_file(profile: String, name: String) -> Result<(), String> {
     if !target.exists() {
         return Err("Файл не найден".into());
     }
-    open_native(&target, true)
+    open_native(&target, !target.is_dir())
 }
 
 /// Открывает путь штатным проводником: Проводник Windows, Finder macOS или

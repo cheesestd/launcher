@@ -243,7 +243,9 @@ export function BuildPage({ open, profile, onClose }: { open: boolean; profile: 
               <Icon id="i-download" />
               <span className="bx-audit-text">
                 {t('Доступна новая версия сборки')}
-                {status.local_version ? ` · ${status.local_version} → ${status.version}` : ` · ${status.version}`}
+                {status.local_version && status.local_version !== status.version
+                  ? ` · ${status.local_version} → ${status.version}`
+                  : ` · ${status.version}`}
               </span>
               <button className="btn sm primary" onClick={() => void updatePack()}>
                 {t('Обновить')}

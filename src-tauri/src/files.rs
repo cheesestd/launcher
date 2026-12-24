@@ -328,10 +328,13 @@ pub fn reset_backups_root() -> Result<(), String> {
 
 #[tauri::command]
 pub fn open_profile_folder(name: String) -> Result<(), String> {
+    let root = game_root();
+    if crate::pack::is_managed(&name) {
+        return open_path(&crate::pack::game_dir(&root));
+    }
     let Some(name) = safe_name(&name) else {
         return Err("Некорректное имя сборки".into());
     };
-    let root = game_root();
     let versions = root.join("versions").join(name);
     let profiles = root.join("profiles").join(name);
     let dir = if versions.is_dir() {
