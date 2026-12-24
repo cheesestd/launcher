@@ -12,7 +12,7 @@ mock.module('./gameProfile', () => ({
 }))
 mock.module('./lookHint', () => ({ lookHint: () => null }))
 mock.module('../state/gameNick', () => ({ useGameNick: { getState: () => ({ skinReady: false }) } }))
-mock.module('../state/accounts', () => ({ lookOwner: () => '' }))
+mock.module('../state/accounts', () => ({ lookOwner: () => '', getAccount: () => null }))
 mock.module('./skinArms', () => ({ detectSlimFromUrl: () => detect() }))
 
 const { nickLookSkin, SLIM_DETECT_WAIT_MS } = await import('./lobbySkin')

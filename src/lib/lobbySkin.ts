@@ -1,11 +1,12 @@
 import { nickSkinUrl } from './characterStage'
 import { loadWardrobe, skinSource, textureVersion } from './gameProfile'
 import { lookHint } from './lookHint'
-import { lookOwner } from '../state/accounts'
+import { getAccount, lookOwner } from '../state/accounts'
 import { useGameNick } from '../state/gameNick'
 import { detectSlimFromUrl } from './skinArms'
 import { answerOr, type Wait } from './lobbyLook'
 import { MANNEQUIN_URL, noteBareSkin } from '../state/bareSkin'
+import { mcTextures } from '../ipc/commands'
 
 
 export interface LookSkin {
@@ -57,10 +58,29 @@ export async function nickLookSkin(nick: string, wait?: Wait): Promise<LookSkin>
   return { skin, slim, cape: null }
 }
 
+/** Current licensed skin from Mojang (mc-heads may serve a stale cached texture). */
+async function liveMojangSkin(nick: string): Promise<LookSkin | null> {
+  const account = getAccount()
+  if (!account || account.kind !== 'microsoft') return null
+  const tex = await mcTextures(account.uuid || nick).catch(() => null)
+  if (!tex?.skin) return null
+  noteBareSkin(false)
+  return {
+    skin: freshUrl(tex.skin),
+    slim: !!tex.slim,
+    cape: tex.cape ? freshUrl(tex.cape) : null,
+    slimKnown: true,
+  }
+}
+
 export async function loadLookSkin(nick: string, signedIn: boolean): Promise<LookSkin> {
   const applied = fromActive(lookHint(lookOwner())?.texture)
   if (applied) return applied
-  if (!signedIn || skinSource() === 'mojang') return nickLookSkin(nick)
+  if (!signedIn || skinSource() === 'mojang') {
+    const live = await liveMojangSkin(nick)
+    if (live) return live
+    return nickLookSkin(nick)
+  }
   const known = fromProfile()
   if (known) return known
   const wardrobe = await answerOr(loadWardrobe().catch(() => null), WARDROBE_WAIT_MS, () => null)
@@ -77,6 +97,8 @@ export async function loadLookSkinFast(nick: string, signedIn: boolean): Promise
   const applied = fromActive(lookHint(lookOwner())?.texture)
   if (applied) return applied
   if (!signedIn || skinSource() === 'mojang') {
+    const live = await liveMojangSkin(nick)
+    if (live) return live
     return { skin: freshUrl(nickSkinUrl(nick)), slim: false, cape: null, slimKnown: false }
   }
   const known = fromProfile()

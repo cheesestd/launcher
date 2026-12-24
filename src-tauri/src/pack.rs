@@ -98,11 +98,7 @@ fn brass_horizon_present(dir: &Path) -> bool {
         return true;
     }
     state.files.keys().any(|path| {
-        path.starts_with("mods/")
-            && (path.contains("1.20.1")
-                || path.contains("(FORGE)")
-                || path.contains("Forge-1.20")
-                || path.contains("forge-1.20"))
+        path.starts_with("mods/") && path.contains("1.20.1")
     })
 }
 
