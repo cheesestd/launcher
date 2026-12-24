@@ -1,6 +1,6 @@
 [package]
 name = "epoch-launcher"
-version = "2.1.13"
+version = "2.1.14"
 description = "Epoch Launcher"
 authors = ["Cheese Studio"]
 edition = "2021"

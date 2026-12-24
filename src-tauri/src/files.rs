@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::{data_dir, find_java, game_root, installed_versions, slots};
@@ -777,7 +778,7 @@ fn java_bin(dir: &Path) -> Option<PathBuf> {
     None
 }
 
-pub(crate) fn java_version(path: &Path) -> Option<String> {
+fn java_version_uncached(path: &Path) -> Option<String> {
     let out = crate::hidden_command(path).arg("-version").output().ok()?;
     let text = String::from_utf8_lossy(&out.stderr);
     for line in text.lines() {
@@ -792,6 +793,217 @@ pub(crate) fn java_version(path: &Path) -> Option<String> {
         }
     }
     None
+}
+
+fn java_version_cache() -> &'static Mutex<HashMap<PathBuf, Option<String>>> {
+    static CACHE: OnceLock<Mutex<HashMap<PathBuf, Option<String>>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+pub(crate) fn java_version(path: &Path) -> Option<String> {
+    if !path.is_file() {
+        return None;
+    }
+    if let Ok(cache) = java_version_cache().lock() {
+        if let Some(hit) = cache.get(path) {
+            return hit.clone();
+        }
+    }
+    let version = java_version_uncached(path);
+    if let Ok(mut cache) = java_version_cache().lock() {
+        cache.insert(path.to_path_buf(), version.clone());
+    }
+    version
+}
+
+pub(crate) fn java_major_from_version(version: &str) -> Option<u32> {
+    let version = version.trim();
+    let rest = version.strip_prefix("1.").unwrap_or(version);
+    let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+    digits.parse().ok()
+}
+
+pub(crate) fn java_major(path: &Path) -> Option<u32> {
+    java_version(path).and_then(|v| java_major_from_version(&v))
+}
+
+fn collect_java_homes(root: &Path, depth: u32, out: &mut Vec<PathBuf>) {
+    if depth > 4 || !root.is_dir() {
+        return;
+    }
+    if let Some(bin) = java_bin(root) {
+        out.push(bin);
+        return;
+    }
+    let Ok(rd) = fs::read_dir(root) else {
+        return;
+    };
+    let mut children: Vec<PathBuf> = rd
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_dir())
+        .collect();
+    children.sort();
+    for child in children {
+        collect_java_homes(&child, depth + 1, out);
+    }
+}
+
+#[cfg(windows)]
+fn windows_java_roots() -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    let program_dirs: Vec<PathBuf> = ["ProgramFiles", "ProgramFiles(x86)"]
+        .iter()
+        .filter_map(|key| std::env::var(key).ok())
+        .map(PathBuf::from)
+        .collect();
+    let vendors = [
+        "Java",
+        "Eclipse Adoptium",
+        "Eclipse Foundation",
+        "AdoptOpenJDK",
+        "Zulu",
+        "Amazon Corretto",
+        "BellSoft",
+        "OpenJDK",
+    ];
+    for base in &program_dirs {
+        for vendor in vendors {
+            roots.push(base.join(vendor));
+        }
+    }
+    let programs = std::env::var("LOCALAPPDATA")
+        .ok()
+        .map(|p| PathBuf::from(p).join("Programs"));
+    if let Some(programs) = &programs {
+        for vendor in vendors {
+            roots.push(programs.join(vendor));
+        }
+    }
+    // Microsoft OpenJDK ставится в Microsoft\jdk-*, не трогаем всю папку Microsoft.
+    let bases: Vec<PathBuf> = program_dirs
+        .into_iter()
+        .chain(programs.into_iter())
+        .collect();
+    for base in bases {
+        let microsoft = base.join("Microsoft");
+        if let Ok(rd) = fs::read_dir(&microsoft) {
+            for e in rd.flatten() {
+                let name = e.file_name().to_string_lossy().to_ascii_lowercase();
+                if name.starts_with("jdk") {
+                    roots.push(e.path());
+                }
+            }
+        }
+    }
+    for key in ["USERPROFILE", "HOME"] {
+        if let Ok(home) = std::env::var(key) {
+            roots.push(PathBuf::from(home).join(".jdks"));
+        }
+    }
+    roots
+}
+
+#[cfg(not(windows))]
+fn unix_java_roots() -> Vec<PathBuf> {
+    let mut roots: Vec<PathBuf> = [
+        "/usr/lib/jvm",
+        "/usr/java",
+        "/opt/java",
+        "/opt/jdk",
+        "/usr/local/sdkman/candidates/java",
+    ]
+    .iter()
+    .map(PathBuf::from)
+    .collect();
+    if let Ok(home) = std::env::var("HOME") {
+        roots.push(PathBuf::from(&home).join(".jdks"));
+        roots.push(PathBuf::from(home).join(".sdkman").join("candidates").join("java"));
+    }
+    roots
+}
+
+fn minecraft_runtime_roots() -> Vec<PathBuf> {
+    let mut roots = vec![game_root().join("runtime")];
+    #[cfg(windows)]
+    if let Ok(appdata) = std::env::var("APPDATA") {
+        roots.push(
+            PathBuf::from(appdata)
+                .join(".minecraft")
+                .join("runtime"),
+        );
+    }
+    #[cfg(target_os = "macos")]
+    if let Ok(home) = std::env::var("HOME") {
+        roots.push(
+            PathBuf::from(home)
+                .join("Library")
+                .join("Application Support")
+                .join("minecraft")
+                .join("runtime"),
+        );
+    }
+    #[cfg(all(not(windows), not(target_os = "macos")))]
+    if let Ok(home) = std::env::var("HOME") {
+        roots.push(PathBuf::from(home).join(".minecraft").join("runtime"));
+    }
+    roots
+}
+
+/// Все Java, которые есть на компьютере: явно заданные, JAVA_HOME, PATH,
+/// стандартные папки установки, рантаймы лаунчера Minecraft и системные JVM.
+pub(crate) fn system_java_candidates() -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    if let Ok(path) = std::env::var("EPOCH_JAVA") {
+        let path = PathBuf::from(path.trim());
+        if path.is_file() {
+            out.push(path);
+        }
+    }
+    if let Some(path) = default_java_path() {
+        out.push(path);
+    }
+    if let Ok(home) = std::env::var("JAVA_HOME") {
+        if let Some(bin) = java_bin(&PathBuf::from(home.trim())) {
+            out.push(bin);
+        }
+    }
+    if let Some(path) = std::env::var_os("PATH") {
+        for dir in std::env::split_paths(&path) {
+            if let Some(bin) = java_bin(&dir) {
+                out.push(bin);
+            }
+        }
+    }
+    #[cfg(windows)]
+    for root in windows_java_roots() {
+        collect_java_homes(&root, 0, &mut out);
+    }
+    #[cfg(not(windows))]
+    for root in unix_java_roots() {
+        collect_java_homes(&root, 0, &mut out);
+    }
+    #[cfg(target_os = "macos")]
+    for path in macos_java_paths() {
+        if path.is_file() {
+            out.push(path);
+        }
+    }
+    for root in minecraft_runtime_roots() {
+        collect_java_homes(&root, 0, &mut out);
+    }
+    let mut seen = HashSet::new();
+    out.retain(|path| {
+        path.is_file() && seen.insert(path.to_string_lossy().to_lowercase())
+    });
+    out
+}
+
+/// Ищет установленную в системе Java нужной мажорной версии (8, 17, 21...).
+pub(crate) fn system_java(major: u32) -> Option<PathBuf> {
+    system_java_candidates()
+        .into_iter()
+        .find(|path| java_major(path) == Some(major))
 }
 
 pub(crate) fn managed_java(major: u32) -> Option<PathBuf> {
@@ -1037,40 +1249,10 @@ pub fn detect_java() -> Value {
         if let Some(p) = find_managed_java(None) {
             add(p);
         }
-        let names: &[&str] = if cfg!(windows) {
-            &["javaw.exe", "java.exe", "java"]
-        } else {
-            &["java"]
-        };
-        if let Ok(home) = std::env::var("JAVA_HOME") {
-            for name in names {
-                let p = PathBuf::from(&home).join("bin").join(name);
-                if p.is_file() {
-                    add(p);
-                    break;
-                }
-            }
-        }
-        #[cfg(target_os = "macos")]
-        for p in macos_java_paths() {
-            add(p);
+        for path in system_java_candidates() {
+            add(path);
         }
         if let Some(p) = find_java(&game_root()) {
-            add(p);
-        }
-        #[cfg(windows)]
-        if let Ok(out_cmd) = crate::hidden_command("where").arg("java.exe").output() {
-            if out_cmd.status.success() {
-                for line in String::from_utf8_lossy(&out_cmd.stdout).lines() {
-                    let p = PathBuf::from(line.trim());
-                    if p.is_file() {
-                        add(p);
-                    }
-                }
-            }
-        }
-        #[cfg(not(windows))]
-        if let Some(p) = crate::which("java") {
             add(p);
         }
     }
@@ -1156,7 +1338,10 @@ fn java_target() -> Result<(&'static str, &'static str), String> {
 /// Скачивает архив по ссылке, распаковывает и кладёт рантайм в data/java/<folder>.
 async fn install_java_archive(url: &str, major: u32, folder: &str) -> Result<String, String> {
     crate::install::ensure_not_cancelled()?;
-    let response = reqwest::get(url)
+    let client = crate::install::client()?;
+    let response = client
+        .get(url)
+        .send()
         .await
         .map_err(|e| format!("Не удалось скачать Java: {e}"))?;
     if !response.status().is_success() {
@@ -1270,28 +1455,30 @@ pub(crate) fn managed_java_for(major: u32, vendor: &str) -> Option<PathBuf> {
     None
 }
 
-/// Ставит Java выбранного вендора: temurin (Adoptium), zulu (Azul) или semeru (IBM).
-pub(crate) async fn install_java_vendor(major: u32, vendor: &str) -> Result<String, String> {
-    let folder = java_vendor_folder(major, vendor);
-    if let Some(bin) = managed_java_for(major, vendor) {
-        return Ok(java_version(&bin).unwrap_or_else(|| format!("Java {major}")));
-    }
-    crate::install::ensure_not_cancelled()?;
-    let (os, arch) = java_target()?;
+async fn java_download_url(
+    major: u32,
+    vendor: &str,
+    os: &str,
+    arch: &str,
+) -> Result<String, String> {
+    let client = crate::install::client()?;
     // Adoptium и AdoptOpenJDK (Semeru) в пути называют macOS просто `mac`,
     // а Azul Metadata API — `macos` (принимает и `mac`).
     let os_azul = if os == "mac" { "macos" } else { os };
-    let url = match vendor {
+    match vendor {
         "zulu" => {
             let list_url = format!(
                 "https://api.azul.com/metadata/v1/zulu/packages/?java_version={major}&os={os_azul}&arch={arch}&archive_type=zip&java_package_type=jre&javafx_bundled=false&release_status=ga&latest=true&availability_types=CA&page_size=1"
             );
-            let list: Value = reqwest::get(&list_url)
+            let response = client
+                .get(&list_url)
+                .send()
                 .await
-                .map_err(|e| format!("Каталог Azul недоступен: {e}"))?
-                .json()
-                .await
-                .map_err(|e| e.to_string())?;
+                .map_err(|e| format!("Каталог Azul недоступен: {e}"))?;
+            if !response.status().is_success() {
+                return Err(format!("Каталог Azul ответил HTTP {}", response.status()));
+            }
+            let list: Value = response.json().await.map_err(|e| e.to_string())?;
             let uuid = list
                 .as_array()
                 .and_then(|a| a.first())
@@ -1300,48 +1487,102 @@ pub(crate) async fn install_java_vendor(major: u32, vendor: &str) -> Result<Stri
                 .filter(|u| u.len() <= 64 && u.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
                 .ok_or_else(|| "У Azul нет JRE для этой Java".to_string())?
                 .to_string();
-            let detail: Value = reqwest::get(format!(
-                "https://api.azul.com/metadata/v1/zulu/packages/{uuid}"
-            ))
-            .await
-            .map_err(|e| format!("Каталог Azul недоступен: {e}"))?
-            .json()
-            .await
-            .map_err(|e| e.to_string())?;
-            detail
+            let response = client
+                .get(format!("https://api.azul.com/metadata/v1/zulu/packages/{uuid}"))
+                .send()
+                .await
+                .map_err(|e| format!("Каталог Azul недоступен: {e}"))?;
+            if !response.status().is_success() {
+                return Err(format!("Каталог Azul ответил HTTP {}", response.status()));
+            }
+            let detail: Value = response.json().await.map_err(|e| e.to_string())?;
+            Ok(detail
                 .get("download_url")
                 .and_then(|v| v.as_str())
                 .filter(|u| u.starts_with("https://cdn.azul.com/"))
                 .ok_or_else(|| "У Azul нет ссылки на архив".to_string())?
-                .to_string()
+                .to_string())
         }
         "semeru" => {
             let url = format!(
                 "https://api.adoptopenjdk.net/v3/assets/latest/{major}/openj9?architecture={arch}&image_type=jre&os={os}&vendor=ibm"
             );
-            let assets: Value = reqwest::get(&url)
+            let response = client
+                .get(&url)
+                .send()
                 .await
-                .map_err(|e| format!("Каталог Semeru недоступен: {e}"))?
-                .json()
-                .await
-                .map_err(|e| e.to_string())?;
-            assets
+                .map_err(|e| format!("Каталог Semeru недоступен: {e}"))?;
+            if !response.status().is_success() {
+                return Err(format!("Каталог Semeru ответил HTTP {}", response.status()));
+            }
+            let assets: Value = response.json().await.map_err(|e| e.to_string())?;
+            Ok(assets
                 .as_array()
                 .and_then(|a| a.first())
                 .and_then(|p| p.pointer("/binary/package/link"))
                 .and_then(|v| v.as_str())
                 .filter(|u| u.starts_with("https://"))
                 .ok_or_else(|| "У Semeru нет JRE для этой Java".to_string())?
-                .to_string()
+                .to_string())
         }
-        _ => format!(
+        _ => Ok(format!(
             "https://api.adoptium.net/v3/binary/latest/{major}/ga/{os}/{arch}/jre/hotspot/normal/eclipse"
-        ),
-    };
-    install_java_archive(&url, major, &folder).await
+        )),
+    }
+}
+
+fn java_vendor_fallback_chain(vendor: &str) -> Vec<&'static str> {
+    match vendor {
+        "zulu" => vec!["zulu", "temurin", "semeru"],
+        "semeru" => vec!["semeru", "temurin", "zulu"],
+        _ => vec!["temurin", "zulu", "semeru"],
+    }
+}
+
+/// Ставит Java выбранного вендора: temurin (Adoptium), zulu (Azul) или semeru (IBM).
+/// Если каталог вендора недоступен, пробует другие источники и кладёт JRE
+/// в папку запрошенного вендора, чтобы сборка всё равно запустилась.
+pub(crate) async fn install_java_vendor(major: u32, vendor: &str) -> Result<String, String> {
+    let folder = java_vendor_folder(major, vendor);
+    if let Some(bin) = managed_java_for(major, vendor) {
+        return Ok(java_version(&bin).unwrap_or_else(|| format!("Java {major}")));
+    }
+    crate::install::ensure_not_cancelled()?;
+    let (os, arch) = java_target()?;
+    let mut failures = Vec::new();
+    for source in java_vendor_fallback_chain(vendor) {
+        crate::install::ensure_not_cancelled()?;
+        match java_download_url(major, source, os, arch).await {
+            Ok(url) => match install_java_archive(&url, major, &folder).await {
+                Ok(version) => return Ok(version),
+                Err(e) => failures.push(format!("{source}: {e}")),
+            },
+            Err(e) => failures.push(format!("{source}: {e}")),
+        }
+    }
+    Err(format!(
+        "Не удалось скачать Java {major} ({}).",
+        failures.join("; ")
+    ))
 }
 
 #[tauri::command]
 pub async fn download_java_runtime(major: u32) -> Result<String, String> {
     install_java_vendor(major, "temurin").await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_java_major_versions() {
+        assert_eq!(java_major_from_version("21.0.12"), Some(21));
+        assert_eq!(java_major_from_version("17"), Some(17));
+        assert_eq!(java_major_from_version("1.8.0_431"), Some(8));
+        assert_eq!(java_major_from_version("1.7.0_80"), Some(7));
+        assert_eq!(java_major_from_version("21-ea"), Some(21));
+        assert_eq!(java_major_from_version(""), None);
+        assert_eq!(java_major_from_version("unknown"), None);
+    }
 }

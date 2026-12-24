@@ -587,6 +587,13 @@ pub(crate) fn which(name: &str) -> Option<PathBuf> {
 }
 
 pub(crate) fn find_java(root: &Path) -> Option<PathBuf> {
+    find_java_for(root, None)
+}
+
+/// Ищет Java для запуска: явный выбор (EPOCH_JAVA / настройки) главнее всего,
+/// затем Java нужной мажорной версии (сначала от лаунчера, потом системная),
+/// и только потом любая найденная Java.
+pub(crate) fn find_java_for(root: &Path, major: Option<u32>) -> Option<PathBuf> {
     if let Ok(path) = std::env::var("EPOCH_JAVA") {
         let path = PathBuf::from(path);
         if path.is_file() {
@@ -600,6 +607,14 @@ pub(crate) fn find_java(root: &Path) -> Option<PathBuf> {
         .filter(|p| p.is_file())
     {
         return Some(path);
+    }
+    if let Some(major) = major {
+        if let Some(found) = files::managed_java(major) {
+            return Some(found);
+        }
+        if let Some(found) = files::system_java(major) {
+            return Some(found);
+        }
     }
     if let Some(found) = find_executable(&data_dir().join("java"), "java.exe", 0)
         .or_else(|| find_executable(&data_dir().join("java"), "java", 0))
@@ -799,12 +814,26 @@ pub async fn launch_version(
 
     let natives = root.join("versions").join(&id).join("natives");
     let classpath = build_classpath(&root, &id, &version, &natives)?;
+    let required_major = version
+        .get("javaVersion")
+        .and_then(|j| j.get("majorVersion"))
+        .and_then(Value::as_u64)
+        .map(|m| m as u32)
+        .or_else(|| {
+            if slot_key == pack::PACK_NAME {
+                Some(install::JAVA_MAJOR)
+            } else {
+                None
+            }
+        });
     progress("java", at_java, "Ищем Java…");
-    let mut java = find_java(&root).ok_or_else(|| {
+    let mut java = find_java_for(&root, required_major).ok_or_else(|| {
         "Java не найдена. Установи Java 21 или задай JAVA_HOME / EPOCH_JAVA.".to_string()
     })?;
     if slot_key == pack::PACK_NAME {
-        if let Some(bin) = files::managed_java_for(install::JAVA_MAJOR, "temurin") {
+        if let Some(bin) = files::managed_java_for(install::JAVA_MAJOR, "temurin")
+            .or_else(|| files::system_java(install::JAVA_MAJOR))
+        {
             java = bin;
         }
     }
@@ -827,11 +856,14 @@ pub async fn launch_version(
             .and_then(|v| v.as_u64())
             .filter(|m| *m >= 8)
         {
+            let major = major as u32;
             let vendor = settings
                 .get("javaVendor")
                 .and_then(|v| v.as_str())
                 .unwrap_or("temurin");
-            if let Some(bin) = files::managed_java_for(major as u32, vendor) {
+            if let Some(bin) = files::managed_java_for(major, vendor)
+                .or_else(|| files::system_java(major))
+            {
                 java = bin;
             }
         }
@@ -1438,7 +1470,10 @@ async fn set_profile_java_major(profile: String, major: Option<u32>) -> Result<S
     };
     let version = match files::managed_java_for(major, "temurin") {
         Some(bin) => files::java_version(&bin).unwrap_or_else(|| format!("Java {major}")),
-        None => files::download_java_runtime(major).await?,
+        None => match files::system_java(major) {
+            Some(bin) => files::java_version(&bin).unwrap_or_else(|| format!("Java {major}")),
+            None => files::download_java_runtime(major).await?,
+        },
     };
     let mut patch = serde_json::Map::new();
     patch.insert("javaMajor".into(), json!(major));

@@ -315,6 +315,11 @@ async fn ensure_java(app: Option<&AppHandle>) -> Result<PathBuf, String> {
     if let Some(found) = crate::files::managed_java(JAVA_MAJOR) {
         return Ok(found);
     }
+    if let Some(found) = crate::files::system_java(JAVA_MAJOR) {
+        say(app, "java", 4, "Используем установленную Java 21…");
+        ensure_not_cancelled()?;
+        return Ok(found);
+    }
     say(app, "java", 4, "Скачиваем Java 21…");
     crate::files::download_java_runtime(JAVA_MAJOR).await?;
     ensure_not_cancelled()?;
