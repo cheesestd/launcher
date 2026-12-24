@@ -22,7 +22,7 @@ import { launchFailure } from './launchFailure'
 import { afterRaise, notLaunched, notLaunchedNotice, prepareLaunch } from './launchPlan'
 import { adoptLegacyRam, pendingLegacyRamMb } from './ramPref'
 import { rememberPlay } from './recentPlay'
-import { requiresEpochAuth, serverNeedsEpochAuth } from './ownServer'
+import { isManagedServerAddr, isOwnServerAddr, MANAGED_SERVER_ADDR, requiresEpochAuth, serverNeedsEpochAuth } from './ownServer'
 import { publicServerLabel } from './liveServer'
 import { NATIVE_NEEDS_EPOCH, isNativeGame } from './nativeGame'
 import { claimJoin } from './joinClaim'
@@ -149,7 +149,8 @@ export function ramMbFor(profile: string): number {
 async function resolveAuth(profile: string | null, server?: string | null): Promise<{ nick: string; auth: LaunchAuth }> {
   const acc = getAccount()
   const offline: { nick: string; auth: LaunchAuth } = { nick: effectiveNick(), auth: { kind: 'offline' } }
-  const native = isNativeGame(useProfiles.getState().profiles.find((p) => p.name === profile))
+  const build = useProfiles.getState().profiles.find((p) => p.name === profile)
+  const native = isNativeGame(build)
   const smp = serverNeedsEpochAuth(server)
   const epochOnly = native || smp || (await profileNeedsEpochAuth(profile))
   const kind = launchAuthKind(acc, hasEpochAccount(), epochOnly, epochGameNick())
@@ -160,6 +161,16 @@ async function resolveAuth(profile: string | null, server?: string | null): Prom
     if (!native && acc && !isEpochKind(acc.kind)) showToast(t('{where}: заходим с аккаунтом Epoch', { where }))
     return epochAuth(offline.nick)
   }
+  // На нашей сборке/серверах при входе в Epoch запускаем игру через Yggdrasil,
+  // чтобы клиент взял скин и плащ из Epoch, даже если активен Microsoft-аккаунт.
+  // Без Epoch-сессии остаётся лицензия/офлайн. На чужих серверах лицензию не трогаем.
+  const epochSkinTarget =
+    build?.pack === 'evolution' ||
+    build?.name === 'Epoch: Evolution' ||
+    isManagedServerAddr(server) ||
+    isOwnServerAddr(server) ||
+    smp
+  if (epochSkinTarget && hasEpochAccount()) return epochAuth(offline.nick)
   
   if (acc && kind === 'microsoft') {
     const ms = await ensureMsAuth(acc)
@@ -433,7 +444,7 @@ export function stopWaitingGame(profile: string) {
 }
 
 
-export const MANAGED_SERVER = '45.93.200.58:25565'
+export const MANAGED_SERVER = MANAGED_SERVER_ADDR
 
 export function realLaunch(name: string, server?: string) {
   if (launching) {
@@ -531,7 +542,7 @@ function doLaunch(name: string, server?: string) {
   const inv = prepareLaunch({
     freshen: () => Promise.resolve(),
     care: () => import('./prelaunchCare').then((m) => m.prelaunchCareAndLook(prof || null)),
-    auth: () => resolveAuth(prof || null),
+    auth: () => resolveAuth(prof || null, server),
   }).then((a) => {
     if (epoch !== cancelEpoch) throw new Error(CANCELLED_TEXT)
     void claimJoin(null)

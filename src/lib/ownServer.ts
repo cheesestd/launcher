@@ -17,3 +17,8 @@ export const OWN_SERVER_ADDR = 'proxy-1.metalabsmc.net:25567'
 
 export const isOwnServerAddr = (addr: string | null | undefined): boolean =>
   !!addr && !!addr.trim() && canonAddr(addr) === canonAddr(OWN_SERVER_ADDR)
+
+export const MANAGED_SERVER_ADDR = '45.93.200.58:25565'
+
+export const isManagedServerAddr = (addr: string | null | undefined): boolean =>
+  !!addr && !!addr.trim() && canonAddr(addr) === canonAddr(MANAGED_SERVER_ADDR)
