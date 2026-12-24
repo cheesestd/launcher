@@ -95,7 +95,13 @@ export const usePackInstall = create<PackInstallState>((set, get) => ({
     try {
       await packUpdate()
       const status = await packStatus().catch(() => null)
-      set({ status, phase: 'done', pct: 100, msg: t('Сборка обновлена') })
+      const version = status?.local_version || status?.version || ''
+      set({
+        status,
+        phase: 'done',
+        pct: 100,
+        msg: version ? t('Сборка обновлена до {version}', { version }) : t('Сборка обновлена'),
+      })
       setTimeout(() => {
         if (get().phase === 'done') set({ phase: 'idle', pct: 0, msg: '' })
       }, 4000)

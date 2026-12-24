@@ -7271,6 +7271,8 @@
   "Вход и регистрация проходят на auth.cheesestd.xyz.": "Sign-in and sign-up happen at auth.cheesestd.xyz.",
   "Сборка: {error}": "Build: {error}",
   "Доступно обновление сборки {version}": "Build update {version} is available",
+  "Вышло обновление сборки версия {version}": "Modpack update released: version {version}",
+  "Не перенести {0} в {1}: {2}": "Could not move {0} to {1}: {2}",
   "Загрузка сборки на паузе · {pct}%": "Build download paused · {pct}%",
   "Обновляем сборку…": "Updating the build…",
   "Установлена {local}, на сервере {remote}": "Installed {local}, server has {remote}",

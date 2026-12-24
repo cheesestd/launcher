@@ -30,7 +30,7 @@ export function PackBanner() {
           ? legacyUpdate
             ? t('Вышла новая сборка {version}', { version: status?.version ?? '' })
             : t('Старая сборка ещё установлена')
-          : t('Доступно обновление сборки {version}', { version: status?.version ?? '' })
+          : t('Вышло обновление сборки версия {version}', { version: status?.version ?? '' })
         : phase === 'paused'
           ? t('Загрузка сборки на паузе · {pct}%', { pct: Math.round(pct) })
           : msg || t('Обновляем сборку…')

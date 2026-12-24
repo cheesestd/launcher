@@ -140,7 +140,7 @@ export function App() {
   useEffect(() => {
     
     
-    void usePackInstall.getState().check(true)
+    void usePackInstall.getState().check()
     void frontendReady().then((mode) => {
       
       if (mode?.emergency) void import('./lib/emergencyMode').then((m) => m.enterEmergencyMode())
