@@ -60,21 +60,31 @@
   from { opacity: 0; transform: translateX(16px); }
   to { opacity: 1; transform: translateX(0); }
 }
-.upd-banner {
+.upd-stack {
   position: fixed;
   top: 140px;
   right: 16px;
   z-index: 200;
   display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  max-width: calc(100% - 32px);
+  pointer-events: none;
+}
+.upd-banner {
+  position: relative;
+  display: flex;
   align-items: center;
   gap: 12px;
   padding: 8px 8px 8px 16px;
-  max-width: calc(100% - 32px);
+  max-width: 100%;
   background: var(--m-raised);
   color: var(--m-fg);
   border-radius: 14px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
   animation: updDrop 0.4s cubic-bezier(0.2, 0.9, 0.3, 1);
+  pointer-events: auto;
 }
 .upd-banner > svg { width: 18px; height: 18px; flex: none; color: var(--m-accent); }
 .upd-banner-txt { font-size: 13.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -91,7 +101,6 @@
 .upd-banner-pct { font-size: 12px; font-variant-numeric: tabular-nums; color: inherit; opacity: .65; flex: none; }
 .upd-banner-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
 .upd-banner-bar > i { display: block; height: 100%; background: var(--m-accent); transition: width 0.25s ease; }
-.upd-banner + .upd-banner { top: 204px; }
 
 
 .tour-bar { display: flex; gap: 4px; margin-bottom: 12px; }

@@ -1,8 +1,8 @@
 /* Иконка приложения: плитки выбора в настройках. */
 .ico-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
   padding: 14px;
 }
 .ico-tile {
@@ -21,8 +21,8 @@
 .ico-pic {
   position: relative;
   display: block;
-  width: 126px;
-  height: 126px;
+  width: 189px;
+  height: 189px;
   flex: none;
 }
 .ico-pic img {

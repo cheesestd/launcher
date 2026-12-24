@@ -448,8 +448,10 @@ export function App() {
       <Welcome />
       <div className="window" id="win">
         <Titlebar />
-        <UpdateBanner />
-        <PackBanner />
+        <div className="upd-stack">
+          <UpdateBanner />
+          <PackBanner />
+        </div>
 
         <Login on={!logged} />
 
