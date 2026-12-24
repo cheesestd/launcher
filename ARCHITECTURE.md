@@ -22,7 +22,7 @@ Top-level files of the core:
 - [src-tauri/src/lib.rs](src-tauri/src/lib.rs): builds the Tauri app: the updater and process plugins, the tray, `AppState`-free commands in `generate_handler!`, launch pipeline, profile settings, pack update commands, content listing, logs, screenshots and `epoch_api`.
 - [src-tauri/src/files.rs](src-tauri/src/files.rs): game folders, disk usage, cache, Java lookup/download (Temurin, Zulu, Semeru; zip and tar.gz for macOS, system JDKs via `java_home`), logs, dedupe, backups, game folder moving.
 - [src-tauri/src/install.rs](src-tauri/src/install.rs): Minecraft 1.21.1 client, libraries, assets, Java 21 and NeoForge 21.1.268 installation; picks native libraries for the current OS and architecture (including `natives-macos` and `natives-macos-arm64`).
-- [src-tauri/src/pack.rs](src-tauri/src/pack.rs): synchronization of the managed `evolution` build from `cdn.cheesestd.xyz/packs` (plus removal of the legacy `continuum2` folder), SHA-256 verification, resume, pause/cancel, verify and reinstall.
+- [src-tauri/src/pack.rs](src-tauri/src/pack.rs): synchronization of the managed `evolution` build from `cdn.cheesestd.xyz/packs` (plus removal of the previous `brasshorizon` build folder), SHA-256 verification, resume, pause/cancel, verify and reinstall.
 - [src-tauri/src/content_icons.rs](src-tauri/src/content_icons.rs): icons from local jars/zips, Modrinth by sha1/sha512 and CurseForge by fingerprint, disk cache.
 - [src-tauri/src/auth.rs](src-tauri/src/auth.rs): Epoch device login, Microsoft device flow (on macOS and Linux), Xbox Live/XSTS/Minecraft session chain.
 - [src-tauri/src/cosmetics.rs](src-tauri/src/cosmetics.rs): cosmetics asset envelope and token helpers.
@@ -105,5 +105,5 @@ Top-level files of the core:
 ## Data on disk
 
 - Launcher data is `data_dir()`: `EPOCH_DATA_DIR`, otherwise `%APPDATA%\Epoch Launcher` on Windows (`~/.epoch-launcher` on macOS and Linux). It contains `secrets.json` (mode `0600` on macOS/Linux), `ui-prefs.json`, `settings/<profile>.json`, `cache/`, `java/`, `logs/`, `tmp/`, `launch-hooks.json` and `game/`.
-- Game files are in `game_root()`: `EPOCH_GAME_DIR`, then `config.json` `gameDir`, then `data_dir/game`, then an installed `.minecraft`. The build is in `game/packs/evolution/` with `.epoch-pack.json` state; the legacy `game/packs/continuum2/` folder is offered for removal in the startup banner. `versions/`, `libraries/`, `assets/` are shared.
+- Game files are in `game_root()`: `EPOCH_GAME_DIR`, then `config.json` `gameDir`, then `data_dir/game`, then an installed `.minecraft`. The build is in `game/packs/evolution/` with `.epoch-pack.json` state; the previous `game/packs/brasshorizon/` folder is offered for removal in the startup banner. `versions/`, `libraries/`, `assets/` are shared.
 - The game folder can be moved by the user (`set_game_dir`); the path is stored in `config.json`.

@@ -11,7 +11,6 @@ use crate::install;
 
 pub const PACK_ID: &str = "evolution";
 pub const PACK_NAME: &str = "Epoch: Evolution";
-pub const LEGACY_PACK_ID: &str = "continuum2";
 const OLD_PACK_ID: &str = "brasshorizon";
 const BRASS_HORIZON_VERSION: &str = "1.0.0";
 const CDN: &str = "https://cdn.cheesestd.xyz/packs";
@@ -84,10 +83,6 @@ pub fn game_dir(root: &Path) -> PathBuf {
     root.join("packs").join(PACK_ID)
 }
 
-pub fn legacy_dir(root: &Path) -> PathBuf {
-    root.join("packs").join(LEGACY_PACK_ID)
-}
-
 fn old_pack_dir(root: &Path) -> PathBuf {
     root.join("packs").join(OLD_PACK_ID)
 }
@@ -123,16 +118,11 @@ fn brass_horizon_present(dir: &Path) -> bool {
 }
 
 pub fn legacy_present(root: &Path) -> bool {
-    legacy_dir(root).is_dir() || brass_horizon_present(&old_pack_dir(root))
+    brass_horizon_present(&old_pack_dir(root))
 }
 
-/// Удаляет папку прошлой сборки вместе с её мирами, скриншотами и настройками.
+/// Удаляет папку прошлой сборки Brass Horizon вместе с её мирами, скриншотами и настройками.
 pub fn delete_legacy(root: &Path) -> Result<(), String> {
-    let old = legacy_dir(root);
-    if old.exists() {
-        fs::remove_dir_all(&old)
-            .map_err(|e| format!("Не удалось удалить старую сборку {}: {e}", old.display()))?;
-    }
     let old_pack = old_pack_dir(root);
     if brass_horizon_present(&old_pack) && old_pack.exists() {
         fs::remove_dir_all(&old_pack)

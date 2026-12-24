@@ -22,7 +22,7 @@ src-tauri/src/*.rs      files, install, pack, content_icons, auth, cosmetics, se
 - [src-tauri/src/lib.rs](src-tauri/src/lib.rs) — сборка приложения Tauri: плагины updater и process, трей, команды в `generate_handler!`, запуск игры, настройки сборки, команды пака, список контента, логи, скриншоты и `epoch_api`.
 - [src-tauri/src/files.rs](src-tauri/src/files.rs) — папки игры, размер и кэш, поиск и скачивание Java (Temurin, Zulu, Semeru; zip и tar.gz для macOS, системные JDK через `java_home`), логи, дедупликация, бэкапы, перенос папки игры.
 - [src-tauri/src/install.rs](src-tauri/src/install.rs) — установка клиента Minecraft 1.21.1, библиотек, ассетов, Java 21 и NeoForge 21.1.268; выбор нативных библиотек под ОС и архитектуру (включая `natives-macos` и `natives-macos-arm64`).
-- [src-tauri/src/pack.rs](src-tauri/src/pack.rs) — синхронизация сборки `evolution` с `cdn.cheesestd.xyz/packs` (и удаление папки прошлой сборки `continuum2`), проверка SHA-256, докачка, пауза/отмена, проверка и переустановка.
+- [src-tauri/src/pack.rs](src-tauri/src/pack.rs) — синхронизация сборки `evolution` с `cdn.cheesestd.xyz/packs` (и удаление папки прошлой сборки `brasshorizon`), проверка SHA-256, докачка, пауза/отмена, проверка и переустановка.
 - [src-tauri/src/content_icons.rs](src-tauri/src/content_icons.rs) — иконки из локальных jar/zip, Modrinth по sha1/sha512, CurseForge по fingerprint, кэш на диске.
 - [src-tauri/src/auth.rs](src-tauri/src/auth.rs) — вход Epoch, device flow Microsoft (на macOS и Linux), цепочка Xbox Live/XSTS/Minecraft.
 - [src-tauri/src/cosmetics.rs](src-tauri/src/cosmetics.rs) — обёртки токенов и ассетов косметики.
@@ -105,5 +105,5 @@ src-tauri/src/*.rs      files, install, pack, content_icons, auth, cosmetics, se
 ## Данные на диске
 
 - Данные лаунчера — `data_dir()`: `EPOCH_DATA_DIR`, иначе `%APPDATA%\Epoch Launcher` в Windows (`~/.epoch-launcher` в macOS и Linux). Внутри: `secrets.json` (права `0600` на macOS/Linux), `ui-prefs.json`, `settings/<profile>.json`, `cache/`, `java/`, `logs/`, `tmp/`, `launch-hooks.json` и `game/`.
-- Файлы игры — `game_root()`: `EPOCH_GAME_DIR`, затем `gameDir` из `config.json`, затем `data_dir/game`, затем установленный `.minecraft`. Сборка лежит в `game/packs/evolution/` с состоянием `.epoch-pack.json`; папка прошлой сборки `game/packs/continuum2/` предлагается к удалению баннером при запуске. `versions/`, `libraries/`, `assets/` общие.
+- Файлы игры — `game_root()`: `EPOCH_GAME_DIR`, затем `gameDir` из `config.json`, затем `data_dir/game`, затем установленный `.minecraft`. Сборка лежит в `game/packs/evolution/` с состоянием `.epoch-pack.json`; папка прошлой сборки `game/packs/brasshorizon/` предлагается к удалению баннером при запуске. `versions/`, `libraries/`, `assets/` общие.
 - Папку игры можно перенести (`set_game_dir`); путь хранится в `config.json`.
