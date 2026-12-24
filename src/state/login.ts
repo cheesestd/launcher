@@ -242,6 +242,7 @@ export async function startWebLogin(reopen = false, register = false) {
       const returning = epochEver()
       markEpochEver()
       useAccounts.getState().add({ nick, kind: 'epoch' })
+      void import('../lib/accountLinks').then((m) => m.syncAccountLinks()).catch(() => undefined)
       resetLogin(undefined, true)
       useLogin.getState().set({ done: useLogin.getState().done + 1 })
       if (gameStepDue({ returning, state: firstRunState(), hasGame: hasGameAccount() })) startGameStep()

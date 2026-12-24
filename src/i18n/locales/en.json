@@ -7522,5 +7522,6 @@
   "Java не найдена. Установи Java 21 или задай JAVA_HOME / EPOCH_JAVA.": "Java not found. Install Java 21 or set JAVA_HOME / EPOCH_JAVA.",
   "Не удалось запустить Java ({0}): {1}\nПроверь, что Java 21 установлена.": "Couldn't launch Java ({0}): {1}\nMake sure Java 21 is installed.",
   "Удаляем старую сборку…": "Deleting the old build…",
-  "Старая сборка удалена — скачиваем новую…": "Old build deleted — downloading the new one…"
+  "Старая сборка удалена — скачиваем новую…": "Old build deleted — downloading the new one…",
+  "Не удалось открыть {0}: {1}": "Couldn't open {0}: {1}"
 }

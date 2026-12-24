@@ -172,6 +172,7 @@ export async function startMsLogin(afterSpentCode = false) {
       return
     }
     await refreshSessionState()
+    void import('../lib/accountLinks').then((m) => m.linkAccount(acc)).catch(() => undefined)
     reset()
     useMsLogin.getState().set({ done: useMsLogin.getState().done + 1 })
     enterApp()

@@ -5,6 +5,7 @@ import { closeModal, showToast, useUi } from '../state/ui'
 import { isOfflineNick, pinnedOfflineNick, useAccounts } from '../state/accounts'
 import { useGameNick } from '../state/gameNick'
 import { hasEpochAccount } from '../lib/api'
+import { linkAccount } from '../lib/accountLinks'
 import { useAccountAdd, type AccountAddKind } from '../state/accountAdd'
 import { cancelWebLogin, copyUserCode, copyVerifyLink, startWebLogin, useLogin } from '../state/login'
 import { cancelMsLogin, copyMsCode, copyMsVerifyLink, openMsVerifyPage, startMsLogin, useMsLogin } from '../state/msLogin'
@@ -58,7 +59,8 @@ export function KindPanel({ kind, onBack, onDone, onSafety }: { kind: Kind; onBa
       showToast(t('Ник: латиница, цифры и _, от 3 до 16 символов'), 'error')
       return
     }
-    useAccounts.getState().add({ nick: v, kind: 'offline' })
+    const created = useAccounts.getState().add({ nick: v, kind: 'offline' })
+    linkAccount(created)
     if (!useUi.getState().logged) enterApp()
     onDone()
     showToast(t('Аккаунт создан: {nick}', { nick: v }))

@@ -17,6 +17,7 @@ import {
   type Reachability,
 } from './offlineEntryRules'
 import { t } from '../i18n'
+import { linkAccount } from './accountLinks'
 
 import { useOfflineEntryState } from './offlineEntryState'
 
@@ -100,7 +101,8 @@ export async function enterWithoutSignIn(pick: OfflinePick): Promise<string | nu
   if (!offlineEntryAllowed(verdict)) return t('Войди в аккаунт Epoch — это нужно один раз')
   const accounts = useAccounts.getState()
   if ('nick' in pick) {
-    accounts.add({ nick, kind: 'offline' })
+    const created = accounts.add({ nick, kind: 'offline' })
+    linkAccount(created)
   } else {
     const licence = accounts.list.find((a) => a.id === pick.accountId && a.kind === 'microsoft')
     if (!licence) return t('Лицензия не найдена — выбери другую или введи ник')

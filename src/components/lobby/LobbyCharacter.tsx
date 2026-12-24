@@ -336,6 +336,9 @@ export function LobbyCharacter({
     engine.setPoseHook(headLook(() => false))
     engine.setPresentationMode('full')
     engine.setSoloFrame(true)
+    // Камера смотрит с азимута (-0.58, 0.78), поэтому сцену доворачиваем
+    // к ней лицом, иначе персонаж стоит вполоборота.
+    engine.setStageYaw(Math.atan2(-0.58, 0.78))
     viewerRef.current = engine
     setReady(glEpoch + 1)
     fit()

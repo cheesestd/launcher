@@ -14,6 +14,7 @@ import { playSound } from './sound'
 import { maybeStartOnboarding } from '../state/onboarding'
 import { loadPrivacy, usePrivacy } from './privacy'
 import { track } from './telemetry'
+import { syncAccountLinks } from './accountLinks'
 import { errorText } from './errorReport'
 import { t } from '../i18n'
 
@@ -38,6 +39,7 @@ export async function loadEpochProfile(): Promise<EpochProfile | null> {
       l[i] = { ...l[i], nick: me.nickname }
       save(l)
     }
+    syncAccountLinks()
     return me
   } catch {
     return null

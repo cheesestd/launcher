@@ -5,7 +5,7 @@ use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use md5::{Digest, Md5};
 use tauri::menu::{Menu, MenuItem};
@@ -26,6 +26,7 @@ mod music;
 mod oauth_window;
 pub mod pack;
 mod picture;
+mod playtime;
 mod secrets;
 mod skins;
 
@@ -907,6 +908,9 @@ pub async fn launch_version(
         auto_heap_mb()
     };
 
+    let account_kind = kind.to_string();
+    let account_nick = login_name.clone();
+    let account_uuid = uuid.clone();
     let mut ctx: HashMap<&'static str, String> = HashMap::new();
     ctx.insert("auth_player_name", login_name.clone());
     ctx.insert("auth_uuid", uuid);
@@ -1101,6 +1105,7 @@ pub async fn launch_version(
             java.display()
         )
     })?;
+    let game_pid = child.id();
 
     let shown_window = Arc::new(std::sync::atomic::AtomicBool::new(false));
     if let Some(stdout) = child.stdout.take() {
@@ -1122,7 +1127,19 @@ pub async fn launch_version(
     let post_hooks = hooks.clone();
     let post_dir = game_dir.clone();
     let post_profile = slot_key.clone();
+    let mut reporter = playtime::SessionReporter::new(
+        game_pid,
+        slot_key.clone(),
+        id.clone(),
+        account_kind,
+        account_uuid,
+        account_nick,
+    );
+    let mut last_tick = Instant::now();
     std::thread::spawn(move || loop {
+        let now = Instant::now();
+        let delta = now.duration_since(last_tick);
+        last_tick = now;
         let finished = {
             let mut child = slot.lock().unwrap_or_else(|e| e.into_inner());
             match child.try_wait() {
@@ -1132,6 +1149,7 @@ pub async fn launch_version(
             }
         };
         if let Some(code) = finished {
+            reporter.flush_if_due(true);
             let _ = slots().lock().map(|mut map| map.remove(&profile));
             if let Some(handle) = &handle {
                 let _ = handle.emit("game-exit", profile.clone());
@@ -1154,6 +1172,10 @@ pub async fn launch_version(
             }
             break;
         }
+        if playtime::game_window_active(game_pid) {
+            reporter.add_seconds(delta.as_secs_f64().min(2.0));
+        }
+        reporter.flush_if_due(false);
         std::thread::sleep(Duration::from_millis(500));
     });
 
