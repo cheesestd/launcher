@@ -265,7 +265,10 @@ pub async fn check(root: &Path) -> Result<PackStatus, String> {
     let plan = plan(&client, &dir).await?;
     let state = read_state(&dir);
     Ok(PackStatus {
-        update: state.version != plan.version || !plan.queue.is_empty(),
+        // Обновление сборки — это новая версия, а не пропавший файл рантайм-кэша
+        // (например, yt-cache DreamDisplays, который игра сама чистит при запуске).
+        // Целостность файлов при той же версии проверяет отдельная сверка.
+        update: state.version != plan.version,
         version: plan.version,
         local_version: state.version,
         files: plan.files_all,
