@@ -170,7 +170,15 @@ async function resolveAuth(profile: string | null, server?: string | null): Prom
     isManagedServerAddr(server) ||
     isOwnServerAddr(server) ||
     smp
-  if (epochSkinTarget && hasEpochAccount()) return epochAuth(offline.nick)
+  if (epochSkinTarget && hasEpochAccount()) {
+    await Promise.race([
+      import('./localLook')
+        .then((m) => m.syncEpochCapeFromMicrosoft())
+        .catch(() => undefined),
+      new Promise<void>((done) => setTimeout(done, 5000)),
+    ])
+    return epochAuth(offline.nick)
+  }
   
   if (acc && kind === 'microsoft') {
     const ms = await ensureMsAuth(acc)

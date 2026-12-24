@@ -2186,13 +2186,36 @@ fn reveal_build_file(profile: String, name: String) -> Result<(), String> {
 pub(crate) fn open_native(target: &Path, reveal: bool) -> Result<(), String> {
     #[cfg(windows)]
     {
-        let mut cmd = Command::new("explorer");
-        if reveal {
-            cmd.arg(format!("/select,{}", target.display()));
+        if reveal && target.is_file() {
+            Command::new("explorer")
+                .arg(format!("/select,{}", target.display()))
+                .spawn()
+                .map_err(|e| e.to_string())?;
         } else {
-            cmd.arg(target);
+            use std::os::windows::ffi::OsStrExt;
+            let wide: Vec<u16> = target
+                .as_os_str()
+                .encode_wide()
+                .chain(std::iter::once(0))
+                .collect();
+            let result = unsafe {
+                windows_sys::Win32::UI::Shell::ShellExecuteW(
+                    std::ptr::null_mut(),
+                    windows_sys::w!("open"),
+                    wide.as_ptr(),
+                    std::ptr::null(),
+                    std::ptr::null(),
+                    windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL,
+                )
+            };
+            if result as isize <= 32 {
+                return Err(format!(
+                    "Не удалось открыть {}: {}",
+                    target.display(),
+                    std::io::Error::last_os_error()
+                ));
+            }
         }
-        cmd.spawn().map_err(|e| e.to_string())?;
     }
     #[cfg(target_os = "macos")]
     {

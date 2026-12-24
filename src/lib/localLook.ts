@@ -7,7 +7,7 @@ import { mcTextures, setLocalSkin } from '../ipc/commands'
 import { hasTauri } from '../ipc/tauri'
 import { t } from '../i18n'
 import { hasEpochAccount } from './api'
-import { loadWardrobe } from './gameProfile'
+import { loadWardrobe, uploadCape } from './gameProfile'
 import { localCapeOf } from './localCape'
 import { loadImg } from './skinArms'
 import { textureSource } from './textureSource'
@@ -56,6 +56,24 @@ export async function syncLocalLook(skin: string | null, cape: string | null | u
   written = mark
 }
 
+
+/**
+ * Сборка запускается через Epoch Yggdrasil даже с активным Microsoft-аккаунтом.
+ * Переносим выбранный в лаунчере плащ (локальный пресет или активный плащ
+ * лицензии) в Epoch-аккаунт, иначе в игре будет старый плащ Epoch или его не будет.
+ */
+export async function syncEpochCapeFromMicrosoft(): Promise<void> {
+  if (!hasTauri() || !hasEpochAccount()) return
+  const acc = getAccount()
+  if (!acc || acc.kind !== 'microsoft') return
+  const override = localCapeOf(acc.id)
+  const textures = override?.url ? null : await mcTextures(acc.uuid || acc.nick).catch(() => null)
+  const capeUrl = override?.url || textures?.cape || ''
+  if (!capeUrl) return
+  const png = await toPngBase64(capeUrl)
+  if (!png) return
+  await uploadCape(png)
+}
 
 export async function syncLocalLookFromAccount(): Promise<void> {
   if (!hasTauri()) return
