@@ -80,6 +80,8 @@
 .upd-banner-txt { font-size: 13.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .upd-banner .btn { flex: none; }
 .upd-banner-pct { font-size: 12px; font-variant-numeric: tabular-nums; color: inherit; opacity: .65; flex: none; }
+.upd-banner-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.upd-banner-bar > i { display: block; height: 100%; background: var(--m-accent); transition: width 0.25s ease; }
 
 
 .tour-bar { display: flex; gap: 4px; margin-bottom: 12px; }

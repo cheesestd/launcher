@@ -67,7 +67,7 @@ dependencies = [
 
 [[package]]
 name = "cheese-studio-setup"
-version = "2.1.1"
+version = "2.1.2"
 dependencies = [
  "base64",
  "minisign-verify",

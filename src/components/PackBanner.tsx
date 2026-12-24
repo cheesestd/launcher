@@ -50,6 +50,11 @@ export function PackBanner() {
     <div className="upd-banner" role="status">
       <Icon id={phase === 'error' ? 'i-alert' : 'i-download'} />
       <span className="upd-banner-txt">{label}</span>
+      {phase === 'downloading' || phase === 'paused' || phase === 'done' ? (
+        <span className="upd-banner-bar" aria-hidden="true">
+          <i style={{ width: Math.max(0, Math.min(100, Math.round(pct))) + '%' }} />
+        </span>
+      ) : null}
       {phase === 'downloading' ? (
         <>
           <span className="upd-banner-pct">{Math.round(pct)}%</span>

@@ -2081,7 +2081,7 @@
   "Ставим…": "Installing…",
   "Переустановить сборку на эту версию? Моды заменятся.": "Reinstall the modpack on this version? Mods will be replaced.",
   "Переустановить": "Reinstall",
-  "Сборка обновлена": "Modpack updated",
+  "Сборка обновлена": "Build updated",
   "Версий не найдено": "No versions found",
   "Скопировать в Epoch": "Copy to Epoch",
   "Не получилось поискать сборки Prism и Modrinth App": "Could not search for Prism and Modrinth App modpacks",
@@ -7518,5 +7518,7 @@
   "NeoForge не установился (код {0}).\n{1}": "NeoForge didn't install (code {0}).\n{1}",
   "Не скопировать client.jar для NeoForge: {0}": "Couldn't copy client.jar for NeoForge: {0}",
   "Java не найдена. Установи Java 21 или задай JAVA_HOME / EPOCH_JAVA.": "Java not found. Install Java 21 or set JAVA_HOME / EPOCH_JAVA.",
-  "Не удалось запустить Java ({0}): {1}\nПроверь, что Java 21 установлена.": "Couldn't launch Java ({0}): {1}\nMake sure Java 21 is installed."
+  "Не удалось запустить Java ({0}): {1}\nПроверь, что Java 21 установлена.": "Couldn't launch Java ({0}): {1}\nMake sure Java 21 is installed.",
+  "Удаляем старую сборку…": "Deleting the old build…",
+  "Старая сборка удалена — скачиваем новую…": "Old build deleted — downloading the new one…"
 }

@@ -239,13 +239,25 @@ pub async fn pick_texture(app: AppHandle) -> Result<Option<Value>, String> {
         .map_err(|e| e.to_string())?
 }
 
-#[tauri::command]
-pub async fn fetch_texture(url: String) -> Result<String, String> {
-    let url = url.trim();
-    if !(url.starts_with("https://") || url.starts_with("http://")) {
-        return Err("Некорректная ссылка".into());
+static DIRECT_TEXTURE_CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
+
+fn direct_texture_client() -> Result<reqwest::Client, String> {
+    if let Some(client) = DIRECT_TEXTURE_CLIENT.get() {
+        return Ok(client.clone());
     }
-    let response = crate::api_client()
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .connect_timeout(std::time::Duration::from_secs(10))
+        .timeout(std::time::Duration::from_secs(20))
+        .user_agent(concat!("Epoch Launcher/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .map_err(|e| format!("нет связи ({e})"))?;
+    let _ = DIRECT_TEXTURE_CLIENT.set(client.clone());
+    Ok(client)
+}
+
+async fn fetch_png(client: &reqwest::Client, url: &str) -> Result<Vec<u8>, String> {
+    let response = client
         .get(url)
         .send()
         .await
@@ -261,7 +273,27 @@ pub async fn fetch_texture(url: String) -> Result<String, String> {
     if bytes.len() < 33 || bytes.len() > MAX_TEXTURE_BYTES || bytes[..8] != PNG_SIG {
         return Err("Ответ не PNG".into());
     }
-    Ok(data_url(&bytes))
+    Ok(bytes.to_vec())
+}
+
+#[tauri::command]
+pub async fn fetch_texture(url: String) -> Result<String, String> {
+    let url = url.trim();
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return Err("Некорректная ссылка".into());
+    }
+    // Direct first: the system proxy can return a default Steve image for mc-heads.
+    let mut last = String::new();
+    if let Ok(client) = direct_texture_client() {
+        match fetch_png(&client, url).await {
+            Ok(bytes) => return Ok(data_url(&bytes)),
+            Err(e) => last = e,
+        }
+    }
+    match fetch_png(&crate::api_client(), url).await {
+        Ok(bytes) => Ok(data_url(&bytes)),
+        Err(_) => Err(last),
+    }
 }
 
 #[tauri::command]

@@ -72,6 +72,7 @@ export const usePackInstall = create<PackInstallState>((set, get) => ({
   removeOldAndUpdate: async () => {
     if (!hasTauri()) return
     const prev = get().status
+    set({ phase: 'downloading', pct: 0, msg: t('Удаляем старую сборку…'), error: '' })
     try {
       await packDeleteLegacy()
     } catch (e) {
@@ -79,7 +80,7 @@ export const usePackInstall = create<PackInstallState>((set, get) => ({
       return
     }
     const next = prev ? { ...prev, legacy: false } : prev
-    set({ status: next })
+    set({ status: next, msg: t('Старая сборка удалена — скачиваем новую…') })
     if (!prev || prev.update) {
       await get().update()
     } else {
@@ -94,7 +95,7 @@ export const usePackInstall = create<PackInstallState>((set, get) => ({
     try {
       await packUpdate()
       const status = await packStatus().catch(() => null)
-      set({ status, phase: 'done', pct: 100, msg: t('Сборка готова') })
+      set({ status, phase: 'done', pct: 100, msg: t('Сборка обновлена') })
       setTimeout(() => {
         if (get().phase === 'done') set({ phase: 'idle', pct: 0, msg: '' })
       }, 4000)

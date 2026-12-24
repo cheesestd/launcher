@@ -459,7 +459,7 @@ async fn sync_inner(app: Option<&AppHandle>, root: &Path) -> Result<String, Stri
                     let at = done.fetch_add(size, Ordering::Relaxed) + size;
                     let files = done_files.fetch_add(1, Ordering::Relaxed) + 1;
                     let before = shown.load(Ordering::Relaxed);
-                    if at < total && at.saturating_sub(before) < 8 * 1024 * 1024 {
+                    if at < total && at.saturating_sub(before) < 1024 * 1024 {
                         continue;
                     }
                     shown.store(at, Ordering::Relaxed);
