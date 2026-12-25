@@ -15,25 +15,36 @@ import { listenLaunchProgress } from '../ipc/events'
 import { t, tx } from '../i18n'
 
 export type PackPhase = 'idle' | 'checking' | 'ready' | 'downloading' | 'paused' | 'done' | 'error'
+export type PackAction = 'update' | 'verify' | 'repair' | 'reinstall'
+
+export interface PackResult {
+  ok: boolean
+  cancelled?: boolean
+  error?: string
+  broken?: number
+}
 
 interface PackInstallState {
   status: PackStatus | null
   phase: PackPhase
+  action: PackAction | null
   pct: number
   msg: string
   error: string
   broken: number | null
   check: (autoStart?: boolean) => Promise<void>
-  update: () => Promise<void>
+  update: () => Promise<PackResult>
   removeOldAndUpdate: () => Promise<void>
   pause: () => Promise<void>
   resume: () => Promise<void>
   cancel: () => Promise<void>
-  verify: () => Promise<void>
-  reinstall: () => Promise<void>
+  verify: () => Promise<PackResult>
+  repair: () => Promise<PackResult>
+  reinstall: () => Promise<PackResult>
 }
 
 let unlisten: UnlistenFn | null = null
+let doneTimer: ReturnType<typeof setTimeout> | undefined
 
 async function watch(onProgress: (pct: number, msg: string) => void) {
   if (unlisten) return
@@ -49,132 +60,189 @@ function stopWatch() {
   unlisten = null
 }
 
-export const usePackInstall = create<PackInstallState>((set, get) => ({
-  status: null,
-  phase: 'idle',
-  pct: 0,
-  msg: '',
-  error: '',
-  broken: null,
+function clearDone() {
+  clearTimeout(doneTimer)
+  doneTimer = undefined
+}
 
-  check: async (autoStart = false) => {
-    if (!hasTauri()) return
-    set({ phase: 'checking', error: '' })
-    try {
-      const status = await packStatus()
-      set({ status, phase: status.update || status.legacy ? 'ready' : 'idle' })
-      if (autoStart && status.update && !status.legacy) await get().update()
-    } catch (e) {
-      set({ phase: 'idle', error: tx(e) })
-    }
-  },
+function isCancelled(text: string) {
+  return /отмен/i.test(text)
+}
 
-  removeOldAndUpdate: async () => {
-    if (!hasTauri()) return
-    const prev = get().status
-    set({ phase: 'downloading', pct: 0, msg: t('Удаляем старую сборку…'), error: '' })
-    try {
-      await packDeleteLegacy()
-    } catch (e) {
-      set({ phase: 'error', error: tx(e) })
-      return
-    }
-    const next = prev ? { ...prev, legacy: false } : prev
-    set({ status: next, msg: t('Старая сборка удалена — скачиваем новую…') })
-    if (!prev || prev.update) {
-      await get().update()
-    } else {
-      set({ phase: 'idle', pct: 0, msg: '' })
-    }
-  },
+export const usePackInstall = create<PackInstallState>((set, get) => {
+  const showDone = (msg: string) => {
+    clearDone()
+    set({ phase: 'done', pct: 100, msg, error: '' })
+    doneTimer = setTimeout(() => {
+      if (get().phase === 'done') set({ phase: 'idle', pct: 0, msg: '', action: null })
+    }, 4000)
+  }
 
-  update: async () => {
-    if (!hasTauri()) return
-    set({ phase: 'downloading', pct: 0, msg: t('Смотрим версию сборки…'), error: '' })
-    await watch((pct, msg) => set((s) => (s.phase === 'downloading' ? { pct, msg } : s)))
-    try {
-      await packUpdate()
-      const status = await packStatus().catch(() => null)
-      const version = status?.local_version || status?.version || ''
+  const fail = (e: unknown, action: PackAction): PackResult => {
+    const text = String(tx(e))
+    if (isCancelled(text)) {
+      const hasUpdate = !!get().status?.update
       set({
-        status,
-        phase: 'done',
-        pct: 100,
-        msg: version ? t('Сборка обновлена до {version}', { version }) : t('Сборка обновлена'),
+        phase: hasUpdate ? 'ready' : 'idle',
+        pct: 0,
+        msg: '',
+        error: '',
+        action: null,
       })
-      setTimeout(() => {
-        if (get().phase === 'done') set({ phase: 'idle', pct: 0, msg: '' })
-      }, 4000)
-    } catch (e) {
-      const text = String(tx(e))
-      set({ phase: /отмен/i.test(text) ? 'ready' : 'error', error: text })
-    } finally {
-      stopWatch()
+      return { ok: false, cancelled: true, error: text }
     }
-  },
+    set({ phase: 'error', error: text, action })
+    return { ok: false, error: text }
+  }
 
-  pause: async () => {
-    if (get().phase !== 'downloading') return
-    await packPause(true).catch(() => undefined)
-    set({ phase: 'paused', msg: t('Загрузка на паузе') })
-  },
+  const begin = (action: PackAction, msg: string) => {
+    clearDone()
+    set({ phase: 'downloading', action, pct: 0, msg, error: '' })
+  }
 
-  resume: async () => {
-    if (get().phase !== 'paused') return
-    await packPause(false).catch(() => undefined)
-    set({ phase: 'downloading', msg: t('Продолжаем загрузку…') })
-  },
+  return {
+    status: null,
+    phase: 'idle',
+    action: null,
+    pct: 0,
+    msg: '',
+    error: '',
+    broken: null,
 
-  cancel: async () => {
-    await packCancel().catch(() => undefined)
-    await packPause(false).catch(() => undefined)
-    stopWatch()
-    set({ phase: 'ready', pct: 0, msg: t('Загрузка отменена') })
-  },
+    check: async (autoStart = false) => {
+      if (!hasTauri()) return
+      set({ phase: 'checking', error: '' })
+      try {
+        const status = await packStatus()
+        set({ status, phase: status.update || status.legacy ? 'ready' : 'idle' })
+        if (autoStart && status.update && !status.legacy) await get().update()
+      } catch (e) {
+        set({ phase: 'idle', error: tx(e) })
+      }
+    },
 
-  verify: async () => {
-    if (!hasTauri()) return
-    set({ phase: 'downloading', pct: 0, msg: t('Проверяем файлы сборки…'), error: '', broken: null })
-    await watch((pct, msg) => set((s) => (s.phase === 'downloading' ? { pct, msg } : s)))
-    try {
-      const report = await packVerify()
-      set({
-        broken: report.count,
-        phase: 'done',
-        pct: 100,
-        msg: report.count
-          ? t('Найдено битых файлов: {n}', { n: report.count })
-          : t('Все файлы на месте'),
-      })
-      const status = await packStatus().catch(() => null)
-      set({ status })
-      setTimeout(() => {
-        if (get().phase === 'done') set({ phase: 'idle', pct: 0, msg: '' })
-      }, 4000)
-    } catch (e) {
-      set({ phase: 'error', error: tx(e) })
-    } finally {
+    removeOldAndUpdate: async () => {
+      if (!hasTauri()) return
+      const prev = get().status
+      begin('update', t('Удаляем старую сборку…'))
+      try {
+        await packDeleteLegacy()
+      } catch (e) {
+        fail(e, 'update')
+        return
+      }
+      const next = prev ? { ...prev, legacy: false } : prev
+      set({ status: next, msg: t('Старая сборка удалена — скачиваем новую…') })
+      if (!prev || prev.update) {
+        await get().update()
+      } else {
+        set({ phase: 'idle', pct: 0, msg: '', action: null })
+      }
+    },
+
+    update: async () => {
+      if (!hasTauri()) return { ok: false }
+      begin('update', t('Смотрим версию сборки…'))
+      await watch((pct, msg) => set((s) => (s.phase === 'downloading' ? { pct, msg } : s)))
+      try {
+        await packUpdate()
+        const status = await packStatus().catch(() => null)
+        const version = status?.local_version || status?.version || ''
+        if (status) set({ status })
+        showDone(version ? t('Сборка обновлена до {version}', { version }) : t('Сборка обновлена'))
+        return { ok: true }
+      } catch (e) {
+        return fail(e, 'update')
+      } finally {
+        stopWatch()
+      }
+    },
+
+    pause: async () => {
+      if (get().phase !== 'downloading') return
+      await packPause(true).catch(() => undefined)
+      set({ phase: 'paused', msg: t('Загрузка на паузе') })
+    },
+
+    resume: async () => {
+      if (get().phase !== 'paused') return
+      await packPause(false).catch(() => undefined)
+      set({ phase: 'downloading', msg: t('Продолжаем загрузку…') })
+    },
+
+    cancel: async () => {
+      await packCancel().catch(() => undefined)
+      await packPause(false).catch(() => undefined)
       stopWatch()
-    }
-  },
+      const hasUpdate = !!get().status?.update
+      set(
+        hasUpdate
+          ? { phase: 'ready', pct: 0, msg: '', error: '', action: null }
+          : { phase: 'idle', pct: 0, msg: '', error: '', action: null },
+      )
+    },
 
-  reinstall: async () => {
-    if (!hasTauri()) return
-    set({ phase: 'downloading', pct: 0, msg: t('Готовим переустановку…'), error: '' })
-    await watch((pct, msg) => set((s) => (s.phase === 'downloading' ? { pct, msg } : s)))
-    try {
-      await packReinstall()
-      set({ phase: 'done', pct: 100, msg: t('Сборка переустановлена') })
-      const status = await packStatus().catch(() => null)
-      set({ status })
-      setTimeout(() => {
-        if (get().phase === 'done') set({ phase: 'idle', pct: 0, msg: '' })
-      }, 4000)
-    } catch (e) {
-      const text = String(tx(e))
-      set({ phase: 'error', error: text })
-    } finally {
-      stopWatch()
-    }
-  },
-}))
+    verify: async () => {
+      if (!hasTauri()) return { ok: false }
+      begin('verify', t('Проверяем файлы сборки…'))
+      set({ broken: null })
+      await watch((pct, msg) => set((s) => (s.phase === 'downloading' ? { pct, msg } : s)))
+      try {
+        const report = await packVerify()
+        set({ broken: report.count })
+        const status = await packStatus().catch(() => null)
+        if (status) set({ status })
+        showDone(report.count ? t('Найдено битых файлов: {n}', { n: report.count }) : t('Все файлы на месте'))
+        return { ok: true, broken: report.count }
+      } catch (e) {
+        return fail(e, 'verify')
+      } finally {
+        stopWatch()
+      }
+    },
+
+    repair: async () => {
+      if (!hasTauri()) return { ok: false }
+      begin('repair', t('Проверяем файлы сборки…'))
+      set({ broken: null })
+      await watch((pct, msg) => set((s) => (s.phase === 'downloading' ? { pct, msg } : s)))
+      try {
+        const report = await packVerify()
+        set({ broken: report.count })
+        if (report.count > 0) {
+          set({ phase: 'downloading', pct: 0, msg: t('Готовим переустановку…') })
+          await packReinstall()
+          const status = await packStatus().catch(() => null)
+          if (status) set({ status })
+          showDone(t('Сборка переустановлена'))
+        } else {
+          const status = await packStatus().catch(() => null)
+          if (status) set({ status })
+          showDone(t('Все файлы на месте'))
+        }
+        return { ok: true, broken: report.count }
+      } catch (e) {
+        return fail(e, 'repair')
+      } finally {
+        stopWatch()
+      }
+    },
+
+    reinstall: async () => {
+      if (!hasTauri()) return { ok: false }
+      begin('reinstall', t('Готовим переустановку…'))
+      await watch((pct, msg) => set((s) => (s.phase === 'downloading' ? { pct, msg } : s)))
+      try {
+        await packReinstall()
+        const status = await packStatus().catch(() => null)
+        if (status) set({ status })
+        showDone(t('Сборка переустановлена'))
+        return { ok: true }
+      } catch (e) {
+        return fail(e, 'reinstall')
+      } finally {
+        stopWatch()
+      }
+    },
+  }
+})

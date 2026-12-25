@@ -10,7 +10,11 @@ export function PackBanner() {
   const msg = usePackInstall((s) => s.msg)
   const error = usePackInstall((s) => s.error)
   const status = usePackInstall((s) => s.status)
+  const action = usePackInstall((s) => s.action)
   const update = usePackInstall((s) => s.update)
+  const verify = usePackInstall((s) => s.verify)
+  const repair = usePackInstall((s) => s.repair)
+  const reinstall = usePackInstall((s) => s.reinstall)
   const removeOldAndUpdate = usePackInstall((s) => s.removeOldAndUpdate)
   const pause = usePackInstall((s) => s.pause)
   const resume = usePackInstall((s) => s.resume)
@@ -34,6 +38,13 @@ export function PackBanner() {
         : phase === 'paused'
           ? t('Загрузка сборки на паузе · {pct}%', { pct: Math.round(pct) })
           : msg || t('Обновляем сборку…')
+
+  const retry = () => {
+    if (action === 'reinstall') void reinstall()
+    else if (action === 'repair') void repair()
+    else if (action === 'verify') void verify()
+    else void update()
+  }
 
   const confirmLegacy = async () => {
     const ok = await uiConfirm(
@@ -90,7 +101,7 @@ export function PackBanner() {
         )
       ) : null}
       {phase === 'error' ? (
-        <button className="btn sm primary" onClick={() => void update()}>
+        <button className="btn sm primary" onClick={retry}>
           <Icon id="i-restart" />
           {t('Повторить')}
         </button>

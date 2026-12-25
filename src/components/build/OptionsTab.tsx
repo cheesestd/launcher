@@ -13,8 +13,6 @@ import {
   javaMajors,
   loadProfileSettings,
   openProfileFolder,
-  packReinstall,
-  packVerify,
   pickJavaPath,
   saveProfileSettings,
   setProfileCds,
@@ -34,6 +32,7 @@ import { setBuildRamMb } from '../../lib/ramPref'
 import { RAM_MAX_GB, maxRamGb, ramChoices, recommendedRamGb } from '../../lib/ram'
 import { forgetSentTelemetry, setTelemetryEnabled, telemetryEnabled } from '../../lib/telemetry'
 import { useProfiles } from '../../state/profiles'
+import { usePackInstall } from '../../state/packInstall'
 import { uiConfirm } from '../../state/confirm'
 import { showToast } from '../../state/ui'
 import { t, tx } from '../../i18n'
@@ -63,8 +62,13 @@ export function OptionsTab({ profile, onIcon }: { profile: string; onIcon?: (ico
   const [note, setNote] = useState('')
   const [icon, setIcon] = useState('')
   const [pickOpen, setPickOpen] = useState(false)
-  const [repairBusy, setRepairBusy] = useState(false)
-  const [reinstallBusy, setReinstallBusy] = useState(false)
+  const packPhase = usePackInstall((s) => s.phase)
+  const packAction = usePackInstall((s) => s.action)
+  const packRepair = usePackInstall((s) => s.repair)
+  const packReinstall = usePackInstall((s) => s.reinstall)
+  const packBusy = packPhase === 'downloading' || packPhase === 'paused'
+  const repairBusy = packBusy && packAction === 'repair'
+  const reinstallBusy = packBusy && packAction === 'reinstall'
   const [stats, setStats] = useState(true)
   const [advanced, setAdvanced] = useState(false)
   const groupSaved = useRef('')
@@ -277,16 +281,13 @@ export function OptionsTab({ profile, onIcon }: { profile: string; onIcon?: (ico
       showToast(t('Доступно в приложении'))
       return
     }
-    setRepairBusy(true)
-    packVerify()
-      .then((r) => {
-        if (r.count) {
-          return packReinstall().then(() => showToast(t('Сборка переустановлена')))
-        }
-        showToast(t('Все файлы на месте'))
-      })
-      .catch((e) => showToast(tx(e), 'error'))
-      .finally(() => setRepairBusy(false))
+    void packRepair().then((r) => {
+      if (!r.ok) {
+        if (!r.cancelled) showToast(t('Не удалось починить: {error}', { error: r.error ?? '' }), 'error')
+        return
+      }
+      showToast(r.broken ? t('Сборка переустановлена') : t('Все файлы на месте'))
+    })
   }
 
   const reinstall = () => {
@@ -299,11 +300,13 @@ export function OptionsTab({ profile, onIcon }: { profile: string; onIcon?: (ico
       { title: t('Переустановить'), confirmLabel: t('Переустановить') },
     ).then((ok) => {
       if (!ok) return
-      setReinstallBusy(true)
-      packReinstall()
-        .then(() => showToast(t('Сборка переустановлена')))
-        .catch((e) => showToast(tx(e), 'error'))
-        .finally(() => setReinstallBusy(false))
+      void packReinstall().then((r) => {
+        if (!r.ok) {
+          if (!r.cancelled && r.error) showToast(r.error, 'error')
+          return
+        }
+        showToast(t('Сборка переустановлена'))
+      })
     })
   }
 
@@ -476,13 +479,13 @@ export function OptionsTab({ profile, onIcon }: { profile: string; onIcon?: (ico
       <div className="set-row">
         <span className="lab">{t('Починить сборку')}</span>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          <button className="btn sm secondary" id="bsRepair" disabled={repairBusy || reinstallBusy} onClick={repair}>
+          <button className="btn sm secondary" id="bsRepair" disabled={packBusy} onClick={repair}>
             <Icon id="i-restart" /> {repairBusy ? t('Чиним…') : t('Починить')}
           </button>
           <button
             className="btn sm secondary"
             id="bsReinstall"
-            disabled={repairBusy || reinstallBusy}
+            disabled={packBusy}
             onClick={reinstall}
           >
             <Icon id="i-download" /> {reinstallBusy ? t('Загружаем…') : t('Переустановить')}

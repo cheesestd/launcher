@@ -3053,6 +3053,8 @@ async fn pack_update(app: AppHandle) -> Result<String, String> {
 
 #[tauri::command]
 async fn pack_verify(app: AppHandle) -> Result<Value, String> {
+    pack::reset_cancel();
+    pack::pause(false);
     let broken = pack::verify(Some(&app), &game_root()).await?;
     Ok(json!({ "broken": broken, "count": broken.len() }))
 }
