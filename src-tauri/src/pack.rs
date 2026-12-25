@@ -15,7 +15,10 @@ const OLD_PACK_ID: &str = "brasshorizon";
 const BRASS_HORIZON_VERSION: &str = "1.0.0";
 const CDN: &str = "https://cdn.cheesestd.xyz/packs";
 const STATE_FILE: &str = ".epoch-pack.json";
-const PROTECTED: [&str; 5] = ["saves", "screenshots", "logs", "crash-reports", "backups"];
+/// Папки и файлы, которые синхронизация не трогает. `config` не входит в
+/// манифест сборки: моды создают его при первом запуске, а пользовательские
+/// настройки должны переживать обновления сборки.
+const PROTECTED: [&str; 6] = ["config", "saves", "screenshots", "logs", "crash-reports", "backups"];
 const PROTECTED_FILES: [&str; 7] = [
     "options.txt",
     "optionsof.txt",
@@ -651,4 +654,38 @@ pub async fn sync(app: Option<&AppHandle>, root: &Path) -> Result<String, String
     let out = sync_inner(app, root).await;
     busy().store(false, Ordering::Relaxed);
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn collect_extra_keeps_user_config_and_protected_dirs() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let root = std::env::temp_dir().join(format!("epoch-pack-extra-{}-{stamp}", std::process::id()));
+        for path in [
+            "config/mod/user.toml",
+            "config/mod/extra.toml",
+            "saves/world/level.dat",
+            "mods/pack.jar",
+            "stray.txt",
+        ] {
+            let full = root.join(path);
+            fs::create_dir_all(full.parent().unwrap()).unwrap();
+            fs::write(&full, b"data").unwrap();
+        }
+        let wanted: HashSet<String> = ["mods/pack.jar".to_string()].into_iter().collect();
+        let mut extra = vec![];
+        collect_extra(&root, &root, &wanted, &mut extra);
+        let names: Vec<String> = extra
+            .iter()
+            .map(|path| path.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/"))
+            .collect();
+        assert_eq!(names, vec!["stray.txt".to_string()]);
+        let _ = fs::remove_dir_all(&root);
+    }
 }
