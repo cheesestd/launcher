@@ -7523,5 +7523,18 @@
   "Не удалось запустить Java ({0}): {1}\nПроверь, что Java 21 установлена.": "Couldn't launch Java ({0}): {1}\nMake sure Java 21 is installed.",
   "Удаляем старую сборку…": "Deleting the old build…",
   "Старая сборка удалена — скачиваем новую…": "Old build deleted — downloading the new one…",
-  "Не удалось открыть {0}: {1}": "Couldn't open {0}: {1}"
+  "Не удалось открыть {0}: {1}": "Couldn't open {0}: {1}",
+  "Каталог Azul ответил HTTP {0}": "Azul catalog responded with HTTP {0}",
+  "Каталог Semeru ответил HTTP {0}": "Semeru catalog responded with HTTP {0}",
+  "Не удалось скачать Java {0} ({1}).": "Could not download Java {0} ({1}).",
+  "Используем установленную Java 21…": "Using the installed Java 21…",
+  "Получаем пропуск CheeseBridge…": "Getting the CheeseBridge pass…",
+  "Не удалось подготовить запрос пропуска CheeseBridge.": "Could not prepare the CheeseBridge pass request.",
+  "Не удалось определить ник для пропуска CheeseBridge.": "Could not determine the nickname for the CheeseBridge pass.",
+  "Сессия Epoch не найдена — войди в аккаунт Epoch заново.": "Epoch session not found — sign in to your Epoch account again.",
+  "Не удалось получить пропуск CheeseBridge для входа на сервер. Проверь соединение и попробуй снова.": "Could not get a CheeseBridge pass to join the server. Check your connection and try again.",
+  "Сервер не выдал пропуск CheeseBridge для входа (HTTP {0}). Попробуй ещё раз чуть позже.": "The server did not issue a CheeseBridge pass (HTTP {0}). Try again a bit later.",
+  "Сервер вернул некорректный пропуск CheeseBridge.": "The server returned an invalid CheeseBridge pass.",
+  "Сервер не вернул пропуск CheeseBridge.": "The server did not return a CheeseBridge pass.",
+  "Сессия Epoch не найдена": "Epoch session not found"
 }

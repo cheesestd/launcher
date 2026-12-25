@@ -1107,7 +1107,12 @@ pub async fn launch_version(
     }
     let bridge_lease = if is_cheesebridge_server(server) {
         progress("launch", at_launch, "Получаем пропуск CheeseBridge…");
-        issue_cheesebridge_ticket(server, &login_name).await?
+        Some(issue_cheesebridge_ticket_for_nickname(&login_name).await?)
+    } else if !login_name.trim().is_empty() && secrets::get("epoch:token").is_some() {
+        // Игрок может зайти на сервер CheeseBridge вручную из меню игры после
+        // запуска любой сборки: выдаём пропуск заранее, но не блокируем запуск,
+        // если сервер API временно недоступен.
+        issue_cheesebridge_ticket_for_nickname(&login_name).await.ok()
     } else {
         None
     };
@@ -1146,16 +1151,28 @@ pub async fn launch_version(
     let game_pid = child.id();
 
     // CheeseBridge: пока процесс Minecraft жив, продлеваем пропуск.
+    // Если пропуск потерян (например, API перезапустился), выпускаем новый.
     let bridge_stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
-    if let Some(lease) = bridge_lease.clone() {
+    let bridge_state = bridge_lease.map(|lease| Arc::new(Mutex::new(lease)));
+    if let Some(state) = bridge_state.clone() {
         let stop = bridge_stop.clone();
         tauri::async_runtime::spawn(async move {
             loop {
-                tokio::time::sleep(Duration::from_secs(45)).await;
+                tokio::time::sleep(Duration::from_secs(20)).await;
                 if stop.load(std::sync::atomic::Ordering::Relaxed) {
                     break;
                 }
-                let _ = heartbeat_cheesebridge_ticket(&lease).await;
+                let current = state
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .clone();
+                if heartbeat_cheesebridge_ticket(&current).await.is_ok() {
+                    continue;
+                }
+                if let Ok(next) = issue_cheesebridge_ticket_for_nickname(&current.nickname).await {
+                    let mut slot = state.lock().unwrap_or_else(|e| e.into_inner());
+                    *slot = next;
+                }
             }
         });
     }
@@ -1181,7 +1198,7 @@ pub async fn launch_version(
     let post_dir = game_dir.clone();
     let post_profile = slot_key.clone();
     let bridge_stop_exit = bridge_stop;
-    let bridge_lease_exit = bridge_lease;
+    let bridge_state_exit = bridge_state;
     let mut reporter = playtime::SessionReporter::new(
         game_pid,
         slot_key.clone(),
@@ -1205,8 +1222,12 @@ pub async fn launch_version(
         };
         if let Some(code) = finished {
             bridge_stop_exit.store(true, std::sync::atomic::Ordering::Relaxed);
-            if let Some(lease) = bridge_lease_exit.clone() {
+            if let Some(state) = bridge_state_exit.clone() {
                 tauri::async_runtime::spawn(async move {
+                    let lease = state
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .clone();
                     revoke_cheesebridge_ticket(&lease).await;
                 });
             }
@@ -2944,6 +2965,14 @@ async fn launch_managed(
     install::ensure_not_cancelled()?;
     let dir = pack::game_dir(&root);
     fs::create_dir_all(&dir).map_err(|e| format!("Не создать {}: {e}", dir.display()))?;
+    // Управляемая сборка всегда запускается на нашем сервере CheeseBridge:
+    // даже если кнопка запуска не передала адрес, подставляем его, чтобы
+    // лаунчер выдал пропуск и Minecraft сразу подключился к серверу.
+    let target_server = match (server, world) {
+        (Some(address), _) => Some(address.to_string()),
+        (None, None) => Some(MANAGED_SERVER_ADDR.to_string()),
+        (None, Some(_)) => None,
+    };
     // Looks Mod is not rolled out yet: the jar is not installed and cosmetics stay closed.
     launch_version(
         Some(app),
@@ -2952,7 +2981,7 @@ async fn launch_managed(
         ram_mb,
         auth,
         Some(&dir),
-        server,
+        target_server.as_deref(),
         world,
         Some(pack::PACK_NAME),
     )
@@ -3113,7 +3142,8 @@ pub(crate) fn api_url(path: &str) -> String {
     }
 }
 
-const CHEESEBRIDGE_SERVERS: &[&str] = &["45.93.200.58:25565"];
+const MANAGED_SERVER_ADDR: &str = "45.93.200.58:25565";
+const CHEESEBRIDGE_SERVERS: &[&str] = &[MANAGED_SERVER_ADDR];
 
 #[derive(Clone)]
 struct CheeseBridgeLease {
@@ -3121,12 +3151,37 @@ struct CheeseBridgeLease {
     nickname: String,
 }
 
+// Приводит адрес к виду "хост" без порта по умолчанию, схемы и регистра.
+fn canonical_server_address(raw: &str) -> String {
+    let mut value = raw.trim().to_ascii_lowercase();
+    if let Some(rest) = value.strip_prefix("minecraft://") {
+        value = rest.to_string();
+    }
+    while value.ends_with('/') {
+        value.pop();
+    }
+    if let Some((host, port)) = value.rsplit_once(':') {
+        if !host.contains(':') && port == "25565" {
+            value = host.to_string();
+        }
+    }
+    while value.ends_with('.') {
+        value.pop();
+    }
+    value
+}
+
 fn is_cheesebridge_server(server: Option<&str>) -> bool {
     let Some(address) = server.map(str::trim).filter(|value| !value.is_empty()) else {
         return false;
     };
-    let address = address.to_ascii_lowercase();
-    CHEESEBRIDGE_SERVERS.iter().any(|target| address == *target)
+    let address = canonical_server_address(address);
+    if address.is_empty() {
+        return false;
+    }
+    CHEESEBRIDGE_SERVERS
+        .iter()
+        .any(|target| canonical_server_address(target) == address)
 }
 
 fn bridge_ticket_client() -> Result<reqwest::Client, String> {
@@ -3140,13 +3195,9 @@ fn bridge_ticket_client() -> Result<reqwest::Client, String> {
         .map_err(|_| "Не удалось подготовить запрос пропуска CheeseBridge.".to_string())
 }
 
-async fn issue_cheesebridge_ticket(
-    server: Option<&str>,
+async fn issue_cheesebridge_ticket_for_nickname(
     login_name: &str,
-) -> Result<Option<CheeseBridgeLease>, String> {
-    if !is_cheesebridge_server(server) {
-        return Ok(None);
-    }
+) -> Result<CheeseBridgeLease, String> {
     let nickname = login_name.trim();
     if nickname.is_empty() {
         return Err("Не удалось определить ник для пропуска CheeseBridge.".into());
@@ -3188,10 +3239,10 @@ async fn issue_cheesebridge_ticket(
     if ticket.is_empty() {
         return Err("Сервер не вернул пропуск CheeseBridge.".into());
     }
-    Ok(Some(CheeseBridgeLease {
+    Ok(CheeseBridgeLease {
         ticket,
         nickname: nickname.to_string(),
-    }))
+    })
 }
 
 async fn heartbeat_cheesebridge_ticket(lease: &CheeseBridgeLease) -> Result<(), String> {
