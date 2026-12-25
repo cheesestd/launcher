@@ -133,6 +133,8 @@ export interface AccountCape {
   presetId: string | null
   source: 'preset' | 'custom'
   url: string
+  width?: number
+  height?: number
   active: boolean
   grantedAt: string | null
   expiresAt: string | null

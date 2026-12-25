@@ -100,21 +100,28 @@ function CapePreview({ url, h: askedH = 64 }: { url: string; h?: number }) {
   const h = snapCapePx(askedH)
   const ref = useRef<HTMLCanvasElement>(null)
   const [failed, setFailed] = useState(false)
+  const [imageScale, setImageScale] = useState(1)
   useEffect(() => {
     let alive = true
     setFailed(false)
+    setImageScale(1)
     void loadImg(url)
       .then((img) => {
         const cv = ref.current
         if (!alive || !cv) return
         const ctx = cv.getContext('2d')
         if (!ctx) return
-        const s = img.width / 64
-        cv.width = 10
-        cv.height = 16
-        ctx.imageSmoothingEnabled = false
-        ctx.clearRect(0, 0, 10, 16)
-        ctx.drawImage(img, 1 * s, 1 * s, 10 * s, 16 * s, 0, 0, 10, 16)
+        const scaleX = img.width / 64
+        const scaleY = img.height / 32
+        const scale = Math.max(1, Math.min(scaleX, scaleY))
+        const width = Math.max(1, Math.round(10 * scaleX))
+        const height = Math.max(1, Math.round(16 * scaleY))
+        cv.width = width
+        cv.height = height
+        ctx.imageSmoothingEnabled = scale <= 1
+        ctx.clearRect(0, 0, width, height)
+        ctx.drawImage(img, scaleX, scaleY, 10 * scaleX, 16 * scaleY, 0, 0, width, height)
+        setImageScale(scale)
       })
       .catch(() => {
         if (alive) setFailed(true)
@@ -145,7 +152,7 @@ function CapePreview({ url, h: askedH = 64 }: { url: string; h?: number }) {
       style={{
         width: (h * 10) / 16 + 'px',
         height: h + 'px',
-        imageRendering: 'pixelated',
+        imageRendering: imageScale > 1 ? 'auto' : 'pixelated',
         display: 'block',
         borderRadius: '4px',
       }}
