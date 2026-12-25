@@ -127,6 +127,29 @@ export async function uploadCape(pngBase64: string | null): Promise<AppliedTextu
   throw last
 }
 
+export interface AccountCape {
+  id: string
+  name: string
+  presetId: string | null
+  source: 'preset' | 'custom'
+  url: string
+  active: boolean
+  grantedAt: string | null
+  expiresAt: string | null
+}
+
+export function loadAccountCapes(): Promise<{ items: AccountCape[] }> {
+  return api<{ items: AccountCape[] }>('/launcher/capes')
+}
+
+export function applyAccountCape(id: string): Promise<AppliedTexture> {
+  return texturePut(
+    api<AppliedTexture>('/launcher/capes/' + encodeURIComponent(id) + '/apply', {
+      method: 'POST',
+    }),
+  )
+}
+
 export interface WardrobeItem {
   id: string
   kind: 'skin'

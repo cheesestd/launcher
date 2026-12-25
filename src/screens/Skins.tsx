@@ -33,7 +33,7 @@ import {
 } from '../lib/cosmeticsApi'
 import { CAPE_PRESETS, OPEN_CAPE_IDS, type CapePreset } from '../lib/capePresets'
 import { localCapeOf, setLocalCape, type LocalCape } from '../lib/localCape'
-import { applyWardrobeItem, addToWardrobe, bumpLook, gameProfile, loadWardrobe, rememberTexture, skinTarget, uploadCape, uploadTexture, type AppliedTexture, type WardrobeItem as StoredSkin } from '../lib/gameProfile'
+import { applyAccountCape, applyWardrobeItem, addToWardrobe, bumpLook, gameProfile, loadAccountCapes, loadWardrobe, rememberTexture, skinTarget, uploadCape, uploadTexture, type AccountCape, type AppliedTexture, type WardrobeItem as StoredSkin } from '../lib/gameProfile'
 import { syncLocalLook, toPngBase64 } from '../lib/localLook'
 import { nickSkinUrl } from '../lib/characterStage'
 import { detectSlimFromUrl, loadImg } from '../lib/skinArms'
@@ -239,6 +239,8 @@ export function Skins({ on }: { on: boolean }) {
   const [accountTex, setAccountTex] = useState<Record<string, { skin: string; slim?: boolean; cape?: string | null }>>({})
   const [msCapes, setMsCapes] = useState<MsCape[]>([])
   const [msLocalCape, setMsLocalCape] = useState<LocalCape | null>(null)
+  const [accountCapes, setAccountCapes] = useState<AccountCape[]>([])
+  const [accountCapesLoaded, setAccountCapesLoaded] = useState(false)
   const [capeBusy, setCapeBusy] = useState<string | null>(null)
   const [capeHashes, setCapeHashes] = useState<Record<string, string>>({})
   const [uploadOpen, setUploadOpen] = useState(false)
@@ -412,6 +414,48 @@ export function Skins({ on }: { on: boolean }) {
     const a = getAccount()
     setMsLocalCape(a && a.kind === 'microsoft' ? localCapeOf(a.id) : null)
   }, [acc?.id, acc?.kind, active])
+
+  const capeFeedActive = section === 'cape'
+  useEffect(() => {
+    if (!hasEpochAccount() || !epochUserId) {
+      setAccountCapes([])
+      setAccountCapesLoaded(false)
+      return
+    }
+    let alive = true
+    setAccountCapesLoaded(false)
+    void loadAccountCapes()
+      .then((answer) => {
+        if (!alive) return
+        setAccountCapes(answer.items || [])
+        setAccountCapesLoaded(true)
+      })
+      .catch(() => {
+        if (!alive) return
+        setAccountCapes([])
+        setAccountCapesLoaded(true)
+      })
+    return () => {
+      alive = false
+    }
+  }, [accountId, epochUserId, on, capeFeedActive])
+
+  useEffect(() => {
+    const a = getAccount()
+    if (!accountCapesLoaded || !a || a.kind !== 'microsoft' || !msLocalCape) return
+    if (!/\/launcher\/capes\//i.test(msLocalCape.url)) return
+    if (accountCapes.some((cape) => cape.url === msLocalCape.url)) return
+    setLocalCape(a.id, null)
+    setMsLocalCape(null)
+    setAccountTex((now) => ({
+      ...now,
+      [a.id]: {
+        skin: now[a.id]?.skin || stage?.skin || nickSkinUrl(a.nick),
+        slim: now[a.id]?.slim ?? stage?.slim,
+        cape: null,
+      },
+    }))
+  }, [accountCapes, accountCapesLoaded, msLocalCape, acc?.id, acc?.kind])
 
   useEffect(() => {
     const tex = acc ? accountTex[acc.id] : null
@@ -653,12 +697,48 @@ export function Skins({ on }: { on: boolean }) {
     }
   }
 
+  const setGrantedActive = (activeId: string | null) => {
+    setAccountCapes((now) => now.map((cape) => ({ ...cape, active: cape.id === activeId })))
+  }
+
+  const applyMsGrantedCape = async (cape: AccountCape) => {
+    const account = getAccount()
+    if (!account || account.kind !== 'microsoft' || !hasTauri() || capeBusy) return
+    setCapeBusy(cape.id)
+    try {
+      const next: LocalCape = { url: cape.url, name: cape.name }
+      setLocalCape(account.id, next)
+      setMsLocalCape(next)
+      setAccountTex((now) => ({
+        ...now,
+        [account.id]: {
+          skin: now[account.id]?.skin || stage?.skin || nickSkinUrl(account.nick),
+          slim: now[account.id]?.slim ?? stage?.slim ?? false,
+          cape: cape.url,
+        },
+      }))
+      rememberCapeLook(cape.url)
+      if (stage?.skin) void syncLocalLook(stage.skin, cape.url, stage.slim).catch(() => undefined)
+      try {
+        await applyAccountCape(cape.id)
+        setGrantedActive(cape.id)
+      } catch (error) {
+        showToast(t('Не удалось сменить: {error}', { error: String(error) }), 'error')
+        return
+      }
+      showToast(t('Плащ «{name}» надет', { name: cape.name }))
+    } finally {
+      setCapeBusy(null)
+    }
+  }
+
   const saveEpochCape = async (id: string, name: string, data: string | null) => {
     const account = getAccount()
     if (!account || !isEpochKind(account.kind) || !hasEpochAccount() || capeBusy) return
     setCapeBusy(id)
     try {
       const applied = await uploadCape(data)
+      setGrantedActive(null)
       setAccountTex((now) => ({
         ...now,
         [account.id]: {
@@ -668,6 +748,29 @@ export function Skins({ on }: { on: boolean }) {
         },
       }))
       showToast(data ? t('Плащ «{name}» надет', { name }) : t('Плащ снят'))
+    } catch (error) {
+      showToast(t('Не удалось сменить: {error}', { error: String(error) }), 'error')
+    } finally {
+      setCapeBusy(null)
+    }
+  }
+
+  const applyGrantedCape = async (cape: AccountCape) => {
+    const account = getAccount()
+    if (!account || !isEpochKind(account.kind) || !hasEpochAccount() || capeBusy) return
+    setCapeBusy(cape.id)
+    try {
+      const applied = await applyAccountCape(cape.id)
+      setGrantedActive(cape.id)
+      setAccountTex((now) => ({
+        ...now,
+        [account.id]: {
+          skin: now[account.id]?.skin || applied.skinUrl || stage?.skin || nickSkinUrl(account.nick),
+          slim: now[account.id]?.slim ?? stage?.slim,
+          cape: applied.capeUrl,
+        },
+      }))
+      showToast(t('Плащ «{name}» надет', { name: cape.name }))
     } catch (error) {
       showToast(t('Не удалось сменить: {error}', { error: String(error) }), 'error')
     } finally {
@@ -1080,6 +1183,18 @@ export function Skins({ on }: { on: boolean }) {
     { key: 'wardrobe', name: t('Гардероб') },
   ]
 
+  const grantByPreset = useMemo(() => {
+    const map = new Map<string, AccountCape>()
+    for (const cape of accountCapes) {
+      if (cape.source === 'preset' && cape.presetId) map.set(cape.presetId, cape)
+    }
+    return map
+  }, [accountCapes])
+  const customAccountCapes = useMemo(
+    () => accountCapes.filter((cape) => cape.source === 'custom'),
+    [accountCapes],
+  )
+
   const activeCapeUrl = acc
     ? acc.kind === 'microsoft'
       ? msLocalCape?.url ?? accountTex[acc.id]?.cape ?? msCapes.find((item) => item.active)?.url ?? null
@@ -1107,13 +1222,61 @@ export function Skins({ on }: { on: boolean }) {
           const entries = CAPE_PRESETS.map((preset) => {
             const ownedCape = preset.texture ? ownedByTexture.get(preset.texture) : undefined
             const open = OPEN_CAPE_IDS.has(preset.id)
-            return { preset, ownedCape, owned: !!ownedCape, open, available: !!ownedCape || open }
+            const grant = grantByPreset.get(preset.id)
+            const active = msLocalCape?.url
+              ? msLocalCape.url === preset.url || (!!grant && msLocalCape.url === grant.url)
+              : !!ownedCape?.active || (!!grant?.active && !ownedCape)
+            return {
+              preset,
+              ownedCape,
+              owned: !!ownedCape,
+              open,
+              grant,
+              active,
+              available: !!ownedCape || open || !!grant,
+            }
           })
           const available = entries.filter((entry) => entry.available)
           const ordered =
             available.length > 0 && available.length < entries.length
               ? [...available, ...entries.filter((entry) => !entry.available)]
               : entries
+          const renderPreset = ({
+            preset,
+            ownedCape,
+            owned,
+            open,
+            grant,
+            active,
+            available: canUse,
+          }: (typeof entries)[number]) => (
+            <ItemTile
+              key={preset.id}
+              art={<CapePreview url={preset.url} h={128} />}
+              name={t(preset.name)}
+              locked={!canUse}
+              status={
+                active ? (
+                  <span className="ch-tile-account">{t('Выбрано')}</span>
+                ) : owned || grant ? (
+                  <span className="ch-tile-account">{t('На аккаунте')}</span>
+                ) : open ? undefined : (
+                  <span className="ch-tile-soon">{t('Скоро...')}</span>
+                )
+              }
+              on={active}
+              loading={capeBusy === (ownedCape?.id ?? grant?.id ?? preset.id)}
+              onClick={
+                ownedCape
+                  ? () => void applyMsCape(ownedCape)
+                  : grant
+                    ? () => void applyMsGrantedCape(grant)
+                    : open
+                      ? () => void applyMsLocalCape(preset)
+                      : undefined
+              }
+            />
+          )
           return (
             <>
               {!msCapes.length ? <div className="ch-nothing">{t('Плащи не загрузились')}</div> : null}
@@ -1125,36 +1288,28 @@ export function Skins({ on }: { on: boolean }) {
                   on={!msLocalCape && !activeMsCape}
                   onClick={() => void applyMsCape(null)}
                 />
-                {ordered.map(({ preset, ownedCape, owned, open }) => {
-                  const active = msLocalCape?.url ? msLocalCape.url === preset.url : !!ownedCape?.active
-                  const available = owned || open
+                {ordered.filter((entry) => entry.available).map(renderPreset)}
+                {customAccountCapes.map((cape) => {
+                  const active = msLocalCape ? msLocalCape.url === cape.url : cape.active
                   return (
                     <ItemTile
-                      key={preset.id}
-                      art={<CapePreview url={preset.url} h={128} />}
-                      name={t(preset.name)}
-                      locked={!available}
+                      key={cape.id}
+                      art={<CapePreview url={cape.url} h={128} />}
+                      name={cape.name}
                       status={
                         active ? (
                           <span className="ch-tile-account">{t('Выбрано')}</span>
-                        ) : owned ? (
+                        ) : (
                           <span className="ch-tile-account">{t('На аккаунте')}</span>
-                        ) : open ? undefined : (
-                          <span className="ch-tile-soon">{t('Скоро...')}</span>
                         )
                       }
                       on={active}
-                      loading={capeBusy === (ownedCape?.id ?? preset.id)}
-                      onClick={
-                        ownedCape
-                          ? () => void applyMsCape(ownedCape)
-                          : open
-                            ? () => void applyMsLocalCape(preset)
-                            : undefined
-                      }
+                      loading={capeBusy === cape.id}
+                      onClick={() => void applyMsGrantedCape(cape)}
                     />
                   )
                 })}
+                {ordered.filter((entry) => !entry.available).map(renderPreset)}
               </ItemGrid>
             </>
           )
@@ -1163,13 +1318,47 @@ export function Skins({ on }: { on: boolean }) {
           const entries = CAPE_PRESETS.map((preset) => {
             const active = !!capeHashes[preset.id] && activeCapeHash === capeHashes[preset.id]
             const open = OPEN_CAPE_IDS.has(preset.id)
-            return { preset, active, open, available: active || open }
+            const grant = grantByPreset.get(preset.id)
+            const owned = !!grant || open
+            return { preset, active, open, grant, owned, available: active || owned }
           })
           const available = entries.filter((entry) => entry.available)
           const ordered =
             available.length > 0 && available.length < entries.length
               ? [...available, ...entries.filter((entry) => !entry.available)]
               : entries
+          const renderPreset = ({
+            preset,
+            active,
+            open,
+            grant,
+            available: canUse,
+          }: (typeof entries)[number]) => (
+            <ItemTile
+              key={preset.id}
+              art={<CapePreview url={preset.url} h={128} />}
+              name={t(preset.name)}
+              locked={!canUse}
+              status={
+                active ? (
+                  <span className="ch-tile-account">{t('Выбрано')}</span>
+                ) : grant ? (
+                  <span className="ch-tile-account">{t('На аккаунте')}</span>
+                ) : open ? undefined : (
+                  <span className="ch-tile-soon">{t('Скоро...')}</span>
+                )
+              }
+              on={active}
+              loading={capeBusy === (grant?.id ?? preset.id)}
+              onClick={
+                grant
+                  ? () => void applyGrantedCape(grant)
+                  : open
+                    ? () => void applyEpochCape(preset)
+                    : undefined
+              }
+            />
+          )
           return (
             <ItemGrid>
               <ItemTile
@@ -1179,23 +1368,25 @@ export function Skins({ on }: { on: boolean }) {
                 on={!activeCapeHash}
                 onClick={() => void applyEpochCape(null)}
               />
-              {ordered.map(({ preset, active, open }) => (
+              {ordered.filter((entry) => entry.available).map(renderPreset)}
+              {customAccountCapes.map((cape) => (
                 <ItemTile
-                  key={preset.id}
-                  art={<CapePreview url={preset.url} h={128} />}
-                  name={t(preset.name)}
-                  locked={!active && !open}
+                  key={cape.id}
+                  art={<CapePreview url={cape.url} h={128} />}
+                  name={cape.name}
                   status={
-                    active ? (
+                    cape.active ? (
                       <span className="ch-tile-account">{t('Выбрано')}</span>
-                    ) : open ? undefined : (
-                      <span className="ch-tile-soon">{t('Скоро...')}</span>
+                    ) : (
+                      <span className="ch-tile-account">{t('На аккаунте')}</span>
                     )
                   }
-                  on={active}
-                  onClick={open ? () => void applyEpochCape(preset) : undefined}
+                  on={cape.active}
+                  loading={capeBusy === cape.id}
+                  onClick={() => void applyGrantedCape(cape)}
                 />
               ))}
+              {ordered.filter((entry) => !entry.available).map(renderPreset)}
               <ItemTile
                 action
                 locked
