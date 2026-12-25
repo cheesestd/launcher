@@ -1105,6 +1105,12 @@ pub async fn launch_version(
         progress("prepare", at_launch, "Команда перед запуском…");
         run_pre_launch(&hooks, &game_dir, &slot_key)?;
     }
+    let bridge_lease = if is_cheesebridge_server(server) {
+        progress("launch", at_launch, "Получаем пропуск CheeseBridge…");
+        issue_cheesebridge_ticket(server, &login_name).await?
+    } else {
+        None
+    };
     install::ensure_not_cancelled()?;
     let mut command = match split_command(&hooks.wrapper).split_first() {
         Some((program, args)) => {
@@ -1139,6 +1145,21 @@ pub async fn launch_version(
     })?;
     let game_pid = child.id();
 
+    // CheeseBridge: пока процесс Minecraft жив, продлеваем пропуск.
+    let bridge_stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    if let Some(lease) = bridge_lease.clone() {
+        let stop = bridge_stop.clone();
+        tauri::async_runtime::spawn(async move {
+            loop {
+                tokio::time::sleep(Duration::from_secs(45)).await;
+                if stop.load(std::sync::atomic::Ordering::Relaxed) {
+                    break;
+                }
+                let _ = heartbeat_cheesebridge_ticket(&lease).await;
+            }
+        });
+    }
+
     let shown_window = Arc::new(std::sync::atomic::AtomicBool::new(false));
     if let Some(stdout) = child.stdout.take() {
         pump_log(stdout, app.cloned(), slot_key.clone(), shown_window.clone());
@@ -1159,6 +1180,8 @@ pub async fn launch_version(
     let post_hooks = hooks.clone();
     let post_dir = game_dir.clone();
     let post_profile = slot_key.clone();
+    let bridge_stop_exit = bridge_stop;
+    let bridge_lease_exit = bridge_lease;
     let mut reporter = playtime::SessionReporter::new(
         game_pid,
         slot_key.clone(),
@@ -1181,6 +1204,12 @@ pub async fn launch_version(
             }
         };
         if let Some(code) = finished {
+            bridge_stop_exit.store(true, std::sync::atomic::Ordering::Relaxed);
+            if let Some(lease) = bridge_lease_exit.clone() {
+                tauri::async_runtime::spawn(async move {
+                    revoke_cheesebridge_ticket(&lease).await;
+                });
+            }
             reporter.flush_if_due(true);
             let _ = slots().lock().map(|mut map| map.remove(&profile));
             if let Some(handle) = &handle {
@@ -3082,6 +3111,121 @@ pub(crate) fn api_url(path: &str) -> String {
     } else {
         format!("{base}/{path}")
     }
+}
+
+const CHEESEBRIDGE_SERVERS: &[&str] = &["45.93.200.58:25565"];
+
+#[derive(Clone)]
+struct CheeseBridgeLease {
+    ticket: String,
+    nickname: String,
+}
+
+fn is_cheesebridge_server(server: Option<&str>) -> bool {
+    let Some(address) = server.map(str::trim).filter(|value| !value.is_empty()) else {
+        return false;
+    };
+    let address = address.to_ascii_lowercase();
+    CHEESEBRIDGE_SERVERS.iter().any(|target| address == *target)
+}
+
+fn bridge_ticket_client() -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
+        .user_agent(concat!("Epoch Launcher/", env!("CARGO_PKG_VERSION")))
+        .connect_timeout(Duration::from_secs(5))
+        .timeout(Duration::from_secs(5))
+        .no_proxy()
+        .local_address(std::net::IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED))
+        .build()
+        .map_err(|_| "Не удалось подготовить запрос пропуска CheeseBridge.".to_string())
+}
+
+async fn issue_cheesebridge_ticket(
+    server: Option<&str>,
+    login_name: &str,
+) -> Result<Option<CheeseBridgeLease>, String> {
+    if !is_cheesebridge_server(server) {
+        return Ok(None);
+    }
+    let nickname = login_name.trim();
+    if nickname.is_empty() {
+        return Err("Не удалось определить ник для пропуска CheeseBridge.".into());
+    }
+    let token = secrets::get("epoch:token")
+        .ok_or_else(|| "Сессия Epoch не найдена — войди в аккаунт Epoch заново.".to_string())?;
+    let client = bridge_ticket_client()?;
+    let response = client
+        .post(api_url("/launcher/join-ticket"))
+        .bearer_auth(token)
+        .header("Accept", "application/json")
+        .json(&json!({ "nickname": nickname }))
+        .send()
+        .await
+        .map_err(|_| {
+            "Не удалось получить пропуск CheeseBridge для входа на сервер. Проверь соединение и попробуй снова."
+                .to_string()
+        })?;
+    let status = response.status();
+    if !status.is_success() {
+        if status.as_u16() == 401 {
+            return Err("Сессия Epoch истекла — войди в аккаунт Epoch заново.".into());
+        }
+        return Err(format!(
+            "Сервер не выдал пропуск CheeseBridge для входа (HTTP {}). Попробуй ещё раз чуть позже.",
+            status.as_u16()
+        ));
+    }
+    let value = response
+        .json::<Value>()
+        .await
+        .map_err(|_| "Сервер вернул некорректный пропуск CheeseBridge.".to_string())?;
+    let ticket = value
+        .get("ticket")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if ticket.is_empty() {
+        return Err("Сервер не вернул пропуск CheeseBridge.".into());
+    }
+    Ok(Some(CheeseBridgeLease {
+        ticket,
+        nickname: nickname.to_string(),
+    }))
+}
+
+async fn heartbeat_cheesebridge_ticket(lease: &CheeseBridgeLease) -> Result<(), String> {
+    let token = secrets::get("epoch:token")
+        .ok_or_else(|| "Сессия Epoch не найдена".to_string())?;
+    let client = bridge_ticket_client()?;
+    let response = client
+        .post(api_url("/launcher/join-ticket/heartbeat"))
+        .bearer_auth(token)
+        .header("Accept", "application/json")
+        .json(&json!({ "nickname": lease.nickname, "ticket": lease.ticket }))
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if !response.status().is_success() {
+        return Err(format!("HTTP {}", response.status().as_u16()));
+    }
+    Ok(())
+}
+
+async fn revoke_cheesebridge_ticket(lease: &CheeseBridgeLease) {
+    let Some(token) = secrets::get("epoch:token") else {
+        return;
+    };
+    let Ok(client) = bridge_ticket_client() else {
+        return;
+    };
+    let _ = client
+        .post(api_url("/launcher/join-ticket/revoke"))
+        .bearer_auth(token)
+        .header("Accept", "application/json")
+        .json(&json!({ "nickname": lease.nickname, "ticket": lease.ticket }))
+        .send()
+        .await;
 }
 
 pub(crate) fn add_system_proxy(builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {

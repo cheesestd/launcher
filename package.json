@@ -1,7 +1,7 @@
 {
   "name": "epoch-launcher",
   "private": true,
-  "version": "2.1.14",
+  "version": "2.2.0",
   "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {
