@@ -173,7 +173,7 @@ async function resolveAuth(profile: string | null, server?: string | null): Prom
   if (epochSkinTarget && hasEpochAccount()) {
     await Promise.race([
       import('./localLook')
-        .then((m) => m.syncEpochCapeFromMicrosoft())
+        .then((m) => m.syncEpochLookFromMicrosoft())
         .catch(() => undefined),
       new Promise<void>((done) => setTimeout(done, 5000)),
     ])

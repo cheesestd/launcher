@@ -7,7 +7,7 @@ import { mcTextures, setLocalSkin } from '../ipc/commands'
 import { hasTauri } from '../ipc/tauri'
 import { t } from '../i18n'
 import { hasEpochAccount } from './api'
-import { loadWardrobe, uploadCape } from './gameProfile'
+import { loadWardrobe, uploadCape, uploadTexture } from './gameProfile'
 import { localCapeOf } from './localCape'
 import { loadImg } from './skinArms'
 import { textureSource } from './textureSource'
@@ -59,20 +59,31 @@ export async function syncLocalLook(skin: string | null, cape: string | null | u
 
 /**
  * Сборка запускается через Epoch Yggdrasil даже с активным Microsoft-аккаунтом.
- * Переносим выбранный в лаунчере плащ (локальный пресет или активный плащ
- * лицензии) в Epoch-аккаунт, иначе в игре будет старый плащ Epoch или его не будет.
+ * Если в Epoch-аккаунте ещё нет скина, переносим скин из Microsoft (вместе с
+ * выбранным плащом), чтобы новый игрок не остался со стандартным Стивом.
+ * Уже загруженный вручную скин Epoch не перезаписываем.
  */
-export async function syncEpochCapeFromMicrosoft(): Promise<void> {
+export async function syncEpochLookFromMicrosoft(): Promise<void> {
   if (!hasTauri() || !hasEpochAccount()) return
   const acc = getAccount()
   if (!acc || acc.kind !== 'microsoft') return
   const override = localCapeOf(acc.id)
-  const textures = override?.url ? null : await mcTextures(acc.uuid || acc.nick).catch(() => null)
+  const [textures, wardrobe] = await Promise.all([
+    mcTextures(acc.uuid || acc.nick).catch(() => null),
+    loadWardrobe().catch(() => null),
+  ])
+  const jobs: Promise<unknown>[] = []
+  if (wardrobe && !wardrobe.active.skinUrl && textures?.skin) {
+    const slim = !!textures.slim
+    jobs.push(
+      toPngBase64(textures.skin).then((png) => (png ? uploadTexture('skin', png, slim) : undefined)),
+    )
+  }
   const capeUrl = override?.url || textures?.cape || ''
-  if (!capeUrl) return
-  const png = await toPngBase64(capeUrl)
-  if (!png) return
-  await uploadCape(png)
+  if (capeUrl) {
+    jobs.push(toPngBase64(capeUrl).then((png) => (png ? uploadCape(png) : undefined)))
+  }
+  await Promise.allSettled(jobs)
 }
 
 export async function syncLocalLookFromAccount(): Promise<void> {

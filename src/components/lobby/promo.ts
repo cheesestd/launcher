@@ -8,7 +8,7 @@ export const PROMO_ORDER: PromoSlide[] = ['discord', 'telegram']
 export const PROMO_ROTATE_MS = 7_000
 
 
-export const DISCORD_INVITE = 'https://discord.gg/7BBZ42Fek'
+export const DISCORD_INVITE = 'https://discord.gg/3NphZ8B4s4'
 
 export const TELEGRAM_CHAT = 'https://t.me/epochmc'
 

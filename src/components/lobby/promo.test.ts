@@ -1,8 +1,12 @@
 import { expect, test } from 'bun:test'
-import { TELEGRAM_CHAT, TELEGRAM_CHAT_EN, promoAt, promoSlides, promoStart, telegramChat } from './promo'
+import { DISCORD_INVITE, TELEGRAM_CHAT, TELEGRAM_CHAT_EN, promoAt, promoSlides, promoStart, telegramChat } from './promo'
 
 test('the carousel has only Discord and Telegram', () => {
   expect(promoSlides()).toEqual(['discord', 'telegram'])
+})
+
+test('the Discord banner opens the current invite', () => {
+  expect(DISCORD_INVITE).toBe('https://discord.gg/3NphZ8B4s4')
 })
 
 test('outside the Russian market Telegram leads to the English channel', () => {
