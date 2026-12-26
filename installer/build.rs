@@ -16,8 +16,8 @@ fn main() {
         res.set("CompanyName", "Cheese Studio");
         res.set("LegalCopyright", "© 2026 Cheese Studio");
         res.set("OriginalFilename", "EpochLauncherSetup.exe");
-        res.set_version_info(winresource::VersionInfo::FILEVERSION, (2 << 48) | (2 << 32) | (6 << 16));
-        res.set_version_info(winresource::VersionInfo::PRODUCTVERSION, (2 << 48) | (2 << 32) | (6 << 16));
+        res.set_version_info(winresource::VersionInfo::FILEVERSION, (2 << 48) | (2 << 32) | (7 << 16));
+        res.set_version_info(winresource::VersionInfo::PRODUCTVERSION, (2 << 48) | (2 << 32) | (7 << 16));
         res.compile().expect("не собрались ресурсы установщика");
         static_vcruntime();
     }

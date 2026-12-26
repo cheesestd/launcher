@@ -1145,7 +1145,7 @@ dependencies = [
 
 [[package]]
 name = "epoch-launcher"
-version = "2.2.6"
+version = "2.2.7"
 dependencies = [
  "aes-gcm",
  "base64 0.22.1",
@@ -1797,6 +1797,12 @@ dependencies = [
  "http-body",
  "pin-project-lite",
 ]
+
+[[package]]
+name = "http-range"
+version = "0.1.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "094497de5e699d605388519b2b6f00ee17bd079043eb6de017d17e62ebcb701b"
 
 [[package]]
 name = "httparse"
@@ -4073,6 +4079,7 @@ dependencies = [
  "gtk",
  "heck",
  "http",
+ "http-range",
  "image",
  "jni 0.21.1",
  "libc",

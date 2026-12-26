@@ -15,9 +15,9 @@ const OLD_PACK_ID: &str = "brasshorizon";
 const BRASS_HORIZON_VERSION: &str = "1.0.0";
 const CDN: &str = "https://cdn.cheesestd.xyz/packs";
 const STATE_FILE: &str = ".epoch-pack.json";
-/// Папки и файлы, которые синхронизация не трогает. `config` не входит в
-/// манифест сборки: моды создают его при первом запуске, а пользовательские
-/// настройки должны переживать обновления сборки.
+/// Папки и файлы, которые синхронизация не удаляет как лишние. Конфиги модов
+/// приходят из манифеста сборки, но пользовательские файлы внутри `config`
+/// всё равно переживают обновления, если их нет в манифесте.
 const PROTECTED: [&str; 6] = ["config", "saves", "screenshots", "logs", "crash-reports", "backups"];
 const PROTECTED_FILES: [&str; 7] = [
     "options.txt",

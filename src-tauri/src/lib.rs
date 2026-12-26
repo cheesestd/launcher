@@ -2391,10 +2391,15 @@ async fn share_log(profile: String, name: String) -> Result<String, String> {
         .ok_or_else(|| "Сервер не вернул ссылку".to_string())
 }
 
+fn screenshots_dir(profile: &str) -> PathBuf {
+    let (dir, _) = content_dir(profile, "mod").unwrap_or((game_root(), "mods"));
+    dir.parent().map(|p| p.join("screenshots")).unwrap_or_default()
+}
+
 #[tauri::command]
-fn list_screenshots(profile: String) -> Value {
-    let (dir, _) = content_dir(&profile, "mod").unwrap_or((game_root(), "mods"));
-    let base = dir.parent().map(|p| p.join("screenshots")).unwrap_or_default();
+fn list_screenshots(app: AppHandle, profile: String) -> Value {
+    let base = screenshots_dir(&profile);
+    let scope = app.asset_protocol_scope();
     let mut out = vec![];
     if let Ok(entries) = fs::read_dir(&base) {
         for entry in entries.flatten() {
@@ -2402,9 +2407,14 @@ fn list_screenshots(profile: String) -> Value {
             if !name.to_lowercase().ends_with(".png") {
                 continue;
             }
+            let path = entry.path();
+            // Each screenshot is granted to the asset protocol explicitly: the
+            // webview must not be able to read the rest of the game folder.
+            let _ = scope.allow_file(&path);
             let meta = entry.metadata().ok();
             out.push(json!({
                 "name": name,
+                "path": path.to_string_lossy(),
                 "size": meta.as_ref().map(|m| m.len()).unwrap_or(0),
                 "at": meta.and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0),
             }));
@@ -2418,8 +2428,7 @@ fn list_screenshots(profile: String) -> Value {
 
 #[tauri::command]
 fn open_screenshots(profile: String) -> Result<(), String> {
-    let (dir, _) = content_dir(&profile, "mod").unwrap_or((game_root(), "mods"));
-    let base = dir.parent().map(|p| p.join("screenshots")).unwrap_or_default();
+    let base = screenshots_dir(&profile);
     fs::create_dir_all(&base).ok();
     open_native(&base, false)
 }
@@ -2607,8 +2616,77 @@ fn list_backups(_profile: String) -> Value {
 }
 
 #[tauri::command]
-fn count_screenshots(_profile: String) -> u64 {
-    0
+fn count_screenshots(profile: String) -> u64 {
+    fs::read_dir(screenshots_dir(&profile))
+        .map(|entries| {
+            entries
+                .flatten()
+                .filter(|entry| entry.file_name().to_string_lossy().to_lowercase().ends_with(".png"))
+                .count() as u64
+        })
+        .unwrap_or(0)
+}
+
+#[tauri::command]
+fn free_disk_space() -> Option<u64> {
+    files::free_bytes(&game_root())
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RamCheck {
+    heap_mb: u32,
+    need_mb: u32,
+    fit_mb: u32,
+    total_mb: u64,
+    available_mb: u64,
+    mods: u32,
+    manual: bool,
+    pack_owned: bool,
+    own_args_mb: u32,
+    pack_min_mb: u32,
+    pack_max_mb: u32,
+}
+
+#[tauri::command]
+fn ram_check(profile: String, requested: u32) -> RamCheck {
+    let heap = if requested > 0 { requested } else { 8192 };
+    let mods = fs::read_dir(pack::game_dir(&game_root()).join("mods"))
+        .map(|entries| {
+            entries
+                .flatten()
+                .filter(|entry| entry.file_name().to_string_lossy().to_lowercase().ends_with(".jar"))
+                .count() as u32
+        })
+        .unwrap_or(0);
+    RamCheck {
+        heap_mb: heap,
+        need_mb: heap,
+        fit_mb: heap,
+        total_mb: total_ram_mb(),
+        available_mb: 0,
+        mods,
+        manual: false,
+        pack_owned: pack::is_managed(&profile),
+        own_args_mb: 0,
+        pack_min_mb: 0,
+        pack_max_mb: 0,
+    }
+}
+
+#[tauri::command]
+fn seed_video_options(_profile: String, _video: Option<Vec<(String, String)>>) -> Result<bool, String> {
+    Ok(false)
+}
+
+#[tauri::command]
+fn ui_sounds() -> Vec<Value> {
+    vec![]
+}
+
+#[tauri::command]
+fn download_ui_sounds() -> Result<Vec<Value>, String> {
+    Ok(vec![])
 }
 
 #[tauri::command]
@@ -3680,6 +3758,11 @@ pub fn run() {
             modpack_versions,
             list_backups,
             count_screenshots,
+            free_disk_space,
+            ram_check,
+            seed_video_options,
+            ui_sounds,
+            download_ui_sounds,
             mc_textures,
             head_avatar,
             ui_text_keys,

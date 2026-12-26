@@ -129,8 +129,15 @@ function paint() {
     else delete root.dataset.festive
   }
   const fade = (document as Document & { startViewTransition?: (cb: () => void) => unknown }).startViewTransition
-  if (fade && !document.hidden && !calmMotion()) fade.call(document, apply)
-  else apply()
+  if (fade && !document.hidden && !calmMotion()) {
+    try {
+      const transition = fade.call(document, apply) as { finished?: Promise<unknown>; ready?: Promise<unknown> } | undefined
+      transition?.finished?.catch(() => undefined)
+      transition?.ready?.catch(() => undefined)
+    } catch {
+      apply()
+    }
+  } else apply()
 }
 
 function calmMotion(): boolean {

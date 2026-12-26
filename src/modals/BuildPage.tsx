@@ -11,7 +11,6 @@ import {
   loadProfileSettings,
   openProfileFolder,
   openScreenshots,
-  packInfo,
   readLog,
   shareLog,
   type LogFile,
@@ -80,7 +79,6 @@ export function BuildPage({ open, profile, onClose }: { open: boolean; profile: 
   const [logs, setLogs] = useState<LogFile[]>([])
   const [shots, setShots] = useState<ScreenshotFile[]>([])
   const [logText, setLogText] = useState('')
-  const [gameDir, setGameDir] = useState('')
   const [query, setQuery] = useState('')
   const [onlyEnabled, setOnlyEnabled] = useState(false)
   const [counts, setCounts] = useState<Record<string, number>>({})
@@ -98,9 +96,6 @@ export function BuildPage({ open, profile, onClose }: { open: boolean; profile: 
     if (!open) return
     void loadProfileSettings(profile)
       .then((s) => setHeaderIcon(s.icon || ''))
-      .catch(() => undefined)
-    void packInfo()
-      .then((p) => setGameDir(String(p.gameDir || '')))
       .catch(() => undefined)
   }, [open, profile])
 
@@ -360,7 +355,7 @@ export function BuildPage({ open, profile, onClose }: { open: boolean; profile: 
                 {shots.length ? (
                   <div className="inst-shots">
                     {shots.map((shot) => (
-                      <img key={shot.name} alt={shot.name} src={convertFileSrc(gameDir + '/screenshots/' + shot.name)} />
+                      <img key={shot.name} alt={shot.name} loading="lazy" src={convertFileSrc(shot.path)} />
                     ))}
                   </div>
                 ) : (

@@ -566,6 +566,7 @@ export const listProfiles = () => invoke<Profile[]>('list_profiles')
 
 export interface ScreenshotFile {
   name: string
+  path: string
   size: number
   at: number
 }
