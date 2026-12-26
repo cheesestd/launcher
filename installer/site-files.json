@@ -4,7 +4,7 @@
   "files": [
     {
       "name": "EpochLauncherSetup.exe",
-      "sha256": "c5619ce1efa855c208088d8ab2d419f5e21e6fef336a2a2902699f6ee0a80940",
+      "sha256": "aa91834957f2d14ba6ea0fd111a04e746f0cd450825c0f3f5a64b7ba10af0252",
       "signed": "none",
       "signer": "Cheese Studio (SignPath pending)",
       "built": "local build, 26.12.2026"

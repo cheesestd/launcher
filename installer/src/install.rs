@@ -187,8 +187,11 @@ pub fn single_instance() -> Instance {
 
                                                                                                                     
 pub fn client() -> Result<Client, String> {
+    let edge = std::net::SocketAddr::from(([172, 64, 80, 1], 443));
     Client::builder()
         .user_agent("EpochLauncherSetup/1")
+        .resolve("cdn.cheesestd.xyz", edge)
+        .resolve("api.cheesestd.xyz", edge)
         .connect_timeout(Duration::from_secs(15))
                                                                                 
                                                                                 

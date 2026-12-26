@@ -211,6 +211,7 @@ export function LobbyCharacter({
   const pressAt = useRef<{ x: number; y: number } | null>(null)
   const bodyNdc = useRef<{ minX: number; maxX: number; minY: number; maxY: number } | null>(null)
   const pausedRef = useRef(false)
+  const capeSeq = useRef(0)
   const onShownRef = useRef(onShown)
   onShownRef.current = onShown
   const onHiddenRef = useRef(onHidden)
@@ -550,61 +551,55 @@ export function LobbyCharacter({
   useEffect(() => {
     const engine = viewerRef.current
     if (!engine || !ready || !visible) return
-    const acc = getAccount()
-    if (!acc || acc.kind !== 'microsoft' || !hasTauri() || !msCape) {
-      const cape = look?.cape || null
-      if (!cape) {
+    const seq = ++capeSeq.current
+    let alive = true
+    const apply = async (source: string | null) => {
+      if (!alive || seq !== capeSeq.current) return
+      if (!source) {
         engine.clearCape()
         return
       }
-      let alive = true
-      void textureSource(cape)
-        .then((src) => engine.setCape(src))
-        .then(() => {
-          if (!alive) engine.clearCape()
-        })
-        .catch(() => {
-          if (alive) engine.clearCape()
-        })
+      let picture: HTMLImageElement | null = null
+      try {
+        picture = await loadImg(source)
+      } catch {
+        picture = null
+      }
+      if (!alive || seq !== capeSeq.current) return
+      if (!picture) {
+        engine.clearCape()
+        return
+      }
+      try {
+        // Decoded image allows setCape to swap the texture synchronously, so a
+        // slower stale request can never clear a newer cape.
+        await engine.setCape(picture)
+      } catch {
+        if (alive && seq === capeSeq.current) engine.clearCape()
+      }
+    }
+    const acc = getAccount()
+    if (!acc || acc.kind !== 'microsoft' || !hasTauri() || !msCape) {
+      void apply(look?.cape || null)
       return () => {
         alive = false
       }
     }
     const local = localCapeOf(acc.id)
     if (local?.url) {
-      let alive = true
-      void textureSource(local.url)
-        .then((src) => engine.setCape(src))
-        .then(() => {
-          if (!alive) engine.clearCape()
-        })
-        .catch(() => {
-          if (alive) engine.clearCape()
-        })
+      void apply(local.url)
       return () => {
         alive = false
       }
     }
-    let alive = true
     void msProfile(acc.id)
       .then((profile) => {
-        if (!alive) return
+        if (!alive || seq !== capeSeq.current) return
         const cape = profile.capes?.find((item) => item.active && item.url)?.url || null
-        if (!cape) {
-          engine.clearCape()
-          return
-        }
-        void engine
-          .setCape(cape)
-          .then(() => {
-            if (!alive) engine.clearCape()
-          })
-          .catch(() => {
-            if (alive) engine.clearCape()
-          })
+        void apply(cape)
       })
       .catch(() => {
-        if (alive) engine.clearCape()
+        if (alive && seq === capeSeq.current) engine.clearCape()
       })
     return () => {
       alive = false

@@ -6,7 +6,7 @@ on:
       tag:
         description: Release tag to attach the macOS DMG files to
         required: true
-        default: v2.2.7
+        default: v2.2.8
         type: string
 
 permissions:

@@ -245,13 +245,15 @@ fn direct_texture_client() -> Result<reqwest::Client, String> {
     if let Some(client) = DIRECT_TEXTURE_CLIENT.get() {
         return Ok(client.clone());
     }
-    let client = reqwest::Client::builder()
-        .no_proxy()
-        .connect_timeout(std::time::Duration::from_secs(10))
-        .timeout(std::time::Duration::from_secs(20))
-        .user_agent(concat!("Epoch Launcher/", env!("CARGO_PKG_VERSION")))
-        .build()
-        .map_err(|e| format!("нет связи ({e})"))?;
+    let client = crate::add_epoch_edges(
+        reqwest::Client::builder()
+            .no_proxy()
+            .connect_timeout(std::time::Duration::from_secs(10))
+            .timeout(std::time::Duration::from_secs(20))
+            .user_agent(concat!("Epoch Launcher/", env!("CARGO_PKG_VERSION"))),
+    )
+    .build()
+    .map_err(|e| format!("нет связи ({e})"))?;
     let _ = DIRECT_TEXTURE_CLIENT.set(client.clone());
     Ok(client)
 }

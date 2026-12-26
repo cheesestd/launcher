@@ -3265,14 +3265,16 @@ fn is_cheesebridge_server(server: Option<&str>) -> bool {
 }
 
 fn bridge_ticket_client() -> Result<reqwest::Client, String> {
-    reqwest::Client::builder()
-        .user_agent(concat!("Epoch Launcher/", env!("CARGO_PKG_VERSION")))
-        .connect_timeout(Duration::from_secs(5))
-        .timeout(Duration::from_secs(5))
-        .no_proxy()
-        .local_address(std::net::IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED))
-        .build()
-        .map_err(|_| "Не удалось подготовить запрос пропуска CheeseBridge.".to_string())
+    add_epoch_edges(
+        reqwest::Client::builder()
+            .user_agent(concat!("Epoch Launcher/", env!("CARGO_PKG_VERSION")))
+            .connect_timeout(Duration::from_secs(5))
+            .timeout(Duration::from_secs(5))
+            .no_proxy()
+            .local_address(std::net::IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED)),
+    )
+    .build()
+    .map_err(|_| "Не удалось подготовить запрос пропуска CheeseBridge.".to_string())
 }
 
 async fn issue_cheesebridge_ticket_for_nickname(
@@ -3359,7 +3361,20 @@ async fn revoke_cheesebridge_ticket(lease: &CheeseBridgeLease) {
         .await;
 }
 
+/// Cloudflare anycast address that works from Russian ISPs where the default
+/// 188.114.96.11 / 188.114.97.11 pair stalls after ~20 KB. TLS SNI and Host
+/// still use the original hostname because only the IP lookup is overridden.
+const EPOCH_EDGE_IP: [u8; 4] = [172, 64, 80, 1];
+
+pub(crate) fn add_epoch_edges(builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
+    let addr = std::net::SocketAddr::from((EPOCH_EDGE_IP, 443));
+    builder
+        .resolve("api.cheesestd.xyz", addr)
+        .resolve("cdn.cheesestd.xyz", addr)
+}
+
 pub(crate) fn add_system_proxy(builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
+    let builder = add_epoch_edges(builder);
     if let Some(proxy) = system_proxy() {
         if let Ok(proxy) = reqwest::Proxy::all(&proxy) {
             return builder.proxy(proxy);
