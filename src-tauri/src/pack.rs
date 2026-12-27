@@ -17,8 +17,21 @@ const CDN: &str = "https://cdn.cheesestd.xyz/packs";
 const STATE_FILE: &str = ".epoch-pack.json";
 /// Папки и файлы, которые синхронизация не удаляет как лишние. Конфиги модов
 /// приходят из манифеста сборки, но пользовательские файлы внутри `config`
-/// всё равно переживают обновления, если их нет в манифесте.
-const PROTECTED: [&str; 6] = ["config", "saves", "screenshots", "logs", "crash-reports", "backups"];
+/// всё равно переживают обновления, если их нет в манифесте. Карты и точки
+/// маршрута Xaero/JourneyMap хранят вне манифеста, поэтому их папки обязаны
+/// быть здесь — иначе синхронизация стирает прогресс карты при каждом запуске.
+const PROTECTED: [&str; 10] = [
+    "config",
+    "saves",
+    "screenshots",
+    "logs",
+    "crash-reports",
+    "backups",
+    "xaero",
+    "journeymap",
+    "XaeroWaypoints",
+    "XaeroWorldMap",
+];
 const PROTECTED_FILES: [&str; 7] = [
     "options.txt",
     "optionsof.txt",
@@ -671,6 +684,8 @@ mod tests {
             "config/mod/user.toml",
             "config/mod/extra.toml",
             "saves/world/level.dat",
+            "journeymap/data/mp/server/overworld/0/0.png",
+            "xaero/XaeroWaypoints/server/waypoints.txt",
             "mods/pack.jar",
             "stray.txt",
         ] {
