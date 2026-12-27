@@ -1136,6 +1136,12 @@ pub async fn launch_version(
     for (k, v) in &hooks.env {
         command.env(k, v);
     }
+    if dir.is_some() {
+        if let Some(token) = cosmetics::game_token().await {
+            command.env("EPOCH_COSMETICS_TOKEN", token);
+        }
+        command.env("EPOCH_API_BASE", api_base());
+    }
     apply_gpu_pref(&mut command, &java, &settings);
     #[cfg(windows)]
     {

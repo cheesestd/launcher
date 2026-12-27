@@ -79,9 +79,9 @@ export interface ApiAssetEnvelope {
   keyVersion: number
 }
 
-// Косметика выключена до готовности мода в сборке и выдачи ассетов игрокам.
+// Каталог, выдачи и гардероб идут через сервер Epoch; в сборке установлен CheeseCosmetic.
 export function serverCosmetics(): boolean {
-  return false
+  return true
 }
 
 export function loadServerCatalog(locale: string = getLocale()): Promise<ApiCatalog> {

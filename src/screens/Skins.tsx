@@ -917,7 +917,7 @@ export function Skins({ on }: { on: boolean }) {
         ...now.filter((entry) => entry.slot !== item.slot),
         { id: item.id, slot: item.slot, variant: defaultTone?.name },
       ])
-      showToast(t('Примерка: вещь не открыта'))
+      showToast(t('Предпросмотр: вещь недоступна'))
       return
     }
     const wornEntry = worn.find((entry) => entry.id === item.id)
@@ -1070,7 +1070,10 @@ export function Skins({ on }: { on: boolean }) {
       feedSort === 'new'
         ? kept.slice().sort((a, b) => (b.releasedAt || '').localeCompare(a.releasedAt || ''))
         : kept.slice().sort((a, b) => b.sales30d - a.sales30d)
-    return starredFirst(sorted, (item) => item.id, stars)
+    const withStars = starredFirst(sorted, (item) => item.id, stars)
+    const unlocked = withStars.filter((item) => isOwned(item))
+    const locked = withStars.filter((item) => !isOwned(item))
+    return [...unlocked, ...locked]
   }
 
   const feedBlocks = useMemo(() => {
@@ -1095,7 +1098,7 @@ export function Skins({ on }: { on: boolean }) {
       }
     })
     return rest
-  }, [cosmeticPool, sections, chipBy, cosmeticNorm, feedSort, stars, t])
+  }, [cosmeticPool, sections, chipBy, cosmeticNorm, feedSort, stars, owned, t])
 
   const shownIn = (key: string) => shownBy[key] ?? FIRST_PAGE
   const showMoreIn = (key: string) => setShownBy((now) => ({ ...now, [key]: (now[key] ?? FIRST_PAGE) + PAGE }))
@@ -1129,7 +1132,7 @@ export function Skins({ on }: { on: boolean }) {
         name={item.name}
         rarity={item.rarity}
         locked={locked}
-        status={item.development ? t('В разработке...') : locked ? t('Не открыто') : undefined}
+        status={item.development ? t('В разработке...') : locked ? t('Недоступно') : undefined}
         on={!!entry}
         trying={trying}
         track={entry ? 'item_take_off' : trying ? 'item_try_on' : 'item_wear'}
