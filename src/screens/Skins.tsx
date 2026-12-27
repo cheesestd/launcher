@@ -287,22 +287,23 @@ export function Skins({ on }: { on: boolean }) {
   }, [])
 
   useEffect(() => {
-    const nextWorn = loadWorn(accountId)
     const nextOutfits = loadOutfits(accountId)
-    setWorn(nextWorn)
     setOutfits(nextOutfits)
-    saveWorn(accountId, nextWorn)
     saveOutfits(accountId, nextOutfits)
-    if (!serverCosmetics() || !hasEpochAccount()) {
+    if (!serverCosmetics()) {
+      const nextWorn = loadWorn(accountId)
+      setWorn(nextWorn)
+      saveWorn(accountId, nextWorn)
       setOwned(new Set())
       return
     }
+    setWorn([])
+    saveWorn(accountId, [])
+    setOwned(new Set())
+    if (!hasEpochAccount()) return
 
     void ensureCosmeticToken()
-    if (!epochUserId) {
-      setOwned(new Set())
-      return
-    }
+    if (!epochUserId) return
 
     let alive = true
     void loadServerOwned()
@@ -989,7 +990,7 @@ export function Skins({ on }: { on: boolean }) {
     keepWorn(
       outfit.cosmetics.filter((entry) => {
         const item = byId.get(entry.id)
-        return !!item && !item.development
+        return !!item && !item.development && isOwned(item, entry.variant)
       }),
     )
     void applySkin(outfit.skin.url, outfit.skin.slim, outfit.name)
@@ -1039,8 +1040,13 @@ export function Skins({ on }: { on: boolean }) {
     const panel = panelRef.current
     const el = document.getElementById('ch-feed-' + key)
     if (!panel || !el) return
-    spyQuiet.current = Date.now() + 1400
-    el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    const sticky = panel.querySelector('.ch-sticky') as HTMLElement | null
+    const offset = (sticky?.getBoundingClientRect().height ?? 0) + 8
+    const top = el.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop - offset
+    spyQuiet.current = Date.now() + 900
+    // Мгновенный переход не даёт промежуточным ленивым секциям изменить
+    // раскладку и увести прокрутку в соседнюю категорию.
+    panel.scrollTo({ top: Math.max(0, top), behavior: 'auto' })
   }
 
   useEffect(() => {
@@ -1608,9 +1614,9 @@ export function Skins({ on }: { on: boolean }) {
               )}
             </FeedSection>
 
-            {capePanel}
-
             {skinPanel}
+
+            {capePanel}
 
             {catalogFailed ? (
               <div className="ch-nothing">{t('Косметика не загрузилась')}</div>

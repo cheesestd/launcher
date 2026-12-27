@@ -556,11 +556,9 @@
 .ch-feed-tools { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap }
 .ch-feed-tools .ch-search { flex: 1 1 80px; min-width: 70px; width: auto }
 .ch-feed-tools .seg { padding-inline: 8px }
-.ch-feed { display: flex; flex-direction: column; gap: 20px }
+.ch-feed { display: flex; flex-direction: column; gap: 20px; padding-bottom: 320px }
 .ch-feed-sec {
   scroll-margin-top: 150px;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 640px;
 }
 .ch-feed-sec > .ch-bar { margin-bottom: 10px }
 .ch-feed-skel { display: block; width: 100% }

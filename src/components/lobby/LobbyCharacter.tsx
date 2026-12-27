@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { getAccount, isEpochKind, useAccounts } from '../../state/accounts'
+import { EPOCH_USER_KEY, getAccount, isEpochKind, useAccounts } from '../../state/accounts'
 import { useGameNick } from '../../state/gameNick'
 import { useHasEpoch } from '../../state/auth'
 import { setScreen } from '../../state/ui'
@@ -51,11 +51,11 @@ import { wearParticles, type ParticleShow } from '../../lib/cosmeticParticles'
 import { duoPair, showPartner } from '../../lib/duoPreview'
 import { withDuoClips } from '../../lib/duoModel'
 import { liteOn } from '../../lib/liteMode'
-import { loadWorn, WARDROBE_EVENT, type WornCosmetic } from '../../state/outfits'
+import { loadWorn, saveWorn, WARDROBE_EVENT, type WornCosmetic } from '../../state/outfits'
 import { emoteShowMs, showPicker } from '../../lib/lobbyShow'
 import { Nametag, nametagSpot } from '../character/Nametag'
 import { useT } from '../../i18n'
-import { serverCosmetics } from '../../lib/cosmeticsApi'
+import { loadServerEquipped, serverCosmetics } from '../../lib/cosmeticsApi'
 import type { CosmeticAnchorName, SkinAnimation, SkinViewEngine } from '../../vendor/mine3d'
 
 
@@ -204,6 +204,7 @@ export function LobbyCharacter({
   const [visible, setVisible] = useState(false)
   const [awake, setAwake] = useState(false)
   const [wardrobeTick, setWardrobeTick] = useState(0)
+  const [wardrobeSynced, setWardrobeSynced] = useState(false)
   const [lookTick, setLookTick] = useState(0)
   const [tag, setTag] = useState<{ x: number; y: number } | null>(null)
   const tagRef = useRef<{ x: number; y: number } | null>(null)
@@ -459,7 +460,42 @@ export function LobbyCharacter({
     return () => window.removeEventListener(WARDROBE_EVENT, ping)
   }, [])
 
-  
+  // Сервер — источник правды для надетой косметики. Старый локальный кэш
+  // (например, от dev-лаунчера или снятых предметов) не должен висеть на персонаже.
+  useEffect(() => {
+    if (!serverCosmetics()) {
+      setWardrobeSynced(true)
+      return
+    }
+    let alive = true
+    const epochUserId = localStorage.getItem(EPOCH_USER_KEY) || ''
+    if (!signedIn || !epochUserId) {
+      saveWorn(activeId || '', [])
+      setWardrobeSynced(true)
+      return
+    }
+    setWardrobeSynced(false)
+    void loadServerEquipped(epochUserId)
+      .then((players) => {
+        if (!alive) return
+        const list = (Object.values(players)[0] || []).map((entry) => ({
+          id: entry.id,
+          slot: entry.slot,
+          variant: entry.variant ?? undefined,
+        }))
+        saveWorn(activeId || '', list)
+        setWardrobeSynced(true)
+      })
+      .catch(() => {
+        if (!alive) return
+        saveWorn(activeId || '', [])
+        setWardrobeSynced(true)
+      })
+    return () => {
+      alive = false
+    }
+  }, [activeId, signedIn])
+
   useEffect(() => {
     const engine = viewerRef.current
     if (!engine || !m3d || !ready || !visible) return
@@ -468,7 +504,7 @@ export function LobbyCharacter({
     const shows: ParticleShow[] = []
     const apply = async () => {
       const mine = ++token
-      if (!serverCosmetics()) {
+      if (!serverCosmetics() || !wardrobeSynced) {
         engine.clearCosmetics()
         return
       }
@@ -546,7 +582,7 @@ export function LobbyCharacter({
         engine.clearCosmetics()
       } catch {}
     }
-  }, [m3d, ready, visible, activeId, look?.skin, look?.slim, wardrobeTick])
+  }, [m3d, ready, visible, activeId, look?.skin, look?.slim, wardrobeTick, wardrobeSynced])
 
   useEffect(() => {
     const engine = viewerRef.current
