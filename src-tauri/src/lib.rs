@@ -976,6 +976,11 @@ pub async fn launch_version(
         .and_then(|a| a.get("jvm"))
         .and_then(|v| v.as_array());
     let mut jvm = vec![format!("-Xmx{ram}M"), "-Dfile.encoding=UTF-8".into()];
+    // Java не использует системный прокси (VPN) по умолчанию; без этого
+    // HttpClient мода косметики и другие сетевые запросы игры идут напрямую.
+    if !jvm.iter().any(|a| a.starts_with("-Djava.net.useSystemProxies")) {
+        jvm.push("-Djava.net.useSystemProxies=true".into());
+    }
     if let Some(agent) = authlib_agent {
         jvm.push(agent);
     }
