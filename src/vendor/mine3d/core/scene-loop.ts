@@ -1451,14 +1451,44 @@ export class SkinViewEngine {
   
   async compileAsync(): Promise<void> {
     if (this._disposed) return;
-    await this.renderer.compileAsync(this.scene, this.camera);
+    await this._compileSceneAsync();
+  }
+
+  private _compileSceneAsync(): Promise<void> {
+    if (this._disposed) return Promise.resolve();
+    const materials = this.renderer.compile(this.scene, this.camera);
+    return new Promise((resolve) => {
+      const check = (): void => {
+        if (this._disposed) {
+          resolve();
+          return;
+        }
+        materials.forEach((material) => {
+          const props = this.renderer.properties.get(material) as
+            | { currentProgram?: { isReady?: () => boolean } | null }
+            | undefined;
+          const program = props?.currentProgram;
+          // Материал мог быть удалён или заменён, пока шла асинхронная компиляция:
+          // в этом случае Three.js падает на program.isReady(), считаем его готовым.
+          if (!program || typeof program.isReady !== "function" || program.isReady()) {
+            materials.delete(material);
+          }
+        });
+        if (materials.size === 0) {
+          resolve();
+          return;
+        }
+        setTimeout(check, 10);
+      };
+      if (this.renderer.extensions.get("KHR_parallel_shader_compile") !== null) check();
+      else setTimeout(check, 10);
+    });
   }
 
   private _compileInBackground(): void {
     this._shadersStale = false;
     this._compiling = true;
-    this.renderer
-      .compileAsync(this.scene, this.camera)
+    this._compileSceneAsync()
       .catch(() => undefined)
       .finally(() => {
         this._compiling = false;

@@ -18,7 +18,7 @@ import {
 import type { DeviceSpecs, JavaRuntime, Profile, ProfileSettings } from '../ipc/commands'
 import type { CrashInfo } from '../ipc/events'
 import { isUserEnvironmentError } from './userEnvError'
-import { telemetryEnabled } from './telemetry'
+import { installId, telemetryEnabled } from './telemetry'
 import { buildTag, shortHash } from './telemetryPrivacy'
 import {
   createReportGate,
@@ -47,6 +47,7 @@ interface ErrorReport {
   stack?: string
   release?: string
   url?: string
+  installId?: string
   context?: Record<string, unknown>
 }
 
@@ -79,6 +80,7 @@ async function send(body: ErrorReport) {
   if (!telemetryEnabled()) return
   const clean: ErrorReport = {
     ...body,
+    installId: installId(),
     message: redactSecrets(body.message),
     stack: body.stack ? redactSecrets(body.stack) : undefined,
     url: body.url ? redactSecrets(body.url) : undefined,

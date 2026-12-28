@@ -123,6 +123,14 @@ fn ready(dest: &Path, size: Option<u64>, sha1: Option<&str>) -> bool {
     true
 }
 
+fn part_path(dest: &Path) -> PathBuf {
+    let name = dest
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "download".to_string());
+    dest.with_file_name(format!("{name}.part"))
+}
+
 /// Скачивает файл в .part, проверяет sha1 и только потом ставит на место.
 pub async fn fetch(
     client: &reqwest::Client,
@@ -148,7 +156,7 @@ pub async fn fetch(
                     return Err(CANCEL_MESSAGE.into());
                 }
                 last = e;
-                let _ = fs::remove_file(dest.with_extension("part"));
+                let _ = fs::remove_file(part_path(dest));
                 tokio::time::sleep(Duration::from_millis(300 * u64::from(attempt))).await;
             }
         }
@@ -173,7 +181,7 @@ async fn fetch_once(
             return Err(format!("хэш не совпал: {got} вместо {expected}"));
         }
     }
-    let part = dest.with_extension("part");
+    let part = part_path(dest);
     fs::write(&part, &bytes).map_err(|e| format!("Не записать {}: {e}", part.display()))?;
     fs::rename(&part, dest).map_err(|e| format!("Не переименовать {}: {e}", dest.display()))?;
     Ok(())

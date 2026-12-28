@@ -104,6 +104,7 @@ cargo check --target aarch64-apple-darwin
 | `EPOCH_API_BASE` | свой адрес API вместо `https://api.cheesestd.xyz/v2` |
 | `TAURI_SIGNING_PRIVATE_KEY` / `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | подпись обновлений релиза, см. [CODE_SIGNING.ru.md](CODE_SIGNING.ru.md) |
 | `APPLE_CERTIFICATE` / `APPLE_CERTIFICATE_PASSWORD` | необязательная подпись `.app` сертификатом Apple Developer ID (base64 от `.p12`); без неё сборка macOS подписывается ad-hoc через `rcodesign` |
+| `CDN_ADMIN_TOKEN` или `CDN_ADMIN_EMAIL` / `CDN_ADMIN_PASSWORD` | необязательные секреты репозитория для `scripts/launcher-manifest.mjs --publish-cdn`: загрузка объединённого `latest.json` в `cdn.cheesestd.xyz/launcher/latest.json` из workflow macOS |
 
 ## Чеклист релиза
 
@@ -111,8 +112,8 @@ cargo check --target aarch64-apple-darwin
 2. Собрать установщик Tauri для Windows с ключом подписи обновлений: `npm run build:release`.
 3. Собрать версии macOS на Mac с тем же ключом подписи обновлений: `npm run build:mac:arm64` и `npm run build:mac:x64`. Получатся два `.dmg`, два архива `Epoch Launcher_<версия>_<aarch64|x64>.app.tar.gz` и два `.sig`.
 4. Собрать `EpochLauncherSetup.exe` и обновить его SHA-256 в `installer/site-files.json`.
-5. Создать GitHub-релиз `Epoch Launcher vX.Y.Z` и загрузить: `Epoch.Launcher_X.Y.Z_x64-setup.exe`, `EpochLauncherSetup.exe`. Для macOS workflow `.github/workflows/macos.yml` сам соберёт и приложит `Epoch.Launcher_X.Y.Z_aarch64.dmg`, `Epoch.Launcher_X.Y.Z_x64.dmg`; при заданном секрете `TAURI_SIGNING_PRIVATE_KEY` — также `Epoch.Launcher_X.Y.Z_<архитектура>.app.tar.gz` и `.sig`.
-6. Обновить `https://cdn.cheesestd.xyz/launcher/latest.json`: версия, а для `windows-x86_64`, `darwin-aarch64` и `darwin-x86_64` — ссылка, подпись из `.sig` и SHA-256.
+5. Создать GitHub-релиз `Epoch Launcher vX.Y.Z` и загрузить: `Epoch.Launcher_X.Y.Z_x64-setup.exe`, `EpochLauncherSetup.exe`. Для macOS workflow `.github/workflows/macos.yml` сам соберёт и приложит `Epoch.Launcher_X.Y.Z_aarch64.dmg`, `Epoch.Launcher_X.Y.Z_x64.dmg`; при заданном секрете `TAURI_SIGNING_PRIVATE_KEY` — также `Epoch.Launcher_X.Y.Z_<архитектура>.app.tar.gz` и `.sig`. Финальная job `manifest` этого workflow затем добавляет `darwin-aarch64` и `darwin-x86_64` в `latest.json` релиза и обновляет `SHA256SUMS`.
+6. Опубликовать `https://cdn.cheesestd.xyz/launcher/latest.json`. Если в секретах репозитория заданы `CDN_ADMIN_TOKEN` (или `CDN_ADMIN_EMAIL` и `CDN_ADMIN_PASSWORD`), та же job сама загружает объединённый манифест на CDN. Без секретов загрузи `latest.json` из job `manifest` вручную или выполни `node scripts/launcher-manifest.mjs --tag vX.Y.Z --upload-release --publish-cdn`. Не публикуй манифест без `darwin-aarch64` и `darwin-x86_64`, пока выпуск macOS активен: macOS-клиенты не увидят обновлений. Если выпуск macOS намеренно приостановлен, опубликуй манифест только для Windows и укажи приостановку в описании релиза до возобновления сборок macOS.
 
 ## Если не собирается
 

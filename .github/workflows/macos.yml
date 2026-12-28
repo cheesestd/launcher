@@ -109,3 +109,37 @@ jobs:
           else
             echo "::notice::No updater signature: .app.tar.gz and .sig were not attached to $TAG"
           fi
+
+  manifest:
+    name: Update update manifest
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Merge macOS platforms into latest.json and SHA256SUMS
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.tag }}
+          CDN_ADMIN_TOKEN: ${{ secrets.CDN_ADMIN_TOKEN }}
+          CDN_ADMIN_EMAIL: ${{ secrets.CDN_ADMIN_EMAIL }}
+          CDN_ADMIN_PASSWORD: ${{ secrets.CDN_ADMIN_PASSWORD }}
+        run: |
+          PLATFORMS=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].name] | join(",")')
+          if [[ "$PLATFORMS" != *".app.tar.gz.sig"* ]]; then
+            echo "::notice::No signed macOS updater archives in $TAG: latest.json left unchanged"
+            exit 0
+          fi
+          ARGS=(--tag "$TAG" --repo "$GITHUB_REPOSITORY" --upload-release)
+          if [ -n "$CDN_ADMIN_TOKEN" ] || { [ -n "$CDN_ADMIN_EMAIL" ] && [ -n "$CDN_ADMIN_PASSWORD" ]; }; then
+            ARGS+=(--publish-cdn)
+          else
+            echo "::notice::CDN admin secrets are not set: latest.json and SHA256SUMS updated on the GitHub release only"
+          fi
+          node scripts/launcher-manifest.mjs "${ARGS[@]}"

@@ -104,6 +104,7 @@ cargo check --target aarch64-apple-darwin
 | `EPOCH_API_BASE` | custom API base instead of `https://api.cheesestd.xyz/v2` |
 | `TAURI_SIGNING_PRIVATE_KEY` / `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | release update signature, see [CODE_SIGNING.md](CODE_SIGNING.md) |
 | `APPLE_CERTIFICATE` / `APPLE_CERTIFICATE_PASSWORD` | optional Apple Developer ID certificate for signing the `.app` (base64 `.p12`); without it the macOS build is ad-hoc signed with `rcodesign` |
+| `CDN_ADMIN_TOKEN` or `CDN_ADMIN_EMAIL` / `CDN_ADMIN_PASSWORD` | optional repository secrets for `scripts/launcher-manifest.mjs --publish-cdn`: upload the merged `latest.json` to `cdn.cheesestd.xyz/launcher/latest.json` from the macOS workflow |
 
 ## Release checklist
 
@@ -111,8 +112,8 @@ cargo check --target aarch64-apple-darwin
 2. Build the Windows Tauri installer with the updater signing key: `npm run build:release`.
 3. Build the macOS versions on a Mac with the same updater signing key: `npm run build:mac:arm64` and `npm run build:mac:x64`. This produces two `.dmg` files, two `Epoch Launcher_<version>_<aarch64|x64>.app.tar.gz` archives and two `.sig` files.
 4. Build `EpochLauncherSetup.exe` and update its SHA-256 in `installer/site-files.json`.
-5. Create the GitHub release `Epoch Launcher vX.Y.Z` and upload: `Epoch.Launcher_X.Y.Z_x64-setup.exe`, `EpochLauncherSetup.exe`. For macOS, the `.github/workflows/macos.yml` workflow builds and attaches `Epoch.Launcher_X.Y.Z_aarch64.dmg` and `Epoch.Launcher_X.Y.Z_x64.dmg`; with the `TAURI_SIGNING_PRIVATE_KEY` secret configured it also attaches `Epoch.Launcher_X.Y.Z_<arch>.app.tar.gz` and `.sig`.
-6. Update `https://cdn.cheesestd.xyz/launcher/latest.json`: the version, and for `windows-x86_64`, `darwin-aarch64` and `darwin-x86_64` the URL, signature from `.sig` and SHA-256.
+5. Create the GitHub release `Epoch Launcher vX.Y.Z` and upload: `Epoch.Launcher_X.Y.Z_x64-setup.exe`, `EpochLauncherSetup.exe`. For macOS, the `.github/workflows/macos.yml` workflow builds and attaches `Epoch.Launcher_X.Y.Z_aarch64.dmg` and `Epoch.Launcher_X.Y.Z_x64.dmg`; with the `TAURI_SIGNING_PRIVATE_KEY` secret configured it also attaches `Epoch.Launcher_X.Y.Z_<arch>.app.tar.gz` and `.sig`. The workflow's final `manifest` job then merges `darwin-aarch64` and `darwin-x86_64` into the release `latest.json` and updates `SHA256SUMS`.
+6. Publish `https://cdn.cheesestd.xyz/launcher/latest.json`. If the repository secrets `CDN_ADMIN_TOKEN` (or `CDN_ADMIN_EMAIL` and `CDN_ADMIN_PASSWORD`) are configured, the same workflow job uploads the merged manifest to the CDN automatically. Without the secrets, upload the generated `latest.json` from the `manifest` job or run `node scripts/launcher-manifest.mjs --tag vX.Y.Z --upload-release --publish-cdn`. Never publish a manifest that lacks `darwin-aarch64` or `darwin-x86_64` while macOS releases are active: macOS clients will not see updates. If macOS releases are intentionally paused, publish a Windows-only manifest and state the pause in the release notes until macOS builds resume.
 
 ## If the build fails
 

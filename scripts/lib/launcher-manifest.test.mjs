@@ -1,0 +1,104 @@
+﻿import { describe, expect, test } from 'bun:test'
+import {
+  buildReleaseManifest,
+  findMacAssets,
+  mergeReleaseManifest,
+  parseSums,
+  updateReleaseSums,
+} from './launcher-manifest.mjs'
+
+const d = (hex) => `sha256:${hex.repeat(64)}`
+
+const releaseAssets = [
+  { name: 'Epoch.Launcher_2.3.2_x64-setup.exe', digest: d('a') },
+  { name: 'Epoch.Launcher_2.3.2_aarch64.app.tar.gz', digest: d('b'), browser_download_url: 'https://x/aarm' },
+  { name: 'Epoch.Launcher_2.3.2_aarch64.app.tar.gz.sig', digest: d('c'), browser_download_url: 'https://x/aarm.sig' },
+  { name: 'Epoch.Launcher_2.3.2_x64.app.tar.gz', digest: d('d'), browser_download_url: 'https://x/ax64' },
+  { name: 'Epoch.Launcher_2.3.2_x64.app.tar.gz.sig', digest: d('e'), browser_download_url: 'https://x/ax64.sig' },
+  { name: 'Epoch.Launcher_2.3.2_aarch64.dmg', digest: d('f') },
+]
+
+describe('findMacAssets', () => {
+  test('находит архивы и подписи обеих архитектур', () => {
+    const found = findMacAssets(releaseAssets, '2.3.2')
+    expect(found['darwin-aarch64'].archive.name).toBe('Epoch.Launcher_2.3.2_aarch64.app.tar.gz')
+    expect(found['darwin-x86_64'].sig.name).toBe('Epoch.Launcher_2.3.2_x64.app.tar.gz.sig')
+  })
+
+  test('без архива или подписи падает', () => {
+    expect(() => findMacAssets(releaseAssets.filter((a) => !a.name.includes('_x64.app')), '2.3.2')).toThrow()
+    expect(() => findMacAssets(releaseAssets.filter((a) => !a.name.endsWith('.sig')), '2.3.2')).toThrow()
+  })
+})
+
+describe('mergeReleaseManifest', () => {
+  test('сохраняет Windows и добавляет macOS', () => {
+    const existing = {
+      version: '2.3.2',
+      notes: 'Epoch Launcher 2.3.2',
+      pub_date: '2026-12-27T19:07:30Z',
+      platforms: { 'windows-x86_64': { url: 'https://x/setup.exe', signature: 'w', sha256: '1'.repeat(64), delta: { v: 1 } } },
+    }
+    const merged = mergeReleaseManifest(existing, {
+      version: '2.3.2',
+      release: { published_at: '2026-12-27T19:07:30Z' },
+      platforms: { 'darwin-aarch64': { url: 'https://x/a', signature: 's', sha256: 'b'.repeat(64) } },
+    })
+    expect(Object.keys(merged.platforms)).toEqual(['windows-x86_64', 'darwin-aarch64'])
+    expect(merged.platforms['windows-x86_64'].delta).toEqual({ v: 1 })
+    expect(merged.pub_date).toBe('2026-12-27T19:07:30Z')
+  })
+
+  test('версия из другого релиза не проходит', () => {
+    expect(() =>
+      mergeReleaseManifest({ version: '2.3.1', platforms: {} }, { version: '2.3.2', release: {}, platforms: {} }),
+    ).toThrow()
+  })
+})
+
+describe('updateReleaseSums', () => {
+  test('добавляет macOS и обновляет хеш latest.json', () => {
+    const existingText =
+      'a'.repeat(64) + '  Epoch.Launcher_2.3.2_x64-setup.exe\n' + '1'.repeat(64) + '  latest.json\n'
+    const manifestText = '{"version":"2.3.2"}\n'
+    const result = updateReleaseSums({ existingText, assets: releaseAssets, manifestText })
+    const sums = parseSums(result.text)
+    expect(sums.get('Epoch.Launcher_2.3.2_x64-setup.exe')).toBe('a'.repeat(64))
+    expect(sums.get('Epoch.Launcher_2.3.2_aarch64.app.tar.gz')).toBe('b'.repeat(64))
+    expect(sums.get('Epoch.Launcher_2.3.2_aarch64.dmg')).toBe('f'.repeat(64))
+    expect(sums.get('latest.json')).not.toBe('1'.repeat(64))
+  })
+})
+
+describe('buildReleaseManifest', () => {
+  test('собирает записи darwin с подписями и хешами', async () => {
+    const existing = { version: '2.3.2', notes: 'Epoch Launcher 2.3.2', pub_date: '2026-12-27T19:07:30Z', platforms: {} }
+    const built = await buildReleaseManifest({
+      release: { assets: releaseAssets },
+      version: '2.3.2',
+      existing,
+      fetchText: async (url) => (url.endsWith('aarm.sig') ? 'sig-arm\n' : 'sig-x64\n'),
+    })
+    expect(built.manifest.platforms['darwin-aarch64']).toEqual({
+      signature: 'sig-arm',
+      url: 'https://x/aarm',
+      sha256: 'b'.repeat(64),
+    })
+    expect(built.manifest.platforms['darwin-x86_64'].signature).toBe('sig-x64')
+    expect(built.manifestText.endsWith('\n')).toBe(true)
+  })
+
+  test('без digest скачивает архив и считает sha256', async () => {
+    const assets = releaseAssets.map((a) =>
+      a.name.includes('aarch64.app.tar.gz') && !a.name.endsWith('.sig') ? { ...a, digest: undefined } : a,
+    )
+    const built = await buildReleaseManifest({
+      release: { assets },
+      version: '2.3.2',
+      existing: null,
+      fetchText: async () => 'sig',
+      fetchBytes: async () => new TextEncoder().encode('archive-bytes'),
+    })
+    expect(built.manifest.platforms['darwin-aarch64'].sha256).toHaveLength(64)
+  })
+})

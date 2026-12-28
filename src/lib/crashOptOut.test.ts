@@ -7,7 +7,7 @@ const posted: Array<{ path: string; body: any }> = []
 let crashes: Array<{ file: string; message: string; details: string }> = []
 let cleared = 0
 
-mock.module('./telemetry', () => ({ telemetryEnabled: () => telemetryOn }))
+mock.module('./telemetry', () => ({ telemetryEnabled: () => telemetryOn, installId: () => 'test-install' }))
 mock.module('./api', () => ({
   api: async (path: string, init: { body: string }) => {
     posted.push({ path, body: JSON.parse(init.body) })

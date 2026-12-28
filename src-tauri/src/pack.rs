@@ -547,6 +547,14 @@ async fn sync_inner(app: Option<&AppHandle>, root: &Path) -> Result<String, Stri
     Ok(version)
 }
 
+fn part_path(dest: &Path) -> PathBuf {
+    let name = dest
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "download".to_string());
+    dest.with_file_name(format!("{name}.part"))
+}
+
 async fn try_download(
     client: &reqwest::Client,
     url: &str,
@@ -607,7 +615,7 @@ async fn download(
         }
         let _ = fs::remove_file(dest);
     }
-    let part = dest.with_extension("part");
+    let part = part_path(dest);
     let mut last = String::new();
     for attempt in 1..=3u32 {
         if cancelled() {
@@ -702,5 +710,13 @@ mod tests {
             .collect();
         assert_eq!(names, vec!["stray.txt".to_string()]);
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn part_path_does_not_collide_for_same_stem() {
+        let json = part_path(Path::new("emotes/SPE_Gait4.json"));
+        let png = part_path(Path::new("emotes/SPE_Gait4.png"));
+        assert_ne!(json, png);
+        assert_eq!(json.file_name().unwrap(), "SPE_Gait4.json.part");
     }
 }
