@@ -35,7 +35,6 @@ import { A11yRows } from '../components/A11yRows'
 import { uiChoice, uiConfirm } from '../state/confirm'
 import { GlobalPresetPicker } from '../components/GfxPresets'
 import { globalChoice, setGlobalChoice, type GfxChoice } from '../lib/gfxPresets'
-import { GRAPHICS_PRESETS_PUBLIC } from '../lib/graphicsRelease'
 import { checkForUpdate, pendingUpdate } from '../lib/updater'
 import { isBetaVersion } from '../lib/betaVersion'
 import { useUpdate } from '../state/update'
@@ -49,7 +48,7 @@ import { LangPicker } from '../components/LangPicker'
 import { readPref, writePref } from '../lib/prefs'
 import { musicAutostartOn, radioOn, setMusicAutostart, useMusic } from '../state/music'
 import { MusicPlayer, RadioCredits } from '../components/radio'
-import { trackFailure } from '../lib/telemetry'
+import { trackFailure, trackGfxPreset } from '../lib/telemetry'
 import { getAccount, useAccounts } from '../state/accounts'
 import { discordPresence } from '../lib/launch'
 
@@ -82,11 +81,10 @@ import type { PerfMode } from '../state/viewPrefs'
 import { ThemePicker } from '../components/ThemePicker'
 import { AppIconPicker } from '../components/AppIconPicker'
 
-type SecId = 'look' | 'graphics' | 'sound' | 'game' | 'files' | 'about'
+type SecId = 'look' | 'sound' | 'game' | 'files' | 'about'
 
 const sections = (): { id: SecId; label: string; icon: string }[] => [
   { id: 'look', label: t('Вид'), icon: 'i-image' },
-  ...(GRAPHICS_PRESETS_PUBLIC ? [{ id: 'graphics' as const, label: t('Графика'), icon: 'i-monitor' }] : []),
   { id: 'sound', label: t('Звук'), icon: 'i-volume' },
   { id: 'game', label: t('Игра'), icon: 'i-play' },
   { id: 'files', label: t('Файлы'), icon: 'i-folder' },
@@ -95,7 +93,7 @@ const sections = (): { id: SecId; label: string; icon: string }[] => [
 
 
 
-const MOVED: Record<string, SecId> = { window: 'game', notify: 'look', privacy: 'about' }
+const MOVED: Record<string, SecId> = { graphics: 'game', window: 'game', notify: 'look', privacy: 'about' }
 
 function toSec(v: string | null | undefined): SecId | null {
   if (!v) return null
@@ -462,20 +460,6 @@ export function Settings({ on }: { on: boolean }) {
   )
 
   
-  const graphics = (
-    <Block keys="графика пресет fps фпс картошка низкие стандарт высокие эпические шейдеры дальность прорисовки лаги видеокарта">
-      <Group title={t('Для всех сборок')}>
-        <GlobalPresetPicker
-          value={gfx}
-          onPick={(c) => {
-            setGfx(c)
-            setGlobalChoice(c)
-          }}
-        />
-      </Group>
-    </Block>
-  )
-
   const game = (
     <>
       <Group title={t('Скин')}>
@@ -624,6 +608,18 @@ export function Settings({ on }: { on: boolean }) {
           />
         </Row>
       </Group>
+      <Block keys="графика пресет fps фпс оптимизация слабый пк картошка низкие стандарт высокие эпические шейдеры">
+        <Group title={t('Оптимизация')}>
+          <GlobalPresetPicker
+            value={gfx}
+            onPick={(c) => {
+              setGfx(c)
+              setGlobalChoice(c)
+              trackGfxPreset(c, { scope: 'global' })
+            }}
+          />
+        </Group>
+      </Block>
     </>
   )
 
@@ -946,7 +942,6 @@ export function Settings({ on }: { on: boolean }) {
 
   const views: Record<SecId, ReactNode> = {
     look,
-    graphics,
     sound,
     game,
     files,

@@ -144,6 +144,29 @@ describe('очередь телеметрии', () => {
     expect((sent[0] as unknown as { device: { layout: string } }).device.layout).toBe(expected)
   })
 
+  test('пресет графики уходит в устройстве, по умолчанию auto', async () => {
+    T.track('ui_click', {})
+    await T.flushTelemetry()
+    expect((sent[0] as unknown as { device: { gfxPreset: string } }).device.gfxPreset).toBe('auto')
+    sent.length = 0
+    store.set('m-gfx-preset', 'high')
+    T.track('ui_click', {})
+    await T.flushTelemetry()
+    expect((sent[0] as unknown as { device: { gfxPreset: string } }).device.gfxPreset).toBe('high')
+    sent.length = 0
+    store.set('m-gfx-preset', 'unknown')
+    T.track('ui_click', {})
+    await T.flushTelemetry()
+    expect((sent[0] as unknown as { device: { gfxPreset: string } }).device.gfxPreset).toBe('auto')
+  })
+
+  test('выбор пресета отправляется событием gfx_preset', async () => {
+    T.trackGfxPreset('low', { scope: 'global' })
+    await tick()
+    const ev = sent.flatMap((b) => b.events).find((e) => e.type === 'gfx_preset')
+    expect(ev?.data).toMatchObject({ preset: 'low', scope: 'global' })
+  })
+
   test.each([
     ['[{"id":"m","nick":"Notch","kind":"microsoft"},{"id":"o","nick":"Alex","kind":"offline"}]', true],
     ['[{"id":"o","nick":"Alex","kind":"offline"}]', false],

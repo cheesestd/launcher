@@ -58,6 +58,7 @@ const DURABLE = [
   
   'm-log-hide-nick',
   'm-gfx-preset',
+  'm-gfx-intro',
   
   'm-festive',
   'm-festive-snow',

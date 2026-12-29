@@ -1,1 +1,1 @@
-export const GRAPHICS_PRESETS_PUBLIC = false
+export const GRAPHICS_PRESETS_PUBLIC = true

@@ -24,7 +24,8 @@ Without error and crash events, we learn about a breakage only when someone writ
 
 Every batch carries a device block: install id, session id, OS and version, architecture, launcher version,
 system language, time zone, screen resolution, CPU model, core and thread count, RAM size, graphics card name,
-interface layout (`lobby` or `classic`), whether a Microsoft licence account is linked (a boolean), and the
+interface layout (`lobby` or `classic`), whether a Microsoft licence account is linked (a boolean), the chosen
+graphics preset (`auto`, `none`, `potato`, `low`, `standard`, `high` or `epic`; `auto` by default), and the
 number of builds and mods. A batch is sent every 5 minutes, when the window is hidden and on exit; the queue
 keeps up to 200 events and sends up to 100 per request ([src/lib/telemetry.ts](src/lib/telemetry.ts)).
 
@@ -39,6 +40,7 @@ keeps up to 200 events and sends up to 100 per request ([src/lib/telemetry.ts](s
 | `screen_view`, `impression` | screen, previous screen, section, card ids (joined up to 118 characters), count | what people find and what they do not |
 | `ui_click` | screen, section, element label, id, kind, position, `data-src`/`data-mode`/`data-badge` attributes | which buttons go unnoticed |
 | `perf` | long frames (`jank`) and their screen/visit; screen open time; WebView memory; disk kind (`ssd`, `hdd` or `unknown`, once per version); update check/download duration and result, KB; `slow_demote`; `horizon_fallback` reason | slow launches, slow disks and slow screens |
+| `gfx_preset` | chosen graphics preset (`auto`, `none`, `potato`, `low`, `standard`, `high`, `epic`), scope (`global` or `build`), build tag when chosen for a build, action (`optimize`, `revert`) | which preset players choose |
 
 The label in `ui_click` comes from `data-track`, `aria-label`, `title` or the button text: up to 40 characters,
 digits are replaced with `#`, and strings containing `@` are dropped ([src/lib/uiClick.ts](src/lib/uiClick.ts)).

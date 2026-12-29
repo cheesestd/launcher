@@ -46,6 +46,7 @@ export const VOL_OF: Record<string, string> = {
   'i-server': 'servers',
   'i-shirt': 'skins',
   'i-gem': 'rubies',
+  'i-zap': 'zap',
   'i-trophy': 'award',
   'i-users': 'friends',
   'i-settings': 'settings',

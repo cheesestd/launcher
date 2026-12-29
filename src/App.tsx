@@ -13,6 +13,7 @@ const ClassicSidebar = lazy(() => import('./components/ClassicSidebar').then((m)
 import { gameStepPending, hasGameAccount, useFirstRun } from './state/firstRun'
 import { UpdateBanner } from './components/UpdateBanner'
 import { PackBanner } from './components/PackBanner'
+import { PresetBanner } from './components/PresetBanner'
 import { usePackInstall } from './state/packInstall'
 import {
   AccountAddModal,
@@ -499,6 +500,7 @@ export function App() {
         {}
         <LobbyKeeper />
         <AccountAddModal />
+        <PresetBanner />
         <ConfirmModal />
         <ImageLightbox />
         <LaunchToast />

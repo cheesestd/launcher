@@ -1483,7 +1483,7 @@
   "Мод убран из сборок": "The mod was removed from modpacks",
   "Во время игры": "While playing",
   "Лаунчер при запуске игры": "Launcher when the game starts",
-  "Оставить": "Keep open",
+  "Оставить": "Keep",
   "В трей": "To tray",
   "Вернуть лаунчер после игры": "Restore the launcher after the game",
   "Уведомления поверх игры": "Notifications over the game",
@@ -7541,5 +7541,14 @@
   "Сервер не выдал пропуск CheeseBridge для входа (HTTP {0}). Попробуй ещё раз чуть позже.": "The server did not issue a CheeseBridge pass (HTTP {0}). Try again a bit later.",
   "Сервер вернул некорректный пропуск CheeseBridge.": "The server returned an invalid CheeseBridge pass.",
   "Сервер не вернул пропуск CheeseBridge.": "The server did not return a CheeseBridge pass.",
-  "Сессия Epoch не найдена": "Epoch session not found"
+  "Сессия Epoch не найдена": "Epoch session not found",
+  "Пресеты графики": "Graphics presets",
+  "Сейчас выбрано «Авто». Твои нынешние настройки игры не тронуты — можно оставить их или выбрать пресет.": "Auto is selected now. Your current game settings are untouched — keep them or pick a preset.",
+  "Оставить нынешние настройки": "Keep current settings",
+  "Выбрать пресеты": "Choose presets",
+  "Оставили нынешние настройки": "Current settings kept",
+  "Пресеты под твой компьютер": "Presets for your computer",
+  "Неизвестный пресет графики": "Unknown graphics preset",
+  "Моды-ускорители и графика «{name}» встанут при запуске, свои моды останутся.": "Performance mods and “{name}” graphics will apply at launch, your own mods stay.",
+  "Графика «{name}» встанет при запуске": "“{name}” graphics will apply at launch"
 }

@@ -4,6 +4,7 @@ import { Select } from '../Select'
 import { Slider } from '../Slider'
 import { Toggle } from '../SetKit'
 import { BuildIcon, IconPicker } from '../playhub/BuildIcon'
+import { BuildGfxPresets } from '../GfxPresets'
 import { LaunchHooksBlock } from './LaunchHooksBlock'
 import { hasTauri } from '../../ipc/tauri'
 import {
@@ -474,6 +475,12 @@ export function OptionsTab({ profile, onIcon }: { profile: string; onIcon?: (ico
         <span className="lab">{t('Быстрый старт Java')}</span>
         <Toggle label={t('Быстрый старт Java')} on={cds} onChange={pickCds} />
       </div>
+      <BuildGfxPresets
+        profile={profile}
+        loader={profileData?.loader || (profileData?.fabric ? 'fabric' : 'vanilla')}
+        version={profileData?.version || ''}
+        onChange={() => undefined}
+      />
 
       <div className="bx-opts-cap">{t('Файлы')}</div>
       <div className="set-row">

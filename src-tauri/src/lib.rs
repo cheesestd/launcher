@@ -18,6 +18,7 @@ mod content_icons;
 mod cosmetics;
 mod discord;
 mod files;
+mod gfx;
 pub mod install;
 #[allow(dead_code)]
 mod looks_mod;
@@ -81,7 +82,7 @@ fn write_config(cfg: &Value) -> Result<(), String> {
     .map_err(|e| format!("Не удалось сохранить настройки: {e}"))
 }
 
-fn game_root() -> PathBuf {
+pub(crate) fn game_root() -> PathBuf {
     if let Ok(p) = std::env::var("EPOCH_GAME_DIR") {
         if !p.trim().is_empty() {
             return PathBuf::from(p);
@@ -108,7 +109,7 @@ fn game_root() -> PathBuf {
     candidates.remove(0)
 }
 
-fn installed_versions(root: &Path) -> impl Iterator<Item = String> {
+pub(crate) fn installed_versions(root: &Path) -> impl Iterator<Item = String> {
     let dir = root.join("versions");
     let mut out = vec![];
     if let Ok(rd) = fs::read_dir(&dir) {
@@ -1431,14 +1432,14 @@ fn profile_settings_path(name: &str) -> PathBuf {
     data_dir().join("settings").join(format!("{safe}.json"))
 }
 
-fn read_profile_settings(name: &str) -> Value {
+pub(crate) fn read_profile_settings(name: &str) -> Value {
     fs::read_to_string(profile_settings_path(name))
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_else(|| json!({}))
 }
 
-fn write_profile_settings(name: &str, value: &Value) -> Result<(), String> {
+pub(crate) fn write_profile_settings(name: &str, value: &Value) -> Result<(), String> {
     let path = profile_settings_path(name);
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir).map_err(|e| format!("Не создать {}: {e}", dir.display()))?;
@@ -2492,7 +2493,7 @@ fn tray_available() -> bool {
 }
 
 #[cfg(windows)]
-fn total_ram_mb() -> u64 {
+pub(crate) fn total_ram_mb() -> u64 {
     use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
     let mut status = MEMORYSTATUSEX {
         dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
@@ -2506,7 +2507,7 @@ fn total_ram_mb() -> u64 {
 }
 
 #[cfg(target_os = "macos")]
-fn total_ram_mb() -> u64 {
+pub(crate) fn total_ram_mb() -> u64 {
     Command::new("sysctl")
         .args(["-n", "hw.memsize"])
         .output()
@@ -2518,7 +2519,7 @@ fn total_ram_mb() -> u64 {
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]
-fn total_ram_mb() -> u64 {
+pub(crate) fn total_ram_mb() -> u64 {
     fs::read_to_string("/proc/meminfo")
         .ok()
         .and_then(|text| {
@@ -2532,7 +2533,45 @@ fn total_ram_mb() -> u64 {
 }
 
 #[cfg(not(any(windows, unix)))]
-fn total_ram_mb() -> u64 {
+pub(crate) fn total_ram_mb() -> u64 {
+    0
+}
+
+#[cfg(windows)]
+fn available_ram_mb() -> u64 {
+    use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    let mut status = MEMORYSTATUSEX {
+        dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
+        ..unsafe { std::mem::zeroed() }
+    };
+    if unsafe { GlobalMemoryStatusEx(&mut status) } != 0 {
+        status.ullAvailPhys / (1024 * 1024)
+    } else {
+        0
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn available_ram_mb() -> u64 {
+    0
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+fn available_ram_mb() -> u64 {
+    fs::read_to_string("/proc/meminfo")
+        .ok()
+        .and_then(|text| {
+            text.lines().find_map(|line| {
+                let rest = line.strip_prefix("MemAvailable:")?;
+                rest.split_whitespace().next()?.parse::<u64>().ok()
+            })
+        })
+        .map(|kb| kb / 1024)
+        .unwrap_or(0)
+}
+
+#[cfg(not(any(windows, unix)))]
+fn available_ram_mb() -> u64 {
     0
 }
 
@@ -2545,26 +2584,16 @@ fn device_specs() -> Value {
     } else {
         "Linux"
     };
-    let os_version = if cfg!(target_os = "macos") {
-        Command::new("sw_vers")
-            .arg("-productVersion")
-            .output()
-            .ok()
-            .filter(|out| out.status.success())
-            .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string())
-            .unwrap_or_default()
-    } else {
-        String::new()
-    };
+    let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(0);
     json!({
         "os": os,
-        "os_version": os_version,
+        "os_version": gfx::os_version(),
         "arch": std::env::consts::ARCH,
-        "cpu": "",
-        "cpu_cores": std::thread::available_parallelism().map(|n| n.get()).unwrap_or(0),
-        "cpu_threads": std::thread::available_parallelism().map(|n| n.get()).unwrap_or(0),
+        "cpu": gfx::cpu_name(),
+        "cpu_cores": threads,
+        "cpu_threads": threads,
         "ram_mb": total_ram_mb(),
-        "gpus": []
+        "gpus": gfx::gpu_names()
     })
 }
 
@@ -2661,8 +2690,24 @@ struct RamCheck {
 
 #[tauri::command]
 fn ram_check(profile: String, requested: u32) -> RamCheck {
-    let heap = if requested > 0 { requested } else { 8192 };
-    let mods = fs::read_dir(pack::game_dir(&game_root()).join("mods"))
+    let dir = gfx::profile_dir(&profile);
+    let settings = read_profile_settings(&profile);
+    let saved = settings.get("ramMb").and_then(|v| v.as_u64()).unwrap_or(0) as u32;
+    let heap = if requested >= 1024 {
+        requested
+    } else if saved >= 1024 {
+        saved
+    } else {
+        auto_heap_mb()
+    };
+    let total = total_ram_mb();
+    let total_gb = if total == 0 { 0 } else { ((total + 512) / 1024) as u32 };
+    let fit_gb = if total_gb == 0 {
+        0
+    } else {
+        total_gb.saturating_sub((total_gb / 4).max(2)).clamp(1, 32)
+    };
+    let mods = fs::read_dir(dir.join("mods"))
         .map(|entries| {
             entries
                 .flatten()
@@ -2670,24 +2715,82 @@ fn ram_check(profile: String, requested: u32) -> RamCheck {
                 .count() as u32
         })
         .unwrap_or(0);
+    let (need_mb, pack_min_mb, pack_max_mb) = if pack::is_managed(&profile) {
+        let mut min_mb = 8192u32;
+        let mut max_mb = 14336u32;
+        if let Ok(text) = fs::read_to_string(dir.join("config/memorysettings.json")) {
+            if let Ok(value) = serde_json::from_str::<Value>(&text) {
+                if let Some(v) = value
+                    .get("minimumClient")
+                    .and_then(|v| v.get("minimumClient"))
+                    .and_then(Value::as_u64)
+                {
+                    min_mb = v as u32;
+                }
+                if let Some(v) = value
+                    .get("maximumClient")
+                    .and_then(|v| v.get("maximumClient"))
+                    .and_then(Value::as_u64)
+                {
+                    max_mb = v as u32;
+                }
+            }
+        }
+        (min_mb, min_mb, max_mb)
+    } else {
+        let need = if mods >= 20 {
+            6144
+        } else if mods > 0 {
+            3072
+        } else {
+            2048
+        };
+        (need, 0, 0)
+    };
+    let own_args = settings
+        .get("jvmArgs")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let own_args_mb = own_xmx_mb(own_args);
     RamCheck {
         heap_mb: heap,
-        need_mb: heap,
-        fit_mb: heap,
-        total_mb: total_ram_mb(),
-        available_mb: 0,
+        need_mb,
+        fit_mb: fit_gb.saturating_mul(1024),
+        total_mb: total,
+        available_mb: available_ram_mb(),
         mods,
-        manual: false,
+        manual: requested >= 1024 || saved >= 1024,
         pack_owned: pack::is_managed(&profile),
-        own_args_mb: 0,
-        pack_min_mb: 0,
-        pack_max_mb: 0,
+        own_args_mb,
+        pack_min_mb,
+        pack_max_mb,
     }
 }
 
+fn own_xmx_mb(args: &str) -> u32 {
+    for arg in args.split_whitespace() {
+        let Some(rest) = arg.strip_prefix("-Xmx") else {
+            continue;
+        };
+        let (digits, mult) = if let Some(v) = rest.strip_suffix(['g', 'G']) {
+            (v, 1024u32)
+        } else if let Some(v) = rest.strip_suffix(['m', 'M']) {
+            (v, 1u32)
+        } else {
+            (rest, 0u32)
+        };
+        if let Ok(n) = digits.parse::<u32>() {
+            if n > 0 {
+                return if mult == 0 { n / (1024 * 1024) } else { n.saturating_mul(mult) };
+            }
+        }
+    }
+    0
+}
+
 #[tauri::command]
-fn seed_video_options(_profile: String, _video: Option<Vec<(String, String)>>) -> Result<bool, String> {
-    Ok(false)
+fn seed_video_options(profile: String, video: Option<Vec<(String, String)>>) -> Result<bool, String> {
+    gfx::seed_video(&profile, video)
 }
 
 #[tauri::command]
@@ -3056,6 +3159,9 @@ async fn launch_managed(
     install::ensure(Some(app), &root).await?;
     install::ensure_not_cancelled()?;
     pack::sync(Some(app), &root).await?;
+    if let Err(err) = gfx::reapply_after_sync(pack::PACK_NAME) {
+        eprintln!("[gfx] reapply after sync: {err}");
+    }
     install::ensure_not_cancelled()?;
     let dir = pack::game_dir(&root);
     fs::create_dir_all(&dir).map_err(|e| format!("Не создать {}: {e}", dir.display()))?;
@@ -3142,7 +3248,11 @@ async fn pack_status() -> Result<pack::PackStatus, String> {
 #[tauri::command]
 async fn pack_update(app: AppHandle) -> Result<String, String> {
     pack::reset_cancel();
-    pack::sync(Some(&app), &game_root()).await
+    let version = pack::sync(Some(&app), &game_root()).await?;
+    if let Err(err) = gfx::reapply_after_sync(pack::PACK_NAME) {
+        eprintln!("[gfx] reapply after update: {err}");
+    }
+    Ok(version)
 }
 
 #[tauri::command]
@@ -3156,7 +3266,11 @@ async fn pack_verify(app: AppHandle) -> Result<Value, String> {
 #[tauri::command]
 async fn pack_reinstall(app: AppHandle) -> Result<String, String> {
     pack::reset_cancel();
-    pack::reinstall(Some(&app), &game_root()).await
+    let version = pack::reinstall(Some(&app), &game_root()).await?;
+    if let Err(err) = gfx::reapply_after_sync(pack::PACK_NAME) {
+        eprintln!("[gfx] reapply after reinstall: {err}");
+    }
+    Ok(version)
 }
 
 #[tauri::command]
@@ -3775,6 +3889,13 @@ pub fn run() {
             files::download_java_runtime,
             files::remove_java_runtime,
             fps_boost_state,
+            gfx::gfx_preset_state,
+            gfx::apply_gfx_preset,
+            gfx::revert_gfx_preset,
+            gfx::gfx_unchosen_builds,
+            gfx::choose_gfx_preset,
+            gfx::gpu_driver_issue,
+            gfx::gfx_keep_current,
             active_installs,
             tray_available,
             device_specs,

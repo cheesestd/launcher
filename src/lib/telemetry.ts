@@ -52,6 +52,7 @@ export type TelemetryEventType =
   | 'update_applied'
   | 'error'
   | 'perf'
+  | 'gfx_preset'
   | 'lag_detected'
   | 'lag_fixed'
 
@@ -84,6 +85,7 @@ interface Device {
   screen?: string
   buildsCount?: number
   modsCount?: number
+  gfxPreset?: string
 }
 
 const ID_KEY = 'm-install-id'
@@ -290,6 +292,18 @@ export function setInventory(buildsCount: number, modsCount: number) {
 
 
 const APPEARANCE = { themePack: '', themeMode: 'dark' } as const
+const GFX_CHOICES = new Set(['auto', 'none', 'potato', 'low', 'standard', 'high', 'epic'])
+
+export function currentGfxPreset(): string {
+  const value = readPref('m-gfx-preset', 'auto')
+  return GFX_CHOICES.has(value) ? value : 'auto'
+}
+
+export function trackGfxPreset(preset: string, extra?: Record<string, string | number | boolean>) {
+  if (!telemetryEnabled()) return
+  track('gfx_preset', { preset, ...(extra ?? {}) })
+  void flushTelemetry()
+}
 
 
 
@@ -305,7 +319,10 @@ function hasLicense(): boolean {
 async function send(events: QueuedEvent[]): Promise<void> {
   const dev = await initDevice()
   const layout = readPref('m-layout', 'lobby') === 'classic' ? 'classic' : 'lobby'
-  const payload = { device: { ...dev, ...APPEARANCE, layout, license: hasLicense() }, events }
+  const payload = {
+    device: { ...dev, ...APPEARANCE, layout, license: hasLicense(), gfxPreset: currentGfxPreset() },
+    events,
+  }
   if (hasTauri()) {
     await epochApi(TELEMETRY_PATH, 'POST', payload)
     return

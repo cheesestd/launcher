@@ -687,6 +687,8 @@ export const gfxUnchosenBuilds = () => invoke<string[]>('gfx_unchosen_builds')
 export const chooseGfxPreset = (profile: string, preset: string | null) =>
   invoke<GfxPresetState>('choose_gfx_preset', { profile, preset })
 
+export const gfxKeepCurrent = () => invoke<boolean>('gfx_keep_current')
+
 export type ApiMarket = 'RU' | 'EN'
 
 export const epochApi = <T = unknown>(path: string, method: string, body?: unknown, market?: ApiMarket, lang?: string, tz?: string) =>

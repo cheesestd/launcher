@@ -3,26 +3,24 @@ import { chooseGfxPreset, gfxPresetState, gfxUnchosenBuilds, gpuDriverIssue, ope
 import { uiConfirm } from '../state/confirm'
 import { hasTauri } from '../ipc/tauri'
 import { showToast } from '../state/ui'
-import { pluralForm, tx, useT } from '../i18n'
+import { tx, useT } from '../i18n'
 import type { Hardware } from '../lib/perfTier'
 import { Slider } from './Slider'
 import { Toggle } from './SetKit'
 import {
   GFX_PRESETS,
-  PRESET_TAGS,
   cachedHardware,
   epicAllowed,
   globalChoice,
   isGfxChoice,
   onBattery,
-  presetArt,
-  presetChunks,
   recommendPreset,
   stepDown,
   type GfxChoice,
   type GfxPresetId,
-  type PresetTag,
 } from '../lib/gfxPresets'
+import { trackGfxPreset } from '../lib/telemetry'
+import { buildTag } from '../lib/telemetryPrivacy'
 
 
 const DEMO_HW: Hardware | null = import.meta.env.DEV ? { gpu: 'NVIDIA GeForce RTX 3060', ramMb: 16_000, cores: 12, screenW: 1920, screenH: 1080 } : null
@@ -63,17 +61,7 @@ export function usePresetText() {
     high: t('Игровой ПК'),
     epic: t('Мощная видеокарта, шейдеры'),
   }
-  const tag: Record<PresetTag, string> = {
-    noShadows: t('Без теней'),
-    simpleTextures: t('Простые текстуры'),
-    noClouds: t('Без облаков'),
-    shadows: t('Тени'),
-    clouds: t('Облака'),
-    smoothLight: t('Мягкий свет'),
-    shaders: t('Шейдеры'),
-  }
-  const chunks = (n: number) => pluralForm(n, t('{n} чанк', { n }), t('{n} чанка', { n }), t('{n} чанков', { n }))
-  return { name, forPc, tag, chunks }
+  return { name, forPc }
 }
 
 
@@ -150,14 +138,12 @@ interface ControlProps {
   
   noShaders?: boolean
   
-  measured?: { avg: number; preset: string | null } | null
-  
   custom?: boolean
   driver?: DriverIssue | null
 }
 
 
-export function PresetControl({ choice, hw, onChoice, noShaders, measured, custom, driver }: ControlProps) {
+export function PresetControl({ choice, hw, onChoice, noShaders, custom, driver }: ControlProps) {
   const t = useT()
   const text = usePresetText()
   const battery = useBattery()
@@ -218,33 +204,8 @@ export function PresetControl({ choice, hw, onChoice, noShaders, measured, custo
       {battery && level && !custom ? (
         <div className="gp-note">{t('На батарее: «{name}» и 60 FPS', { name: text.name[stepDown(level)] })}</div>
       ) : null}
-      <figure className="gp-preview">
-
-        <img src={presetArt(shown)} alt="" decoding="async" draggable={false} />
-        <figcaption className="gp-tags">
-          <span>{text.chunks(presetChunks(shown, hw))}</span>
-          {PRESET_TAGS[shown].map((tg) => (
-            <span key={tg}>{text.tag[tg]}</span>
-          ))}
-        </figcaption>
-        {measured ? (
-          <span className="gp-measured" data-gfx-fps={measured.avg}>
-            {t('В прошлый раз: {fps} FPS', { fps: measured.avg })}
-          </span>
-        ) : null}
-      </figure>
     </div>
   )
-}
-
-
-function usePreloadArt() {
-  useEffect(() => {
-    for (const id of GFX_PRESETS) {
-      const img = new Image()
-      img.src = presetArt(id)
-    }
-  }, [])
 }
 
 
@@ -252,7 +213,6 @@ export function PcStep({ value, onPick }: { value: GfxChoice; onPick: (c: GfxCho
   const t = useT()
   const hw = useHardware()
   const driver = useDriverIssue()
-  usePreloadArt()
   return (
     <>
       <h3>{t('Какой у тебя компьютер?')}</h3>
@@ -287,15 +247,13 @@ export function GlobalPresetPicker({ value, onPick }: { value: GfxChoice; onPick
   const driver = useDriverIssue()
   const [unchosen, reload] = useUnchosenBuilds()
   const [busy, setBusy] = useState(false)
-  usePreloadArt()
   if (!hw) return <div className="gp-ctl skel" aria-hidden="true" />
 
   const level = value === 'none' ? null : value === 'auto' ? recommendPreset(hw) : value
   const optimize = async () => {
     if (busy || !level) return
     const ok = await uiConfirm(
-      t('Сборок: {n}. Моды-ускорители и графика «{name}» встанут при запуске, свои моды останутся.', {
-        n: unchosen.length,
+      t('Моды-ускорители и графика «{name}» встанут при запуске, свои моды останутся.', {
         name: name[level],
       }),
       { title: t('Оптимизировать мои сборки'), confirmLabel: t('Оптимизировать'), danger: false },
@@ -304,14 +262,15 @@ export function GlobalPresetPicker({ value, onPick }: { value: GfxChoice; onPick
     
     const choice: GfxChoice = value === 'none' ? 'auto' : value
     if (demo()) {
-      showToast(t('Сборок: {n} — графика встанет при их запуске', { n: unchosen.length }), 'ok')
+      showToast(t('Графика «{name}» встанет при запуске', { name: name[level] }), 'ok')
       return
     }
     setBusy(true)
     const done = await Promise.all(unchosen.map((b) => chooseGfxPreset(b, choice).then(() => true).catch(() => false)))
     setBusy(false)
     reload()
-    showToast(t('Сборок: {n} — графика встанет при их запуске', { n: done.filter(Boolean).length }), 'ok')
+    trackGfxPreset(choice, { scope: 'builds', action: 'optimize', count: done.filter(Boolean).length })
+    showToast(t('Графика «{name}» встанет при запуске', { name: name[level] }), 'ok')
   }
 
   return (
@@ -328,7 +287,7 @@ export function GlobalPresetPicker({ value, onPick }: { value: GfxChoice; onPick
       {unchosen.length > 0 && level ? (
         <div className="gp-optimize">
           <button className="btn md primary" data-gfx-optimize={unchosen.length} disabled={busy} onClick={() => void optimize()}>
-            {t('Оптимизировать мои сборки ({n})', { n: unchosen.length })}
+            {t('Оптимизировать мои сборки')}
           </button>
         </div>
       ) : null}
@@ -384,7 +343,6 @@ export function BuildGfxPresets({ profile, loader, version, onChange }: BuildPro
   const [state, setState] = useState<GfxPresetState | null>(null)
   const [busy, setBusy] = useState<'revert' | 'copy' | null>(null)
   const seq = useRef(0)
-  usePreloadArt()
 
   const load = useCallback(() => {
     const my = ++seq.current
@@ -422,6 +380,7 @@ export function BuildGfxPresets({ profile, loader, version, onChange }: BuildPro
     chooseGfxPreset(profile, c)
       .then((s) => {
         if (my === seq.current) setState(s)
+        trackGfxPreset(c, { scope: 'build', build: buildTag(profile) ?? '' })
       })
       .catch((e) => {
         if (my === seq.current) setState(before)
@@ -440,6 +399,7 @@ export function BuildGfxPresets({ profile, loader, version, onChange }: BuildPro
       .then((s) => {
         setState(s)
         onChange()
+        trackGfxPreset('none', { scope: 'build', build: buildTag(profile) ?? '', action: 'revert' })
         showToast(t('Настройки графики вернули как было'))
       })
       .catch((e) => showToast(t('Не удалось вернуть: {error}', { error: tx(e) }), 'error'))
@@ -457,7 +417,6 @@ export function BuildGfxPresets({ profile, loader, version, onChange }: BuildPro
         hw={hw}
         onChoice={pick}
         noShaders={!state.shadersOk}
-        measured={state.lastFps}
         custom={state.custom}
         driver={state.driver}
       />

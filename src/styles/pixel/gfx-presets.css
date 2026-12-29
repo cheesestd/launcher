@@ -11,7 +11,7 @@
 
 
 .gp-ctl { display: grid; gap: 12px; }
-.gp-ctl.skel { min-height: 360px; }
+.gp-ctl.skel { min-height: 150px; }
 .gp-ctl-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .gp-level { display: grid; gap: 4px; min-width: 0; }
 .gp-level b { font: 800 30px/1 var(--m-font); color: var(--m-fg); }
@@ -48,34 +48,6 @@
 .gp-step:focus-visible { outline: 2px solid var(--m-accent); outline-offset: 2px; }
 
 
-.gp-preview { position: relative; margin: 0; aspect-ratio: 16 / 7; overflow: hidden; background-color: var(--m-inset, #111); }
-:root:root .gp-preview { --px-n: 10px; clip-path: var(--px-10); }
-.gp-preview img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.gp-ctl.none .gp-preview img { filter: grayscale(1) brightness(0.55); }
-.gp-preview .gp-tags { position: absolute; left: 12px; bottom: 12px; }
-.gp-measured {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  padding: 6px 10px;
-  font: 800 14px/1 var(--m-font);
-  font-variant-numeric: tabular-nums;
-  color: var(--px-on-accent, #2A1D0C);
-  background-color: var(--m-accent);
-}
-:root:root .gp-measured { --px-n: 4px; clip-path: var(--px-4); }
-
-.gp-tags { display: flex; flex-wrap: wrap; gap: 4px; }
-.gp-tags span {
-  padding: 4px 8px;
-  font: 700 12px/1.1 var(--m-font);
-  color: var(--m-fg);
-  background-color: color-mix(in srgb, #000 62%, transparent);
-  white-space: nowrap;
-}
-:root:root .gp-tags span { --px-n: 4px; clip-path: var(--px-4); }
-
-
 .gp-hw { display: flex; flex-wrap: wrap; gap: 6px; }
 .gp-hw span {
   padding: 4px 8px;
@@ -88,6 +60,14 @@
 
 .gp-optimize { display: flex; justify-content: flex-start; }
 
+.modal.gfx-intro-modal { width: 460px; max-width: calc(100vw - 32px); }
+.gfx-intro-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.gfx-intro-head h3 { margin: 0; font-size: 20px; line-height: 1.15; }
+.gfx-intro-icon { width: 30px; height: 30px; flex: none; display: grid; place-items: center; }
+.gfx-intro-icon svg { width: 30px; height: 30px; display: block; }
+.gfx-intro-modal .sub { margin: 0; line-height: 1.5; }
+.gfx-intro-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+.gfx-intro-actions .btn { width: 100%; min-height: 38px; justify-content: center; padding-inline: 10px; font-size: 12.5px; line-height: 1.2; white-space: normal; }
 
 .gp-driver { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; background-color: var(--m-danger-soft, var(--m-surface-2)); }
 :root:root .gp-driver { --px-n: 5px; clip-path: var(--px-5); }
