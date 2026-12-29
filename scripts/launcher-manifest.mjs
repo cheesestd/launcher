@@ -6,10 +6,11 @@
  *
  * Использование:
  *   node scripts/launcher-manifest.mjs --tag v2.3.2 [--repo cheesestd/launcher]
- *        [--out-dir build/release-2.3.2] [--upload-release] [--publish-cdn]
+ *        [--out-dir build/release-2.3.2] [--notes-file notes.md]
+ *        [--upload-release] [--publish-cdn]
  */
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import {
@@ -92,6 +93,7 @@ async function main() {
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`'${tag}' не похож на релиз лаунчера`)
   const repo = arg('repo', process.env.GITHUB_REPOSITORY || 'cheesestd/launcher')
   const outDir = resolve(arg('out-dir', '.'))
+  const notesFile = arg('notes-file')
 
   const gh = (...args) =>
     execFileSync('gh', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim()
@@ -110,7 +112,12 @@ async function main() {
   const fetchReleaseText = async (url) => readAsset(url).toString('utf8')
   const fetchReleaseBytes = async (url) => new Uint8Array(readAsset(url))
 
-  const existing = latestAsset ? JSON.parse(readAsset(latestAsset.browser_download_url).toString('utf8')) : null
+  let existing = latestAsset ? JSON.parse(readAsset(latestAsset.browser_download_url).toString('utf8')) : null
+  if (notesFile) {
+    const notes = readFileSync(notesFile, 'utf8').trim()
+    if (!notes) throw new Error(`пустой файл заметок: ${notesFile}`)
+    existing = { ...(existing || {}), notes }
+  }
   const existingSums = sumsAsset ? readAsset(sumsAsset.browser_download_url).toString('utf8') : ''
 
   const built = await buildReleaseManifest({

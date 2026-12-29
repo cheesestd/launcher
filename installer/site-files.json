@@ -8,6 +8,20 @@
       "signed": "none",
       "signer": "Cheese Studio (SignPath pending)",
       "built": "local build, 29.12.2026"
+    },
+    {
+      "name": "epoch-launcher-setup-linux-x86_64",
+      "sha256": "d928516961838dbdf1f946b995c9e0dcc644e1e95141325de31310bc22038b3a",
+      "signed": "none",
+      "signer": "Cheese Studio (Linux stub, checksum-verified)",
+      "built": "GitHub Actions, 29.12.2026"
+    },
+    {
+      "name": "epoch-launcher-setup-linux-aarch64",
+      "sha256": "544a9bb4b8ab26ccfe2a776af5d90e7b56b21cef5e4482993685c75c84905265",
+      "signed": "none",
+      "signer": "Cheese Studio (Linux stub, checksum-verified)",
+      "built": "GitHub Actions, 29.12.2026"
     }
   ]
 }
