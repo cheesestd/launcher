@@ -16,6 +16,7 @@
    
 import { createHash } from 'node:crypto'
 import { appendFileSync, readFileSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
 
 const CDN = 'https://cdn.cheesestd.xyz'
 const REPO = 'cheesestd/launcher'
@@ -117,7 +118,7 @@ async function verifySite() {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   let version = ''
   try {
     version = await verifyRelease()
