@@ -42,6 +42,40 @@ describe('playButtonState — что показывает большая кно�
   }
 })
 
+describe('прогресс загрузки и обновлений на кнопке «Играть»', () => {
+  const pack = { stage: 'Сборка: 4 из 10 файлов', pct: 37.2 }
+  const update = { stage: 'Качаем обновление 2.0.303', pct: 12.6 }
+  test('загрузка сборки занимает кнопку и блокирует запуск', () => {
+    expect(playButtonState({ modeKind: 'build', selected: 'A', running: [], prelaunch: idle, pack })).toEqual({
+      kind: 'updating',
+      source: 'pack',
+      stage: 'Сборка: 4 из 10 файлов',
+      pct: 37,
+    })
+  })
+  test('обновление лаунчера тоже показывается на кнопке', () => {
+    expect(playButtonState({ modeKind: 'build', selected: 'A', running: [], prelaunch: idle, update })).toEqual({
+      kind: 'updating',
+      source: 'launcher',
+      stage: 'Качаем обновление 2.0.303',
+      pct: 13,
+    })
+  })
+  test('запуск игры главнее фонового обновления', () => {
+    expect(playButtonState({ modeKind: 'build', selected: 'A', running: [], prelaunch: busy, pack, update })).toEqual({
+      kind: 'installing',
+      stage: 'Ассеты и библиотеки',
+      pct: 82,
+    })
+  })
+  test('у запущенной игры кнопка остаётся «Остановить»', () => {
+    expect(playButtonState({ modeKind: 'build', selected: 'A', running: ['A'], prelaunch: idle, pack })).toEqual({
+      kind: 'stop',
+      profile: 'A',
+    })
+  })
+})
+
 describe('счётчик файлов рядом с процентом', () => {
   const cases: Array<[string | null | undefined, string]> = [
     ['Ассеты 1200/3577', '1200/3577'],

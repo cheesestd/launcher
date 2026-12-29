@@ -71,7 +71,7 @@
 .ch-set-head small { font-size: 12px; color: var(--m-fg-faint) }
 .ch-set-head .btn { margin-inline-start: auto }
 .ch-set-list { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin }
-.ch-set-item { flex: none; position: relative; display: grid; justify-items: center; gap: 4px; width: 60px }
+.ch-set-item { flex: none; position: relative; display: grid; justify-items: center; gap: 4px; min-width: 60px }
 .ch-set-art::after { content: ''; position: absolute; inset: 0; background: color-mix(in srgb, black 50%, transparent); opacity: 0; transition: opacity var(--m-t-fast, 120ms); pointer-events: none }
 .ch-set-art { position: relative }
 .ch-set-item:hover .ch-set-art::after { opacity: 1 }
@@ -93,6 +93,7 @@
   font-size: 11px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .ch-set-price.plus { color: var(--m-rarity-legendary) }
 .ch-fit-tones { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 60px }

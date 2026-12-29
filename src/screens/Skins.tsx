@@ -11,6 +11,7 @@ import { SkinBody } from '../components/SkinBody'
 import { PixelField } from '../components/lobby/PixelField'
 import { hasTauri } from '../ipc/tauri'
 import {
+  deleteTexture,
   listTextures,
   mcTextures,
   msProfile,
@@ -33,7 +34,7 @@ import {
 } from '../lib/cosmeticsApi'
 import { CAPE_PRESETS, OPEN_CAPE_IDS, type CapePreset } from '../lib/capePresets'
 import { localCapeOf, setLocalCape, type LocalCape } from '../lib/localCape'
-import { applyAccountCape, applyWardrobeItem, addToWardrobe, bumpLook, gameProfile, loadAccountCapes, loadWardrobe, rememberTexture, skinTarget, uploadCape, uploadTexture, type AccountCape, type AppliedTexture, type WardrobeItem as StoredSkin } from '../lib/gameProfile'
+import { applyAccountCape, applyWardrobeItem, addToWardrobe, bumpLook, gameProfile, loadAccountCapes, loadWardrobe, rememberTexture, removeWardrobeItem, skinTarget, uploadCape, uploadTexture, type AccountCape, type AppliedTexture, type WardrobeItem as StoredSkin } from '../lib/gameProfile'
 import { syncLocalLook, toPngBase64 } from '../lib/localLook'
 import { nickSkinUrl } from '../lib/characterStage'
 import { detectSlimFromUrl, loadImg } from '../lib/skinArms'
@@ -69,6 +70,8 @@ import { starredFirst, starredIds, toggleStar } from '../state/cosmeticStars'
 import { showToast } from '../state/ui'
 import { useT } from '../i18n'
 import { EPOCH_USER_KEY, getAccount, isEpochKind, useAccounts } from '../state/accounts'
+import { SKINS_TAKE_OFF_EVENT, SKINS_UPLOAD_EVENT, useTopBar } from '../state/topbar'
+import { UNLOAD_EVENT } from '../lib/window'
 import '../styles/pixel/character.css'
 
 interface StageSkin {
@@ -84,6 +87,34 @@ const FIRST_PAGE = 24
 const PAGE = 24
 const CAPE_CELLS = 16
 const snapCapePx = (px: number) => Math.max(1, Math.round(px / CAPE_CELLS)) * CAPE_CELLS
+
+const SKIN_UNDO_MS = 7000
+const pendingSkinDeletes = new Map<string, { timer: ReturnType<typeof setTimeout>; run: () => void }>()
+let skinDeletesOnUnload = false
+function laterSkinDelete(key: string, run: () => void): () => void {
+  if (!skinDeletesOnUnload) {
+    skinDeletesOnUnload = true
+    window.addEventListener(UNLOAD_EVENT, () => {
+      for (const [k, pending] of pendingSkinDeletes) {
+        clearTimeout(pending.timer)
+        pendingSkinDeletes.delete(k)
+        pending.run()
+      }
+    })
+  }
+  const was = pendingSkinDeletes.get(key)
+  if (was) clearTimeout(was.timer)
+  const timer = setTimeout(() => {
+    pendingSkinDeletes.delete(key)
+    run()
+  }, SKIN_UNDO_MS)
+  pendingSkinDeletes.set(key, { timer, run })
+  return () => {
+    if (pendingSkinDeletes.get(key)?.timer !== timer) return
+    clearTimeout(timer)
+    pendingSkinDeletes.delete(key)
+  }
+}
 
 async function pngSha256(url: string): Promise<string> {
   const b64 = await toPngBase64(url)
@@ -261,7 +292,21 @@ export function Skins({ on }: { on: boolean }) {
   const [outfitBusy, setOutfitBusy] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
+  const pickSkinRef = useRef<() => void>(() => {})
+  const takeOffAllRef = useRef<() => void>(() => {})
   const spyQuiet = useRef(0)
+
+  useEffect(() => {
+    const up = () => pickSkinRef.current()
+    const off = () => takeOffAllRef.current()
+    window.addEventListener(SKINS_UPLOAD_EVENT, up)
+    window.addEventListener(SKINS_TAKE_OFF_EVENT, off)
+    return () => {
+      window.removeEventListener(SKINS_UPLOAD_EVENT, up)
+      window.removeEventListener(SKINS_TAKE_OFF_EVENT, off)
+      useTopBar.getState().setSkinsWorn(false)
+    }
+  }, [])
 
   useEffect(() => {
     void listTextures('skins')
@@ -903,6 +948,65 @@ export function Skins({ on }: { on: boolean }) {
       })
       .catch(() => showToast(t('Не удалось загрузить скин'), 'error'))
   }
+  pickSkinRef.current = openPicker
+
+  const resetSkinPreview = () => {
+    const current = getAccount()
+    if (!current?.nick) {
+      setPicked('')
+      setStage({ skin: nickSkinUrl('MHF_Steve'), slim: false })
+      return
+    }
+    setPicked('acc:' + current.id)
+    void loadLookSkin(current.nick, hasEpochAccount())
+      .then((look) => setStage({ skin: look.skin, slim: look.slim }))
+      .catch(() => setStage({ skin: nickSkinUrl(current.nick), slim: false }))
+  }
+
+  const removeWardrobeSkin = (item: StoredSkin) => {
+    const at = wardrobe.findIndex((entry) => entry.id === item.id)
+    if (at < 0) return
+    const wasPicked = picked === 'w:' + item.id
+    setWardrobe((now) => now.filter((entry) => entry.id !== item.id))
+    if (wasPicked) resetSkinPreview()
+    const undo = laterSkinDelete('w:' + item.id, () => {
+      void removeWardrobeItem(item.id).catch((error) => {
+        showToast(t('Скин не удалился'), 'error')
+        void loadWardrobe()
+          .then((w) => setWardrobe(w.items.filter((i) => i.kind === 'skin')))
+          .catch(() => undefined)
+        console.warn('[skins] wardrobe delete', error)
+      })
+    })
+    showToast(t('Скин «{name}» удалён', { name: item.name }), undefined, undefined, {
+      label: t('Отменить'),
+      run: () => {
+        undo()
+        setWardrobe((now) => (now.some((entry) => entry.id === item.id) ? now : [...now.slice(0, at), item, ...now.slice(at)]))
+      },
+    })
+  }
+
+  const removeMySkin = (target: TextureEntry) => {
+    const at = mySkins.findIndex((entry) => entry.file === target.file)
+    if (at < 0) return
+    const wasPicked = picked === 'my:' + target.file
+    setMySkins((now) => now.filter((entry) => entry.file !== target.file))
+    if (wasPicked) resetSkinPreview()
+    const undo = laterSkinDelete('m:' + target.file, () => {
+      if (!hasTauri()) return
+      void deleteTexture('skins', target.file)
+        .then(setMySkins)
+        .catch((error) => showToast(t('Не удалось удалить: {error}', { error: String(error) }), 'error'))
+    })
+    showToast(t('Скин «{name}» удалён', { name: target.name }), undefined, undefined, {
+      label: t('Отменить'),
+      run: () => {
+        undo()
+        setMySkins((now) => (now.some((entry) => entry.file === target.file) ? now : [...now.slice(0, at), target, ...now.slice(at)]))
+      },
+    })
+  }
 
   const toggleCosmetic = (item: WardrobeItem) => {
     if (item.slot === 'CAPE') return
@@ -913,22 +1017,20 @@ export function Skins({ on }: { on: boolean }) {
     const defaultTone = item.variants.length
       ? item.variants.find((tone) => isOwned(item, tone.name)) || defaultVariant(item.variants)
       : null
-    if (!isOwned(item, defaultTone?.name)) {
-      setFitting((now) => [
-        ...now.filter((entry) => entry.slot !== item.slot),
-        { id: item.id, slot: item.slot, variant: defaultTone?.name },
-      ])
-      showToast(t('Предпросмотр: вещь недоступна'))
-      return
-    }
     const wornEntry = worn.find((entry) => entry.id === item.id)
     if (wornEntry) {
       keepWorn(worn.filter((entry) => entry !== wornEntry))
       showToast(t('Снято'))
       return
     }
-    if (fitting.some((entry) => entry.id === item.id)) {
-      setFitting((now) => now.filter((entry) => entry.id !== item.id))
+    const locked = !isOwned(item, defaultTone?.name)
+    if (locked || fitting.some((entry) => entry.id === item.id)) {
+      if (locked && !fitting.some((entry) => entry.id === item.id)) showToast(t('Предпросмотр: вещь недоступна'))
+      setFitting((now) =>
+        now.some((entry) => entry.id === item.id)
+          ? now.filter((entry) => entry.id !== item.id)
+          : [...now.filter((entry) => entry.slot !== item.slot), { id: item.id, slot: item.slot, variant: defaultTone?.name }],
+      )
       return
     }
     if (item.variants.length > 1) {
@@ -948,7 +1050,11 @@ export function Skins({ on }: { on: boolean }) {
 
   const takeOff = (slots: string[]) => {
     const drop = new Set(slots)
-    keepWorn(worn.filter((entry) => !drop.has(entry.slot)))
+    const hadWorn = worn.some((entry) => drop.has(entry.slot))
+    if (hadWorn) {
+      keepWorn(worn.filter((entry) => !drop.has(entry.slot)))
+      showToast(t('Снято'))
+    }
     setFitting((now) => now.filter((entry) => !drop.has(entry.slot)))
   }
 
@@ -1218,6 +1324,19 @@ export function Skins({ on }: { on: boolean }) {
     : null
   const activeCapeHash = activeCapeUrl?.match(/\/cape\/([a-f0-9]{64})\.png/)?.[1] || ''
 
+  takeOffAllRef.current = () => {
+    if (activeCapeUrl && acc) {
+      if (acc.kind === 'microsoft') void applyMsCape(null)
+      else if (isEpochKind(acc.kind)) void applyEpochCape(null)
+    }
+    const slots = [...new Set([...worn, ...fitting].map((entry) => entry.slot))]
+    if (slots.length) takeOff(slots)
+  }
+  const canTakeOff = worn.length > 0 || fitting.length > 0 || !!activeCapeUrl
+  useEffect(() => {
+    useTopBar.getState().setSkinsWorn(canTakeOff)
+  }, [canTakeOff])
+
   const capePanel = (
     <FeedSection id="ch-feed-cape" title={t('Плащи')} height={260}>
       {() => {
@@ -1481,6 +1600,7 @@ export function Skins({ on }: { on: boolean }) {
                 note={skin.slim ? t('Тонкие руки') : t('Классические руки')}
                 on={picked === 'my:' + skin.file}
                 onClick={() => chooseMy(skin)}
+                onRemove={() => removeMySkin(skin)}
               />
             ))}
 
@@ -1492,6 +1612,7 @@ export function Skins({ on }: { on: boolean }) {
                 note={skin.model === 'slim' ? t('Тонкие руки') : t('Классические руки')}
                 on={picked === 'w:' + skin.id}
                 onClick={() => chooseWardrobe(skin)}
+                onRemove={() => removeWardrobeSkin(skin)}
               />
             ))}
 
@@ -1535,15 +1656,6 @@ export function Skins({ on }: { on: boolean }) {
               <span className="skin-loader" aria-label={t('Загружаем модель')}></span>
             </div>
           )}
-          {fittingItems.length ? (
-            <span className="ch-trying" onPointerDown={(event) => event.stopPropagation()}>
-              <b>{t('Примерка')}</b>
-              <button className="btn sm ghost" onClick={() => setFitting([])}>
-                <Icon id="i-x" />
-                {t('Сбросить')}
-              </button>
-            </span>
-          ) : null}
           <FittingBar
             pieces={fittingItems.map(
               ({ worn: entry, item }): FitPiece => ({
@@ -1551,17 +1663,22 @@ export function Skins({ on }: { on: boolean }) {
                 name: item.name,
                 slot: item.slot,
                 art: <CosmeticArt item={item} variant={entry.variant} />,
+                note: isOwned(item, entry.variant) ? undefined : t('Недоступно'),
                 tone: entry.variant,
                 tones: item.variants.length
                   ? item.variants.map((tone) => ({ name: tone.name, color: tone.color, title: tone.title }))
                   : undefined,
               }),
             )}
+            canWear={fittingItems.some(({ worn: entry, item }) => isOwned(item, entry.variant))}
             onPick={(id) => {
               const item = fittingItems.find((entry) => entry.item.id === id)?.item
               if (!item) return
               const sec = sections.find((entry) => entry.chips.some((chip) => chip.slots.includes(item.slot)))
-              if (sec) pickSection(sec.key)
+              if (!sec) return
+              const chip = sec.chips.find((entry) => entry.slots.includes(item.slot))
+              if (chip) setChipBy((now) => ({ ...now, ['feed:' + sec.key]: chip.key }))
+              pickSection(sec.key)
             }}
             onRemove={(id) => setFitting((now) => now.filter((entry) => entry.id !== id))}
             onTone={toneOf}
@@ -1625,7 +1742,9 @@ export function Skins({ on }: { on: boolean }) {
             ) : (
               feedBlocks.map((block) => {
                 const count = shownIn('feed:' + block.key)
-                const off = block.slots.some((slot) => worn.some((entry) => entry.slot === slot))
+                const off = block.slots.some(
+                  (slot) => worn.some((entry) => entry.slot === slot) || fitting.some((entry) => entry.slot === slot),
+                )
                 return (
                   <FeedSection
                     key={block.key}

@@ -6,17 +6,15 @@ export function UpdateBanner() {
   const t = useT()
   const version = useUpdate((s) => s.version)
   const staged = useUpdate((s) => s.staged)
+  const downloading = useUpdate((s) => s.downloading)
   const busy = useUpdate((s) => s.busy)
   const failed = useUpdate((s) => s.failed)
-  if (!version) return null
+  if (!version || downloading || busy) return null
+  if (!staged && !failed) return null
 
-  
-  
   const label = failed
     ? t('Обновление {version}', { version })
-    : staged
-      ? t('Обновление {version} встанет при выходе', { version })
-      : t('Качаем обновление {version}', { version })
+    : t('Обновление {version} встанет при выходе', { version })
 
   return (
     <div className="upd-banner" role="status">

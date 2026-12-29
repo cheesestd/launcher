@@ -12,6 +12,7 @@ let pluginFindsVersion: string | null = '2.0.302'
 let pluginHangs = false
 let pluginFailsTimes = 0
 let critical = false
+let downloadImpl: ((cb: (event: { event: string; data: Record<string, number> }) => void) => Promise<void>) | null = null
 const reported: unknown[] = []
 const toasts: Array<[string, string | undefined]> = []
 const pluginCheckOptions: Array<{ timeout?: number } | undefined> = []
@@ -32,7 +33,10 @@ mock.module('@tauri-apps/plugin-updater', () => ({
       version: pluginFindsVersion,
       body: '',
       rawJson: critical ? { critical: true } : {},
-      download: async () => void calls.download++,
+      download: async (cb?: (event: { event: string; data: Record<string, number> }) => void) => {
+        calls.download++
+        if (downloadImpl) await downloadImpl(cb ?? (() => {}))
+      },
       install: async () => void calls.install++,
     }
   },
@@ -57,7 +61,7 @@ const settle = () => new Promise((r) => realTimeout(r, 30))
 
 beforeEach(() => {
   U.__resetUpdaterForTests()
-  useUpdate.setState({ version: null, staged: false, busy: false, manual: false, failed: false, bootPhase: 'idle', bootPct: 0 })
+  useUpdate.setState({ version: null, staged: false, downloading: false, pct: 0, busy: false, manual: false, failed: false, bootPhase: 'idle', bootPct: 0 })
   calls.check = 0
   calls.download = 0
   calls.install = 0
@@ -67,6 +71,7 @@ beforeEach(() => {
   pluginHangs = false
   pluginFailsTimes = 0
   critical = false
+  downloadImpl = null
   reported.length = 0
   toasts.length = 0
   pluginCheckOptions.length = 0
@@ -81,6 +86,25 @@ describe('обновление лаунчера через Tauri updater', () =>
     expect(U.updateReady()).toBe(true)
     expect(U.pendingUpdate()?.version).toBe('2.0.302')
     expect(useUpdate.getState().staged).toBe(true)
+  })
+
+  test('во время скачивания обновления прогресс идёт на кнопку', async () => {
+    let finish: () => void = () => {}
+    downloadImpl = (cb) =>
+      new Promise<void>((resolve) => {
+        cb({ event: 'Started', data: { contentLength: 200 } })
+        cb({ event: 'Progress', data: { chunkLength: 50 } })
+        finish = resolve
+      })
+    const pending = U.autoUpdate()
+    await settle()
+    expect(useUpdate.getState().downloading).toBe(true)
+    expect(useUpdate.getState().pct).toBe(25)
+    finish()
+    await pending
+    expect(useUpdate.getState().downloading).toBe(false)
+    expect(useUpdate.getState().staged).toBe(true)
+    expect(useUpdate.getState().pct).toBe(100)
   })
 
   test('критичное обновление ставится сразу при запуске', async () => {

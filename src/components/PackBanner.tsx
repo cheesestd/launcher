@@ -6,7 +6,6 @@ import { useT } from '../i18n'
 export function PackBanner() {
   const t = useT()
   const phase = usePackInstall((s) => s.phase)
-  const pct = usePackInstall((s) => s.pct)
   const msg = usePackInstall((s) => s.msg)
   const error = usePackInstall((s) => s.error)
   const status = usePackInstall((s) => s.status)
@@ -16,11 +15,8 @@ export function PackBanner() {
   const repair = usePackInstall((s) => s.repair)
   const reinstall = usePackInstall((s) => s.reinstall)
   const removeOldAndUpdate = usePackInstall((s) => s.removeOldAndUpdate)
-  const pause = usePackInstall((s) => s.pause)
-  const resume = usePackInstall((s) => s.resume)
-  const cancel = usePackInstall((s) => s.cancel)
 
-  if (phase === 'idle' || phase === 'checking') return null
+  if (phase === 'idle' || phase === 'checking' || phase === 'downloading' || phase === 'paused') return null
 
   const legacy = !!status?.legacy
   const legacyReady = phase === 'ready' && legacy
@@ -35,9 +31,7 @@ export function PackBanner() {
             ? t('Вышла новая сборка {version}', { version: status?.version ?? '' })
             : t('Старая сборка ещё установлена')
           : t('Вышло обновление сборки версия {version}', { version: status?.version ?? '' })
-        : phase === 'paused'
-          ? t('Загрузка сборки на паузе · {pct}%', { pct: Math.round(pct) })
-          : msg || t('Обновляем сборку…')
+        : msg || t('Сборка обновлена')
 
   const retry = () => {
     if (action === 'reinstall') void reinstall()
@@ -59,34 +53,8 @@ export function PackBanner() {
 
   return (
     <div className="upd-banner" role="status">
-      <Icon id={phase === 'error' ? 'i-alert' : 'i-download'} />
+      <Icon id={phase === 'error' ? 'i-alert' : phase === 'done' ? 'i-check' : 'i-download'} />
       <span className="upd-banner-txt">{label}</span>
-      {phase === 'downloading' || phase === 'paused' || phase === 'done' ? (
-        <span className="upd-banner-bar" aria-hidden="true">
-          <i style={{ width: Math.max(0, Math.min(100, Math.round(pct))) + '%' }} />
-        </span>
-      ) : null}
-      {phase === 'downloading' ? (
-        <>
-          <span className="upd-banner-pct">{Math.round(pct)}%</span>
-          <button className="btn sm ghost" onClick={() => void pause()}>
-            {t('Пауза')}
-          </button>
-          <button className="btn sm ghost" onClick={() => void cancel()}>
-            {t('Отмена')}
-          </button>
-        </>
-      ) : null}
-      {phase === 'paused' ? (
-        <>
-          <button className="btn sm primary" onClick={() => void resume()}>
-            {t('Продолжить')}
-          </button>
-          <button className="btn sm ghost" onClick={() => void cancel()}>
-            {t('Отмена')}
-          </button>
-        </>
-      ) : null}
       {phase === 'ready' ? (
         legacyReady ? (
           <button className="btn sm primary" onClick={() => void confirmLegacy()}>

@@ -197,7 +197,7 @@ export function BuildPage({ open, profile, onClose }: { open: boolean; profile: 
     <div className="modal-bg instance-page inst-page open vis" role="dialog" aria-modal="true">
       <div className="instance-shell">
         <div className="inst-head">
-          <button className="btn sm ghost inst-lobby" onClick={onClose}>
+          <button className="tb-back inst-lobby" onClick={onClose}>
             <Icon id="i-chev-l" /> {t('В лобби')}
           </button>
           <div className="inst-hero">

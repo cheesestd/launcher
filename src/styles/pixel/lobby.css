@@ -278,12 +278,46 @@
 
 
 .lobby-row #playBtn.loading { background: var(--m-surface-2); color: var(--m-fg); font-size: 24px; font-weight: 800; }
-.lobby-row #playBtn.loading #playLbl { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
-.lobby-row #playBtn .play-stage { font-size: 12px; font-weight: 600; color: var(--m-fg-muted); white-space: nowrap; }
+.lobby-row #playBtn[aria-disabled="true"] { pointer-events: none; transform: none; filter: none; }
+.lobby-row #playBtn.loading .lbl { width: 100%; min-width: 0; }
+.lobby-row #playBtn.loading #playLbl { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; min-width: 0; }
+.lobby-row #playBtn.has-cancel #playLbl { padding-right: 20px; }
+.lobby-row #playBtn .play-stage {
+  display: block;
+  align-self: stretch;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--m-fg-muted);
+}
 .lobby-row #playBtn.loading .fill { background: var(--m-accent); opacity: 0.35; }
 .lobby-row #playBtn .lbl { position: relative; z-index: 1; }
-.lobby-row #playBtn .play-pct { display: inline-flex; align-items: center; gap: 10px; line-height: 1; }
+.lobby-row #playBtn .play-pct {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .lobby-row #playBtn .play-pct .spin { width: 16px; height: 16px; flex: none; }
+.lobby-row #playBtn .play-num { flex: none; }
+.lobby-row #playBtn .play-count {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--m-fg-muted);
+}
 
 
 
@@ -640,7 +674,9 @@
 @media (max-width: 1100px) {
   :root .lobby-row .lobby-mode { flex-basis: 400px; width: 400px; }
   :root .lobby-row #playBtn { flex-basis: 230px; width: 230px; min-width: 230px; font-size: 28px; }
-  :root .lobby-row #playBtn.stop { font-size: 20px; }
+  :root .lobby-row #playBtn.stop,
+  :root .lobby-row #playBtn.loading { font-size: 20px; }
+  :root .lobby-row #playBtn.loading .play-stage { font-size: 11px; }
   :root .lobby-row .lobby-mode-card { grid-template-columns: 160px minmax(0, 1fr); }
   :root .lobby-row .lobby-mode-card .lobby-mode-art { width: 160px; height: 76px; }
   :root .lobby-row .lobby-mode-card .lobby-mode-body b { font-size: 20px; }

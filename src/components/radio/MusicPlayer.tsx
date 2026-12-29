@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Icon } from '../Icon'
 import { Slider } from '../Slider'
 import { Row, Toggle, searchWords, useMatch } from '../SetKit'
@@ -70,6 +70,15 @@ export function MusicPlayer() {
   const cur = on ? tracks[index] : undefined
   const live = cur?.link ? now : null
   const single = tracks.length < 2 && !cur?.link
+  useEffect(() => {
+    const refresh = () => {
+      const state = useMusic.getState()
+      if (state.loaded) void state.refreshOwn()
+    }
+    refresh()
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [])
   const submitLink = () => {
     if (url.trim() && addLink(url)) setUrl('')
   }
@@ -113,12 +122,12 @@ export function MusicPlayer() {
             : t('mp3, ogg, wav, m4a или flac до 100 МБ — будут играть по кругу')
         }
         keys="музыка треки файлы плеер"
-        entries={own.map((t) => ({
-          key: t.src,
-          title: t.title,
-          playing: cur?.src === t.src,
-          onPlay: () => play(tracks.indexOf(t)),
-          onRemove: () => void removeOwn(t.file || ''),
+        entries={own.map((track) => ({
+          key: track.src,
+          title: track.title,
+          playing: cur?.src === track.src,
+          onPlay: () => play(tracks.findIndex((entry) => entry.src === track.src)),
+          onRemove: () => void removeOwn(track.file || ''),
         }))}
       >
         <button className="btn sm primary" data-track="music_add" onClick={() => void addOwn()}>

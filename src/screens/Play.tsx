@@ -16,6 +16,7 @@ import { hasTauri } from '../ipc/tauri'
 import { useProfiles } from '../state/profiles'
 import { BuildPage } from '../modals/BuildPage'
 import { usePackInstall } from '../state/packInstall'
+import { useUpdate } from '../state/update'
 
 import { useWallpaper } from '../state/wallpaper'
 import { showToast, useUi } from '../state/ui'
@@ -56,6 +57,14 @@ function LobbyBackdrop({ on }: { on: boolean }) {
 export function Play({ on }: { on: boolean }) {
   const [buildOpen, setBuildOpen] = useState(false)
   const packStatus = usePackInstall((s) => s.status)
+  const packPhase = usePackInstall((s) => s.phase)
+  const packPct = usePackInstall((s) => s.pct)
+  const packMsg = usePackInstall((s) => s.msg)
+  const updateVersion = useUpdate((s) => s.version)
+  const updateDownloading = useUpdate((s) => s.downloading)
+  const updatePct = useUpdate((s) => s.pct)
+  const updateBusy = useUpdate((s) => s.busy)
+  const updateStaged = useUpdate((s) => s.staged)
   const t = useT()
   const profiles = useProfiles((s) => s.profiles)
   const wp = useWallpaper()
@@ -127,7 +136,29 @@ export function Play({ on }: { on: boolean }) {
   const warmTarget = on && sel ? sel.name : null
   useEffect(() => scheduleLaunchWarm(warmTarget, launchInProgress), [warmTarget])
   const cardKind = sel ? 'build' : null
-  const btn = playButtonState({ modeKind: sel ? 'build' : null, selected: sel ? sel.name : null, running, prelaunch })
+  const packProgress =
+    packPhase === 'downloading' || packPhase === 'paused'
+      ? {
+          stage: packPhase === 'paused' ? t('Загрузка на паузе') : packMsg || t('Обновляем сборку…'),
+          pct: packPct,
+        }
+      : null
+  const updateProgress =
+    updateVersion && !updateStaged && updateDownloading
+      ? { stage: t('Качаем обновление {version}', { version: updateVersion }), pct: updatePct }
+      : updateVersion && updateBusy
+        ? { stage: t('Ставим обновление {version}…', { version: updateVersion }), pct: updateStaged ? 100 : updatePct }
+        : null
+  const btn = playButtonState({
+    modeKind: sel ? 'build' : null,
+    selected: sel ? sel.name : null,
+    running,
+    prelaunch,
+    pack: packProgress,
+    update: updateProgress,
+  })
+  const btnBusy = btn.kind === 'installing' || btn.kind === 'updating'
+  const btnCancel = btn.kind === 'installing' || (btn.kind === 'updating' && btn.source === 'pack')
   const modeId = sel?.name
 
   const modeMeta = sel ? <>{LOADER_NAME(sel) + ' · ' + sel.version}</> : null
@@ -221,7 +252,7 @@ export function Play({ on }: { on: boolean }) {
             </button>
           ) : (
             <button
-              className={'btn lg primary' + (btn.kind === 'installing' ? ' loading' : '')}
+              className={'btn lg primary' + (btnBusy ? ' loading' : '') + (btnCancel ? ' has-cancel' : '')}
               id="playBtn"
               data-track="play"
               data-src="lobby_play"
@@ -229,6 +260,8 @@ export function Play({ on }: { on: boolean }) {
               data-id={modeId}
               data-private={mode?.kind === 'build' ? '' : undefined}
               data-nosound
+              title={btnBusy ? tx(btn.stage) : undefined}
+              aria-disabled={btn.kind === 'updating' ? true : undefined}
               onClick={() => {
                 
                 
@@ -236,6 +269,7 @@ export function Play({ on }: { on: boolean }) {
                   cancelPrelaunch()
                   return
                 }
+                if (btn.kind === 'updating') return
                 if (!mode || !sel) {
                   showToast(t('Сборка не выбрана'), 'error')
                   return
@@ -244,16 +278,17 @@ export function Play({ on }: { on: boolean }) {
                 else startPrelaunch(sel.name)
               }}
             >
-              <span className="fill" style={btn.kind === 'installing' ? { width: btn.pct + '%' } : undefined}></span>
+              <span className="fill" style={btnBusy ? { width: btn.pct + '%' } : undefined}></span>
               <span className="lbl">
-                {btn.kind === 'installing' ? null : <Icon id="i-play" />}
+                {btnBusy ? null : <Icon id="i-play" />}
                 <span id="playLbl">
-                  {btn.kind === 'installing' ? (
+                  {btnBusy ? (
                     <>
                       <span className="play-stage">{tx(btn.stage)}</span>
                       <span className="play-pct">
                         <span className="spin" aria-hidden="true"></span>
-                        {btn.pct + '%' + (btn.count ? ' · ' + btn.count : '')}
+                        <span className="play-num">{btn.pct + '%'}</span>
+                        {btn.count ? <span className="play-count">{btn.count}</span> : null}
                       </span>
                     </>
                   ) : (
@@ -264,8 +299,13 @@ export function Play({ on }: { on: boolean }) {
             </button>
           )}
           </div>
-          {btn.kind === 'installing' ? (
-            <button className="play-cancel" aria-label={t('Отменить запуск')} data-track="cancel_launch" onClick={cancelPrelaunch}>
+          {btnCancel ? (
+            <button
+              className="play-cancel"
+              aria-label={t(btn.kind === 'installing' ? 'Отменить запуск' : 'Отменить установку')}
+              data-track={btn.kind === 'installing' ? 'cancel_launch' : 'cancel_pack_update'}
+              onClick={() => (btn.kind === 'installing' ? cancelPrelaunch() : void usePackInstall.getState().cancel())}
+            >
               <Icon id="i-x" />
             </button>
           ) : null}

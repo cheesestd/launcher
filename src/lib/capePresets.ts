@@ -6,14 +6,6 @@ export interface CapePreset {
   texture?: string
 }
 
-/** Capes opened for every account right now. */
-export const OPEN_CAPE_IDS = new Set([
-  'mojang-snow-golem',
-  'mojang-aurora',
-  'mojang-mojang-office',
-  'mojang-purple-heart',
-])
-
 export const CAPE_PRESETS: CapePreset[] = [
   { id: 'founder', name: 'Основатель', url: '/capes/founder.png' },
   { id: 'bughunter', name: 'Охотник', url: '/capes/bughunter.png' },
@@ -75,3 +67,8 @@ export const CAPE_PRESETS: CapePreset[] = [
   { id: 'mojang-birthday', name: 'Birthday', url: '/capes/mojang-birthday.png', texture: '2056f2eebd759cce93460907186ef44e9192954ae12b227d817eb4b55627a7fc' },
   { id: 'mojang-test', name: 'Test', url: '/capes/mojang-test.png', texture: '7a93b1867eb599f2b76e6e1c30a0ddb530e6f4c7bce6515d1ba72b206df30e39' },
 ]
+
+/** Capes opened for every account right now: every Mojang cape, not the custom Epoch ones. */
+export const OPEN_CAPE_IDS = new Set(
+  CAPE_PRESETS.filter((preset) => preset.id.startsWith('mojang-')).map((preset) => preset.id),
+)

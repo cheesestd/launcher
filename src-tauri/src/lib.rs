@@ -2727,8 +2727,13 @@ fn set_webview_low_memory(_on: bool) {}
 fn set_game_telemetry(_on: bool) {}
 
 #[tauri::command]
-fn music_tracks() -> Vec<music::MusicTrack> {
-    music::music_tracks()
+fn music_tracks(app: AppHandle) -> Vec<music::MusicTrack> {
+    let tracks = music::music_tracks();
+    let scope = app.asset_protocol_scope();
+    for track in &tracks {
+        let _ = scope.allow_file(Path::new(&track.path));
+    }
+    tracks
 }
 
 #[tauri::command]
@@ -3689,6 +3694,11 @@ pub fn run() {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.set_icon(icon.clone());
             }
+            // The webview plays the player's own tracks through the asset protocol.
+            // Only the music folder is opened to it; secrets and the game folder stay out.
+            let music_dir = data_dir().join("music");
+            let _ = fs::create_dir_all(&music_dir);
+            let _ = app.asset_protocol_scope().allow_directory(&music_dir, true);
             #[cfg(debug_assertions)]
             app_icon::apply_from_env(app.handle());
 

@@ -13,7 +13,7 @@ const FeedbackModal = lazy(() => import('./Feedback').then((m) => ({ default: m.
 import { playSound, setSoundMode, soundMode, soundVolume } from '../lib/sound'
 import { writePref } from '../lib/prefs'
 import { Slider } from './Slider'
-import { useTopBar } from '../state/topbar'
+import { SKINS_TAKE_OFF_EVENT, SKINS_UPLOAD_EVENT, useTopBar } from '../state/topbar'
 import { useUi } from '../state/ui'
 import type { ScreenId } from '../state/ui'
 import { preloadScreen } from '../screens/registry'
@@ -96,6 +96,7 @@ export function Sidebar({ onNav }: { onNav: (s: ScreenId) => void }) {
   const t = useT()
   const screen = useUi((s) => s.screen)
   const topBack = useTopBar((s) => s.back)
+  const skinsWorn = useTopBar((s) => s.skinsWorn)
   useAccounts()
   const acc = getAccount()
   const gameName = useGameNick((s) => s.name)
@@ -203,6 +204,26 @@ export function Sidebar({ onNav }: { onNav: (s: ScreenId) => void }) {
       {}
       <div className="tb-right">
         {}
+        {screen === 'skins' ? (
+          <span className="ph-bar">
+            <button
+              className="btn md secondary"
+              data-track="skin_take_off_all"
+              disabled={!skinsWorn}
+              onClick={() => window.dispatchEvent(new Event(SKINS_TAKE_OFF_EVENT))}
+            >
+              <Icon id="i-x" /> {t('Снять всё')}
+            </button>
+            <button
+              className="btn md primary"
+              data-sound="open"
+              data-track="skin_upload"
+              onClick={() => window.dispatchEvent(new Event(SKINS_UPLOAD_EVENT))}
+            >
+              <Icon id="i-upload" /> {t('Загрузить скин')}
+            </button>
+          </span>
+        ) : null}
         <span className="tb-slot" id="tbSlot" />
       </div>
     </header>

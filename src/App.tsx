@@ -134,6 +134,7 @@ export function App() {
   
   const logged = useUi((s) => s.logged)
   const screen = useUi((s) => s.screen)
+  const prelaunchOpen = useUi((s) => s.prelaunch.open)
   const navPending = useUi((s) => s.navPending)
   const setScreen = useUi((s) => s.setScreen)
   
@@ -448,10 +449,12 @@ export function App() {
       <Welcome />
       <div className="window" id="win">
         <Titlebar />
-        <div className="upd-stack">
-          <UpdateBanner />
-          <PackBanner />
-        </div>
+        {prelaunchOpen ? null : (
+          <div className="upd-stack">
+            <UpdateBanner />
+            <PackBanner />
+          </div>
+        )}
 
         <Login on={!logged} />
 

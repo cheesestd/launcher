@@ -142,10 +142,47 @@ const FADE_MS = 900
 const FADE_QUICK_MS = 180
 const FADE_STEP_MS = 40
 
+let playbackId = 0
+
+const blobSrc = new Map<string, string>()
+const blobTried = new Set<string>()
+
+const absoluteSrc = (src: string) => new URL(src, location.href).href
+const playableSrc = (src: string) => blobSrc.get(absoluteSrc(src)) ?? src
+const isUnsupportedSource = (e: unknown) => e instanceof DOMException && e.name === 'NotSupportedError'
+
+function retryAsBlob(href: string): boolean {
+  if (!href || href.startsWith('blob:') || blobTried.has(href)) return false
+  blobTried.add(href)
+  fetch(href)
+    .then((response) => {
+      if (!response.ok) throw new Error('HTTP ' + response.status)
+      return response.blob()
+    })
+    .then((blob) => {
+      blobSrc.set(href, URL.createObjectURL(blob))
+      apply(FADE_MS)
+    })
+    .catch((e: unknown) => {
+      console.warn('[music] track did not load', e)
+      useMusic.setState({ playing: false })
+      showToast(t('Не удалось включить трек'), 'error')
+    })
+  return true
+}
+
 const getAudio = () => {
   if (!audio) {
     audio = new Audio()
     audio.addEventListener('ended', () => useMusic.getState().next())
+    audio.addEventListener('error', () => {
+      const s = useMusic.getState()
+      const cur = s.tracks[s.index]
+      if (!audio || !cur || !s.playing) return
+      if (retryAsBlob(audio.src)) return
+      useMusic.setState({ playing: false })
+      showToast(t('Не удалось включить трек'), 'error')
+    })
   }
   return audio
 }
@@ -233,6 +270,7 @@ function apply(fadeMs = 0) {
   const a = getAudio()
   const cur = s.tracks[s.index]
   const vol = s.muted ? 0 : clamp01(s.level / 100)
+  const id = ++playbackId
   if (!cur) {
     clearFade()
     a.pause()
@@ -245,15 +283,16 @@ function apply(fadeMs = 0) {
   }
   dropEmbed()
   const want = s.playing && !s.muted && s.level > 0
-  
-  const playSrc = cur.media ? mediaUrl(cur.media) : cur.src
+
+  const rawSrc = cur.media ? mediaUrl(cur.media) : cur.src
+  const playSrc = rawSrc ? playableSrc(rawSrc) : rawSrc
   if (!playSrc) {
     clearFade()
     if (!a.paused) a.pause()
     waitForTrack(cur, want)
     return
   }
-  const changed = a.src !== new URL(playSrc, location.href).href
+  const changed = a.src !== absoluteSrc(playSrc)
   if (changed) {
     clearFade()
     a.src = playSrc
@@ -280,10 +319,15 @@ function apply(fadeMs = 0) {
   clearFade()
   a.volume = fadeMs > 0 ? 0 : vol
   a.play()
-    .then(() => fadeTo(vol, fadeMs))
-    .catch(() => {
+    .then(() => {
+      if (id === playbackId) fadeTo(vol, fadeMs)
+    })
+    .catch((e: unknown) => {
+      if (id !== playbackId) return
       a.volume = vol
+      if (isUnsupportedSource(e) && retryAsBlob(a.src)) return
       useMusic.setState({ playing: false })
+      if (isUnsupportedSource(e) || a.error) showToast(t('Не удалось включить трек'), 'error')
     })
 }
 
@@ -571,6 +615,7 @@ export function setMusicAutostart(on: boolean) {
 }
 
 export function stopMusicNow() {
+  playbackId++
   autoPaused = false
   clearFade()
   embedPause()

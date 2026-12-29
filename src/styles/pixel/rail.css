@@ -230,6 +230,7 @@
 .topbar .btn.md.tb-tab { height: 50px; padding: 0 30px; gap: 10px; font-size: 18px; font-weight: 800; }
 .topbar .tb-tab .px-icon { image-rendering: pixelated; }
 
+.ph-bar { display: inline-flex; align-items: center; gap: 8px; }
 .ph-bar-imp { display: flex; }
 .ph-bar-imp .btn { padding: 0 12px; font-size: 13px; opacity: 0.9; }
 

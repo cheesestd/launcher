@@ -18,6 +18,7 @@ export interface FitPiece {
 export function FittingBar({
   pieces,
   busy,
+  canWear = true,
   onPick,
   onRemove,
   onTone,
@@ -26,6 +27,7 @@ export function FittingBar({
 }: {
   pieces: FitPiece[]
   busy?: boolean
+  canWear?: boolean
   onPick?: (id: string) => void
   onRemove: (id: string) => void
   onTone: (id: string, tone: string) => void
@@ -80,11 +82,13 @@ export function FittingBar({
           </div>
         ))}
       </div>
-      <div className="ch-fit-buy">
-        <button className="btn md primary" disabled={busy} data-track="fitting_wear" onClick={onWear}>
-          {t('Надеть')}
-        </button>
-      </div>
+      {canWear ? (
+        <div className="ch-fit-buy">
+          <button className="btn md primary" disabled={busy} data-track="fitting_wear" onClick={onWear}>
+            {t('Надеть')}
+          </button>
+        </div>
+      ) : null}
     </div>
   )
 }

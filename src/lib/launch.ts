@@ -2,7 +2,7 @@
 
 import { hasTauri } from '../ipc/tauri'
 import { cancelLaunch, launchGame, launchProfile, loadProfileSettings, quickPlay, raiseRunning, runningGames, setTrayLastBuild, discordPresence as ipcDiscordPresence, openAntivirusSettings, openGameFolder } from '../ipc/commands'
-import { listenLaunchProgress } from '../ipc/events'
+import { listenLaunchProgress, type LaunchProgress } from '../ipc/events'
 import type { UnlistenFn } from '../ipc/tauri'
 import type { LaunchAuth } from '../ipc/commands'
 import { hasEpochAccount } from './api'
@@ -10,6 +10,7 @@ import { effectiveNick, getAccount, isEpochKind, launchAuthKind, epochGameNick }
 import { ensureMsAuth, startMsLogin } from '../state/msLogin'
 import { uiChoice, uiConfirm } from '../state/confirm'
 import { useProfiles } from '../state/profiles'
+import { usePackInstall } from '../state/packInstall'
 import { showToast, useUi } from '../state/ui'
 import { stopRunningGame, syncRunningGame, useGame } from '../state/game'
 import { applyLaunchWindowMode } from './window'
@@ -36,7 +37,10 @@ export { PL_STAGES, REPAIR_STAGES } from './launchView'
 const STAGE_IDX: Record<string, number> = { files: 0, assets: 2, java: 1, launch: 3, mod: 0, content: 3, pack: 0 }
 
 
-const stageLabel = (stage: string | undefined): string | null => (stage === 'pack' ? t('Ключ запуска сборки') : null)
+const stageLabel = (stage: string | undefined): string | null => (stage === 'pack' ? t('Загрузка сборки') : null)
+
+const launchPct = (p: LaunchProgress): number =>
+  p.stage === 'pack' && typeof p.packPct === 'number' ? p.packPct : p.pct
 
 let session: { profile: string; server: string | null; serverName: string | null } | null = null
 let sessionAt = 0
@@ -353,6 +357,7 @@ function doJoin(profile: string, world: string | null, server: string | null, se
       }
       useGame.getState().addRunning(profile)
       rememberTrayBuild(profile)
+      void usePackInstall.getState().check()
       awaitGameWindow(profile, false)
       rememberPlay(profile, world, server, serverName)
       return res
@@ -538,7 +543,7 @@ function doLaunch(name: string, server?: string) {
   let lastStage = 'prepare'
   listenLaunchProgress((p) => {
     if (p.stage) lastStage = String(p.stage).slice(0, 24)
-    setPrelaunch({ stage: STAGE_IDX[p.stage] ?? 0, pct: p.pct, msg: p.msg, ...(p.stage ? { label: stageLabel(p.stage) } : {}) })
+    setPrelaunch({ stage: STAGE_IDX[p.stage] ?? 0, pct: launchPct(p), msg: p.msg, ...(p.stage ? { label: stageLabel(p.stage) } : {}) })
   }).then((u) => {
     if (!u) return
     if (finished) u()
@@ -612,6 +617,7 @@ function doLaunch(name: string, server?: string) {
       }
       void packInfo().then((pack) => trackTimed('game_launch', launchStartedAt, { ...launchInfo, ...pack }))
       useGame.getState().addRunning(prof || 'default')
+      void usePackInstall.getState().check()
       if (prof) rememberTrayBuild(prof)
       if (server) rememberPlay(prof || 'default', null, server, null)
       window.dispatchEvent(new Event('epoch-game-started'))
@@ -710,7 +716,7 @@ export async function withLaunchPrep<T>(sub: string, work: (wanted: () => boolea
   }
   
   listenLaunchProgress((p) => {
-    if (wanted()) setPrelaunch({ stage: STAGE_IDX[p.stage] ?? 0, pct: p.pct, msg: p.msg, ...(p.stage ? { label: stageLabel(p.stage) } : {}) })
+    if (wanted()) setPrelaunch({ stage: STAGE_IDX[p.stage] ?? 0, pct: launchPct(p), msg: p.msg, ...(p.stage ? { label: stageLabel(p.stage) } : {}) })
   }).then((u) => {
     if (!u) return
     if (finished) u()

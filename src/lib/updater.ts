@@ -113,7 +113,7 @@ function remember(upd: Update) {
   current = upd
   downloading = null
   downloaded = false
-  useUpdate.getState().set({ version: upd.version, staged: false, manual: false, failed: false })
+  useUpdate.getState().set({ version: upd.version, staged: false, downloading: false, pct: 0, manual: false, failed: false })
   pending = { version: upd.version, notes: upd.body || '', install: async () => applyUpdate() }
 }
 
@@ -122,11 +122,25 @@ function ensureDownloaded(): Promise<Update> {
   const upd = current
   if (downloaded) return Promise.resolve(upd)
   if (!downloading) {
+    let total = 0
+    let got = 0
+    useUpdate.getState().set({ downloading: true, failed: false, pct: 0 })
     downloading = upd
-      .download(() => {})
+      .download((event) => {
+        if (event.event === 'Started') total = event.data.contentLength || 0
+        else if (event.event === 'Progress') {
+          got += event.data.chunkLength || 0
+          if (total) useUpdate.getState().set({ pct: Math.min(99, Math.round((got / total) * 100)) })
+        }
+      })
       .then(() => {
         downloaded = true
-        useUpdate.getState().set({ staged: true, failed: false })
+        useUpdate.getState().set({ staged: true, failed: false, downloading: false, pct: 100 })
+      })
+      .catch((e) => {
+        downloading = null
+        useUpdate.getState().set({ downloading: false, failed: true, pct: 0 })
+        throw e
       })
   }
   return downloading.then(() => upd)
