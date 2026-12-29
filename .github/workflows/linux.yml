@@ -183,7 +183,8 @@ jobs:
           done
           out="$RUNNER_TEMP/unpacked-check"
           rm -rf "$out" && mkdir -p "$out"
-          (cd "$out" && env -u APPIMAGE_EXTRACT_AND_RUN "$OUT/Epoch.Launcher_${VERSION}_${ARCH}.AppImage" --appimage-extract > /dev/null)
+          appimage_path=$(realpath "$OUT/Epoch.Launcher_${VERSION}_${ARCH}.AppImage")
+          (cd "$out" && env -u APPIMAGE_EXTRACT_AND_RUN "$appimage_path" --appimage-extract > /dev/null)
           check_binary "$out/squashfs-root/usr/bin/epoch-launcher" "AppImage" ""
           rm -rf "$out"
 
