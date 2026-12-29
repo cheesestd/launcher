@@ -222,16 +222,27 @@ jobs:
           path: dist-linux/*
           if-no-files-found: error
 
+  attach:
+    name: Attach Linux assets to release
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Linux artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: epoch-launcher-linux-*
+          path: assets
+          merge-multiple: true
+
       - name: Upload Linux artifacts to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ inputs.tag }}
         run: |
           set -eu
-          VERSION=$(node -e "console.log(JSON.parse(require('fs').readFileSync('src-tauri/tauri.conf.json', 'utf8')).version)")
-          image="dist-linux/Epoch.Launcher_${VERSION}_${ARCH}.AppImage"
-          if [ ! -s "$image.sig" ]; then
-            echo "::notice::No updater signature for $TAG: Linux assets were not attached to the release"
+          if ! find assets -name '*.AppImage.sig' -size +0c | grep -q .; then
+            echo "::notice::No updater signatures: Linux assets were not attached to $TAG"
             exit 0
           fi
-          gh release upload "$TAG" dist-linux/* --clobber --repo "$GITHUB_REPOSITORY"
+          gh release upload "$TAG" assets/* --clobber --repo "$GITHUB_REPOSITORY"
