@@ -19,6 +19,7 @@
     "build:mac": "bun scripts/build-macos.mjs",
     "build:mac:arm64": "bun scripts/build-macos.mjs --target=aarch64-apple-darwin",
     "build:mac:x64": "bun scripts/build-macos.mjs --target=x86_64-apple-darwin",
+    "build:linux": "tauri build --config src-tauri/tauri.linux.conf.json",
     "build:fast": "bun scripts/build.mjs fast",
     "build:fast:bundle": "bun scripts/build.mjs fast-bundle",
     "build:timings": "bun scripts/build.mjs fast --timings",

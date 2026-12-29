@@ -29,8 +29,10 @@ Epoch Launcher — десктопный лаунчер Minecraft на Tauri 2 (R
   - Цели Rust: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`.
   - `rcodesign` из `apple-codesign` (`cargo install apple-codesign`) — для сборки `.app`.
 
-  Linux не основной таргет релиза. Зависимости Tauri для него — в
-  [документации Tauri](https://tauri.app/start/prerequisites/).
+- Системные зависимости Tauri 2 для Linux (база релиза — Ubuntu 22.04):
+  `libwebkit2gtk-4.1-dev`, `libappindicator3-dev`, `librsvg2-dev`, `patchelf`, `libxdo-dev`,
+  `libasound2-dev`, `libssl-dev`, `build-essential` и GStreamer (см. [BUILDING.ru.md](BUILDING.ru.md)).
+  Сборка Linux-пакетов: `npm run build:linux`.
 
 ## Запуск проекта
 

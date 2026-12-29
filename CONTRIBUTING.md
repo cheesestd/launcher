@@ -30,8 +30,10 @@ can be reviewed quickly.
   - Rust targets: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`.
   - `rcodesign` from `apple-codesign` (`cargo install apple-codesign`) for the `.app` bundle.
 
-  Linux is not a release target. Tauri prerequisites for it are listed in the
-  [Tauri docs](https://tauri.app/start/prerequisites/).
+- Tauri 2 system dependencies for Linux (Ubuntu 22.04 is the release base):
+  `libwebkit2gtk-4.1-dev`, `libappindicator3-dev`, `librsvg2-dev`, `patchelf`, `libxdo-dev`,
+  `libasound2-dev`, `libssl-dev`, `build-essential` and the GStreamer runtime packages (see
+  [BUILDING.md](BUILDING.md)). Build Linux bundles with `npm run build:linux`.
 
 ## Run the project
 

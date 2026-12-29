@@ -9,7 +9,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/%D0%BB%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-GPL--3.0-555" alt="Лицензия GPL-3.0"></a>
 </p>
 
-Epoch Launcher — настольный лаунчер Minecraft для Windows 10/11 и macOS 11+ на Tauri 2 (Rust) и React. Он устанавливает, обновляет и запускает одну сборку — Epoch: Evolution на Minecraft 1.21.1 с NeoForge — и держит в одном месте Java, файлы игры и обновления.
+Epoch Launcher — настольный лаунчер Minecraft для Windows 10/11, macOS 11+ и Linux (x86_64 и ARM64) на Tauri 2 (Rust) и React. Он устанавливает, обновляет и запускает одну сборку — Epoch: Evolution на Minecraft 1.21.1 с NeoForge — и держит в одном месте Java, файлы игры и обновления.
 
 ## Установка
 
@@ -26,6 +26,14 @@ Epoch Launcher — настольный лаунчер Minecraft для Windows 
 3. Запусти лаунчер из «Программ» и нажми «Играть» — сборка, Java и файлы игры скачаются при первом запуске.
 
 Сборки macOS пока не нотаризованы Apple. Если система не даёт открыть приложение, разреши его в «Системные настройки» → «Конфиденциальность и безопасность» → «Всё равно открыть».
+
+**Linux**
+
+1. Скачай `Epoch.Launcher_<версия>_amd64.AppImage` (или пакет `.deb` / `.rpm`) со страницы [релизов](https://github.com/cheesestd/launcher/releases/latest). Сборки ARM64 называются `aarch64`.
+2. Для AppImage выполни `chmod +x Epoch.Launcher_<версия>_amd64.AppImage` и запусти файл (если нет FUSE, поставь `libfuse2` или запусти с `--appimage-extract-and-run`). Пакеты deb/rpm устанавливаются штатным менеджером пакетов.
+3. Нажми «Играть» — сборка, Java и файлы игры скачаются при первом запуске.
+
+Сборки Linux (AppImage/deb/rpm) распространяются без подписи сертификатом ОС; целостность подтверждают подписанный манифест обновлений и опубликованные контрольные суммы SHA-256.
 
 Обновления лаунчера и сборки ставятся автоматически. Сборку также можно проверить или переустановить на странице сборки.
 
@@ -72,7 +80,7 @@ Windows: «Параметры» → «Приложения» → «Epoch Launche
 
 ## Разработчикам
 
-Rust-ядро (Tauri 2) и интерфейс на React 19. Основные платформы — Windows 10/11 и macOS 11+. Лицензия: [GPL-3.0-only](LICENSE).
+Rust-ядро (Tauri 2) и интерфейс на React 19. Основные платформы — Windows 10/11, macOS 11+ и Linux. Лицензия: [GPL-3.0-only](LICENSE).
 
 [Как собрать самому](BUILDING.ru.md) · [Устройство](ARCHITECTURE.ru.md) · [Как прислать правку](CONTRIBUTING.ru.md) · [Уязвимости](SECURITY.ru.md) · [Телеметрия](TELEMETRY.ru.md) · [Название и логотип](TRADEMARK.ru.md)
 
