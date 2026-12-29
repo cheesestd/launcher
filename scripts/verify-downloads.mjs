@@ -77,16 +77,21 @@ async function verifyRelease() {
   if (!sums.size) throw new Error(`SHA256SUMS of release v${version} is empty`)
   console.log(`Manifest: ${version}, release SHA256SUMS lists ${sums.size} files`)
   for (const [key, entry] of Object.entries(manifest.platforms || {})) {
-    const asset = decodeURIComponent(new URL(entry.github).pathname.split('/').pop())
+    const url = entry.url || entry.github
+    if (!url) {
+      fail(`${key}: the manifest entry has no url`)
+      continue
+    }
+    const asset = decodeURIComponent(new URL(url).pathname.split('/').pop())
     const want = sums.get(asset)
     if (!want) {
       fail(`${key}: file ${asset} is not in SHA256SUMS of release v${version}`)
       continue
     }
     if (!SHA.test(entry.sha256 || '') || entry.sha256 !== want) fail(`${key}: the checksum in the manifest does not match SHA256SUMS (${asset})`)
-    const got = await digest(entry.url)
+    const got = await digest(url)
     const ok = got.sha256 === want
-    if (!ok) fail(`${key}: the storage served a different file: ${got.sha256}, the release has ${want} (${entry.url})`)
+    if (!ok) fail(`${key}: the storage served a different file: ${got.sha256}, the release has ${want} (${url})`)
     rows.push([key, asset, (got.size / 1048576).toFixed(1) + ' MB', ok ? 'matches release v' + version : 'MISMATCH'])
     console.log(`${ok ? '✓' : '✗'} ${key}: ${asset}`)
   }

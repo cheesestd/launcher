@@ -1,6 +1,7 @@
 ﻿import { describe, expect, test } from 'bun:test'
 import {
   buildReleaseManifest,
+  findLinuxAssets,
   findMacAssets,
   mergeReleaseManifest,
   parseSums,
@@ -28,6 +29,27 @@ describe('findMacAssets', () => {
   test('без архива или подписи падает', () => {
     expect(() => findMacAssets(releaseAssets.filter((a) => !a.name.includes('_x64.app')), '2.3.2')).toThrow()
     expect(() => findMacAssets(releaseAssets.filter((a) => !a.name.endsWith('.sig')), '2.3.2')).toThrow()
+  })
+})
+
+const linuxAssets = [
+  { name: 'Epoch.Launcher_2.4.2_amd64.AppImage', digest: d('1'), browser_download_url: 'https://x/appimage' },
+  { name: 'Epoch.Launcher_2.4.2_amd64.AppImage.sig', digest: d('2'), browser_download_url: 'https://x/appimage.sig' },
+  { name: 'Epoch.Launcher_2.4.2_amd64.deb', digest: d('3'), browser_download_url: 'https://x/deb' },
+  { name: 'Epoch.Launcher_2.4.2_x86_64.rpm', digest: d('4'), browser_download_url: 'https://x/rpm' },
+]
+
+describe('findLinuxAssets', () => {
+  test('находит AppImage, подпись и пакеты', () => {
+    const found = findLinuxAssets(linuxAssets, '2.4.2')
+    expect(found['linux-x86_64'].archive.name).toBe('Epoch.Launcher_2.4.2_amd64.AppImage')
+    expect(found['linux-x86_64'].sig.name).toBe('Epoch.Launcher_2.4.2_amd64.AppImage.sig')
+    expect(found['linux-x86_64'].extra.map((item) => item.key)).toEqual(['linux-x86_64-deb', 'linux-x86_64-rpm'])
+    expect(found['linux-aarch64']).toBeUndefined()
+  })
+
+  test('без подписи AppImage падает', () => {
+    expect(() => findLinuxAssets(linuxAssets.filter((asset) => !asset.name.endsWith('.sig')), '2.4.2')).toThrow()
   })
 })
 
@@ -100,5 +122,29 @@ describe('buildReleaseManifest', () => {
       fetchBytes: async () => new TextEncoder().encode('archive-bytes'),
     })
     expect(built.manifest.platforms['darwin-aarch64'].sha256).toHaveLength(64)
+  })
+
+  test('добавляет Linux без macOS, когда релиз только Windows и Linux', async () => {
+    const existing = {
+      version: '2.4.2',
+      notes: 'Epoch Launcher 2.4.2',
+      pub_date: '2026-12-29T12:09:12Z',
+      platforms: { 'windows-x86_64': { url: 'https://x/win.exe', signature: 'w', sha256: 'a'.repeat(64) } },
+    }
+    const built = await buildReleaseManifest({
+      release: { assets: [...linuxAssets] },
+      version: '2.4.2',
+      existing,
+      fetchText: async () => 'linux-signature\n',
+    })
+    expect(built.manifest.platforms['windows-x86_64'].url).toBe('https://x/win.exe')
+    expect(built.manifest.platforms['linux-x86_64']).toEqual({
+      signature: 'linux-signature',
+      url: 'https://x/appimage',
+      sha256: '1'.repeat(64),
+    })
+    expect(built.manifest.platforms['linux-x86_64-deb']).toEqual({ url: 'https://x/deb', sha256: '3'.repeat(64) })
+    expect(built.manifest.platforms['linux-x86_64-rpm']).toEqual({ url: 'https://x/rpm', sha256: '4'.repeat(64) })
+    expect(built.manifest.platforms['darwin-aarch64']).toBeUndefined()
   })
 })

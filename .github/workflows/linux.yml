@@ -1,0 +1,236 @@
+name: Linux release builds
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to attach the Linux assets to
+        required: true
+        default: v2.4.2
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Linux ${{ matrix.arch }}
+    runs-on: ${{ matrix.os }}
+    container: ubuntu:22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            arch: amd64
+            deb_arch: amd64
+            rpm_arch: x86_64
+            setup_arch: x86_64
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            arch: aarch64
+            deb_arch: arm64
+            rpm_arch: aarch64
+            setup_arch: aarch64
+
+    env:
+      TARGET: ${{ matrix.target }}
+      ARCH: ${{ matrix.arch }}
+      DEB_ARCH: ${{ matrix.deb_arch }}
+      RPM_ARCH: ${{ matrix.rpm_arch }}
+      SETUP_ARCH: ${{ matrix.setup_arch }}
+
+    steps:
+      - name: Install Linux build dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates curl git unzip xz-utils pkg-config file wget \
+            libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev \
+            patchelf libxdo-dev libasound2-dev libssl-dev build-essential \
+            xdg-utils desktop-file-utils binutils rpm2cpio cpio zstd \
+            libgstreamer1.0-0 libgstreamer-plugins-base1.0-0 \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
+            gstreamer1.0-plugins-bad gstreamer1.0-libav gstreamer1.0-gl \
+            gstreamer1.0-pulseaudio gstreamer1.0-alsa
+          apt-get clean
+          rm -rf /var/lib/apt/lists/*
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build and bundle Linux packages
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+          CFLAGS_x86_64_unknown_linux_gnu: "-march=x86-64 -mtune=generic"
+          CXXFLAGS_x86_64_unknown_linux_gnu: "-march=x86-64 -mtune=generic"
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS: "-C target-cpu=x86-64"
+        run: |
+          set -eu
+          bun run tauri build --target "$TARGET" --bundles appimage,deb,rpm \
+            --config '{"bundle":{"createUpdaterArtifacts":false}}'
+
+      - name: Repack AppImage and verify packages
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: |
+          set -eu
+          VERSION=$(node -e "console.log(JSON.parse(require('fs').readFileSync('src-tauri/tauri.conf.json', 'utf8')).version)")
+          RELEASE_DIR="src-tauri/target/$TARGET/release"
+          BUNDLE_DIR="$RELEASE_DIR/bundle"
+          OUT="dist-linux"
+          rm -rf "$OUT"
+          mkdir -p "$OUT"
+
+          # AppImage bundles GLib, GTK and WebKit from the build image. Its
+          # libwayland copies break EGL on current Mesa, and libsoup2 conflicts
+          # with WebKit's libsoup3, so remove them and repack the image.
+          repack_tool=$(find "${XDG_CACHE_HOME:-$HOME/.cache}/tauri" -name 'linuxdeploy-plugin-appimage.AppImage' | head -n1)
+          if [ -z "$repack_tool" ]; then
+            echo "::error::linuxdeploy-plugin-appimage is not in the Tauri cache, the AppImage cannot be repacked"
+            exit 1
+          fi
+          for built in "$BUNDLE_DIR"/appimage/*.AppImage; do
+            image=$(realpath "$built")
+            unpacked="$RUNNER_TEMP/appimage-unpacked"
+            rm -rf "$unpacked"
+            mkdir -p "$unpacked"
+            (cd "$unpacked" && env -u APPIMAGE_EXTRACT_AND_RUN "$image" --appimage-extract > /dev/null)
+            find "$unpacked/squashfs-root/usr/lib" -maxdepth 1 -name 'libwayland-*.so*' -delete
+            find "$unpacked/squashfs-root/usr/lib" \( -name 'libgstwebrtc.so' -o -name 'libnice.so*' -o -name 'libgupnp-*.so*' -o -name 'libgssdp-*.so*' -o -name 'libsoup-2.4.so*' \) -delete
+            sed -i 's|^this_dir=.*|&\nexport APPDIR="${APPDIR:-$this_dir}"|' "$unpacked/squashfs-root/AppRun"
+            # The extracted root comes out 0700 and appimagetool refuses to pack a directory other users cannot read.
+            chmod -R a+rX "$unpacked/squashfs-root"
+            rm "$image"
+            ARCH="${TARGET%%-*}" LDAI_OUTPUT="$image" OUTPUT="$image" "$repack_tool" --appdir "$unpacked/squashfs-root"
+            rm -rf "$unpacked"
+            mkdir -p "$unpacked"
+            (cd "$unpacked" && env -u APPIMAGE_EXTRACT_AND_RUN "$image" --appimage-extract > /dev/null)
+            if [ ! -x "$unpacked/squashfs-root/usr/bin/epoch-launcher" ]; then
+              echo "::error::$image lost the launcher binary while being repacked"
+              exit 1
+            fi
+            if find "$unpacked/squashfs-root" -name 'libwayland-*.so*' | grep -q .; then
+              echo "::error::$image still carries its own libwayland"
+              exit 1
+            fi
+            if find "$unpacked/squashfs-root" -name 'libsoup-2.4.so*' | grep -q .; then
+              echo "::error::$image carries libsoup2 next to the libsoup3 of WebKit"
+              exit 1
+            fi
+            if ! grep -q '^export APPDIR=' "$unpacked/squashfs-root/AppRun"; then
+              echo "::error::$image does not set APPDIR when it runs unpacked"
+              exit 1
+            fi
+            rm -rf "$unpacked"
+          done
+
+          appimage=$(find "$BUNDLE_DIR/appimage" -maxdepth 1 -name '*.AppImage' | head -n1)
+          deb=$(find "$BUNDLE_DIR/deb" -maxdepth 1 -name '*.deb' | head -n1)
+          rpm=$(find "$BUNDLE_DIR/rpm" -maxdepth 1 -name '*.rpm' | head -n1)
+          test -n "$appimage" && test -f "$appimage"
+          test -n "$deb" && test -f "$deb"
+          test -n "$rpm" && test -f "$rpm"
+
+          cp "$appimage" "$OUT/Epoch.Launcher_${VERSION}_${ARCH}.AppImage"
+          cp "$deb" "$OUT/Epoch.Launcher_${VERSION}_${DEB_ARCH}.deb"
+          cp "$rpm" "$OUT/Epoch.Launcher_${VERSION}_${RPM_ARCH}.rpm"
+
+          # Verify the deb and AppImage unpack to a real, runnable ELF binary.
+          binary_bytes=$(stat -c %s "$RELEASE_DIR/epoch-launcher")
+          check_binary() {
+            local bin="$1" what="$2" exact="${3:-}"
+            [ -f "$bin" ] || { echo "::error::$what: no epoch-launcher binary inside"; return 1; }
+            local bytes
+            bytes=$(stat -c %s "$bin")
+            if [ -n "$exact" ] && [ "$bytes" != "$binary_bytes" ]; then
+              echo "::error::$what: binary is $bytes bytes, built $binary_bytes"
+              return 1
+            fi
+            readelf -d "$bin" 2> /dev/null | grep -q '(NEEDED)' || { echo "::error::$what: no dynamic section the loader can read"; return 1; }
+            echo "$what: ok ($bytes bytes)"
+          }
+          for package in "$OUT"/*.deb; do
+            out="$RUNNER_TEMP/unpacked-check"
+            rm -rf "$out" && mkdir -p "$out"
+            dpkg-deb -x "$package" "$out"
+            check_binary "$out/usr/bin/epoch-launcher" "$(basename "$package")" exact
+            rm -rf "$out"
+          done
+          out="$RUNNER_TEMP/unpacked-check"
+          rm -rf "$out" && mkdir -p "$out"
+          (cd "$out" && env -u APPIMAGE_EXTRACT_AND_RUN "$OUT/Epoch.Launcher_${VERSION}_${ARCH}.AppImage" --appimage-extract > /dev/null)
+          check_binary "$out/squashfs-root/usr/bin/epoch-launcher" "AppImage" ""
+          rm -rf "$out"
+
+      - name: Build Linux setup stub
+        run: |
+          set -eu
+          VERSION=$(node -e "console.log(JSON.parse(require('fs').readFileSync('src-tauri/tauri.conf.json', 'utf8')).version)")
+          cargo build --release --manifest-path installer/Cargo.toml
+          name="epoch-launcher-setup-linux-${SETUP_ARCH}"
+          cp installer/target/release/EpochLauncherSetup "dist-linux/$name"
+          chmod +x "dist-linux/$name"
+          (cd dist-linux && sha256sum "$name" > "$name.sha256")
+          file "dist-linux/$name"
+
+      - name: Sign AppImage
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -eu
+          VERSION=$(node -e "console.log(JSON.parse(require('fs').readFileSync('src-tauri/tauri.conf.json', 'utf8')).version)")
+          image="dist-linux/Epoch.Launcher_${VERSION}_${ARCH}.AppImage"
+          if [ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
+            npx tauri signer sign --app-version "$VERSION" "$image"
+            test -s "$image.sig"
+            echo "Signed $image"
+          else
+            echo "::notice::TAURI_SIGNING_PRIVATE_KEY is not set: AppImage is left unsigned and will not be attached to the release"
+          fi
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: epoch-launcher-linux-${{ matrix.arch }}
+          path: dist-linux/*
+          if-no-files-found: error
+
+      - name: Upload Linux artifacts to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -eu
+          VERSION=$(node -e "console.log(JSON.parse(require('fs').readFileSync('src-tauri/tauri.conf.json', 'utf8')).version)")
+          image="dist-linux/Epoch.Launcher_${VERSION}_${ARCH}.AppImage"
+          if [ ! -s "$image.sig" ]; then
+            echo "::notice::No updater signature for $TAG: Linux assets were not attached to the release"
+            exit 0
+          fi
+          gh release upload "$TAG" dist-linux/* --clobber --repo "$GITHUB_REPOSITORY"

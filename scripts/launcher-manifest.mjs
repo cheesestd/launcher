@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Собирает latest.json и SHA256SUMS релиза лаунчера вместе с macOS-архивами
- * обновления и, по флагу, загружает их в GitHub Release и на CDN.
+ * обновления и Linux-сборками (AppImage, deb, rpm) и, по флагу, загружает их
+ * в GitHub Release и на CDN.
  *
  * Использование:
  *   node scripts/launcher-manifest.mjs --tag v2.3.2 [--repo cheesestd/launcher]
@@ -77,8 +78,9 @@ async function publishCdn(manifestText) {
   if (!served.ok) throw new Error(`проверка CDN: HTTP ${served.status}`)
   const parsed = JSON.parse(await served.text())
   const want = JSON.parse(manifestText)
-  if (parsed.version !== want.version || !parsed.platforms?.['darwin-aarch64'] || !parsed.platforms?.['darwin-x86_64']) {
-    throw new Error(`CDN отдаёт не тот latest.json: версия ${parsed.version}, платформы ${Object.keys(parsed.platforms || {}).join(', ')}`)
+  const missing = Object.keys(want.platforms || {}).filter((key) => !parsed.platforms?.[key])
+  if (parsed.version !== want.version || missing.length) {
+    throw new Error(`CDN отдаёт не тот latest.json: версия ${parsed.version}, нет платформ ${missing.join(', ') || '—'}`)
   }
   return result
 }

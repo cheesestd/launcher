@@ -5,6 +5,11 @@ export const MAC_PLATFORMS = [
   { key: 'darwin-x86_64', arch: 'x64' },
 ]
 
+export const LINUX_PLATFORMS = [
+  { key: 'linux-x86_64', arch: 'amd64', debArch: 'amd64', rpmArch: 'x86_64' },
+  { key: 'linux-aarch64', arch: 'aarch64', debArch: 'arm64', rpmArch: 'aarch64' },
+]
+
 const SHA256 = /^[0-9a-f]{64}$/i
 
 export const sha256 = (data) => createHash('sha256').update(data).digest('hex')
@@ -40,6 +45,28 @@ export function findMacAssets(assets, version) {
     const sig = list.find((asset) => asset.name === `${archive.name}.sig`)
     if (!sig) throw new Error(`в релизе ${version} нет подписи ${archive.name}.sig`)
     out[key] = { archive, sig }
+  }
+  return out
+}
+
+export function findLinuxAssets(assets, version) {
+  const list = assets || []
+  const out = {}
+  for (const spec of LINUX_PLATFORMS) {
+    const name = `Epoch.Launcher_${version}_${spec.arch}.AppImage`
+    const archive = list.find((asset) => asset.name === name)
+    if (!archive) continue
+    const sig = list.find((asset) => asset.name === `${name}.sig`)
+    if (!sig) throw new Error(`в релизе ${version} нет подписи ${name}.sig`)
+    const extra = []
+    for (const [suffix, file] of [
+      [`${spec.key}-deb`, `Epoch.Launcher_${version}_${spec.debArch}.deb`],
+      [`${spec.key}-rpm`, `Epoch.Launcher_${version}_${spec.rpmArch}.rpm`],
+    ]) {
+      const asset = list.find((item) => item.name === file)
+      if (asset) extra.push({ key: suffix, asset })
+    }
+    out[spec.key] = { archive, sig, extra }
   }
   return out
 }
@@ -89,12 +116,43 @@ export async function buildReleaseManifest({
   },
 }) {
   const assets = release.assets || []
-  const macAssets = findMacAssets(assets, version)
   const platforms = {}
   const hashes = new Map()
 
-  for (const { key } of MAC_PLATFORMS) {
-    const { archive, sig } = macAssets[key]
+  // macOS releases are paused from time to time: add darwin entries only when
+  // both updater archives are present in the release.
+  const hasMac = MAC_PLATFORMS.every(({ arch }) =>
+    assets.some((asset) => String(asset.name || '').endsWith(`_${version}_${arch}.app.tar.gz`)),
+  )
+  if (hasMac) {
+    const macAssets = findMacAssets(assets, version)
+    for (const { key } of MAC_PLATFORMS) {
+      const { archive, sig } = macAssets[key]
+      let sha256Value = assetDigest(archive)
+      if (!sha256Value) sha256Value = sha256(await fetchBytes(archive.browser_download_url))
+      hashes.set(archive.name, sha256Value)
+
+      const rawSig = await fetchText(sig.browser_download_url)
+      const signature = rawSig.trim()
+      if (!signature) throw new Error(`пустая подпись ${sig.name}`)
+      const sigHash = assetDigest(sig) || sha256(rawSig)
+      hashes.set(sig.name, sigHash)
+
+      platforms[key] = {
+        signature,
+        url: archive.browser_download_url,
+        sha256: sha256Value,
+      }
+    }
+  }
+
+  // Linux: AppImage is the updater payload; deb/rpm are direct downloads and
+  // do not have an updater signature.
+  const linuxAssets = findLinuxAssets(assets, version)
+  for (const { key } of LINUX_PLATFORMS) {
+    const found = linuxAssets[key]
+    if (!found) continue
+    const { archive, sig, extra } = found
     let sha256Value = assetDigest(archive)
     if (!sha256Value) sha256Value = sha256(await fetchBytes(archive.browser_download_url))
     hashes.set(archive.name, sha256Value)
@@ -109,6 +167,16 @@ export async function buildReleaseManifest({
       signature,
       url: archive.browser_download_url,
       sha256: sha256Value,
+    }
+
+    for (const { key: extraKey, asset } of extra) {
+      let extraHash = assetDigest(asset)
+      if (!extraHash) extraHash = sha256(await fetchBytes(asset.browser_download_url))
+      hashes.set(asset.name, extraHash)
+      platforms[extraKey] = {
+        url: asset.browser_download_url,
+        sha256: extraHash,
+      }
     }
   }
 
