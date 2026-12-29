@@ -8,7 +8,8 @@ import { useSnowOn } from '../../lib/festiveSnow'
 import { garlandLayout } from '../../lib/festiveMath'
 import { GARLAND_CELL, GARLAND_ROWS, buildGarland, drawBulbs, drawGlow, type GarlandArt } from '../../lib/garland'
 import { onRenderGate, renderLive } from '../../lib/renderGate'
-import { burst, drawDrifts, drawFlakes, drawSparks, makeSnowfall, setSurfaces, stepSnowfall, stepSparks, type Snowfall, type Spark } from '../../lib/snowfall'
+import { advanceSnow, burst, drawDrifts, drawFlakes, drawSnowPlay, drawSparks, liftHand, makeSnowfall, moveHand, setSurfaces, shakeSnow, SNOW_PLAY, stepSparks, type Snowfall, type Spark } from '../../lib/snowfall'
+import { tauri } from '../../ipc/tauri'
 import { FestiveSound } from './FestiveSound'
 
 const SNOW_CELL = 2
@@ -67,35 +68,24 @@ function useFrames(draw: (t: number, dt: number) => void, fps: number, deps: unk
 
 
 
-const CAP_TARGETS = '' 
-const MAX_CAPS = 24
+const LOBBY_ROW_KEY = {}
 
-
-function inScroller(el: HTMLElement): boolean {
-  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
-    const o = getComputedStyle(p).overflowY
-    if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight + 1) return true
-  }
-  return false
-}
-
-function measureSurfaces(): { key: object; left: number; right: number; top: number }[] {
-  const out: { key: object; left: number; right: number; top: number }[] = []
-  const vh = window.innerHeight
-  if (!CAP_TARGETS) return out
-  for (const el of document.querySelectorAll<HTMLElement>(CAP_TARGETS)) {
-    if (out.length >= MAX_CAPS) break
-    if (el.closest('.modal, [role="dialog"], .titlebar')) continue
-    if (inScroller(el)) continue
-    const r = el.getBoundingClientRect()
-    if (r.width < 48 || r.height < 24 || r.top < 52 || r.top > vh - 8) continue
-    
-    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + 3)
-    if (!hit || !(el === hit || el.contains(hit))) continue
-    
-    out.push({ key: el, left: Math.ceil((r.left + 4) / SNOW_CELL), right: Math.floor((r.right - 4) / SNOW_CELL), top: Math.round(r.top / SNOW_CELL) })
-  }
-  return out
+function measureSurfaces() {
+  const row = document.querySelector('.lobby-row')
+  if (!(row instanceof HTMLElement)) return []
+  const r = row.getBoundingClientRect()
+  if (r.width < 80 || r.height < 24 || r.top < 52 || r.top > window.innerHeight - 8) return []
+  return [
+    {
+      key: LOBBY_ROW_KEY,
+      left: Math.ceil((r.left + 4) / SNOW_CELL),
+      right: Math.floor((r.right - 4) / SNOW_CELL),
+      top: Math.round(r.top / SNOW_CELL),
+      max: SNOW_PLAY.pile.max,
+      empty: true,
+      pile: true,
+    },
+  ]
 }
 
 function Snow({ scene }: { scene: FestiveScene }) {
@@ -105,60 +95,192 @@ function Snow({ scene }: { scene: FestiveScene }) {
   const [host, setHost] = useState<Element | null>(null)
   useEffect(() => {
     
-    const look = () => setHost(document.querySelector('.welcome') ?? document.querySelector('.hero-live'))
+    const look = () => {
+      if (document.hidden) return
+      setHost(document.querySelector('.welcome') ?? document.querySelector('.hero-live'))
+    }
     look()
     const id = setInterval(look, 500)
     return () => clearInterval(id)
   }, [])
-  const state = useRef<{ s: Snowfall | null; drifts: HTMLCanvasElement | null; sparks: Spark[]; nextBurst: number; measured: number; driftAt: number }>({
+  const state = useRef<{ s: Snowfall | null; drifts: HTMLCanvasElement | null; sparks: Spark[]; nextBurst: number; measured: number; driftAt: number; playDrawn: boolean }>({
     s: null,
     drifts: null,
     sparks: [],
     nextBurst: 0,
     measured: 0,
     driftAt: -Infinity,
+    playDrawn: false,
   })
+  const shakeState = useRef({ x: 0, y: 0, t: 0, ready: false, dirX: 0, dirY: 0, marks: [] as number[], cool: -1 })
+  const movedEvent = useRef(false)
+
+  const feedMove = (x: number, y: number, t: number) => {
+    const m = shakeState.current
+    if (!m.ready) {
+      m.ready = true
+      m.x = x
+      m.y = y
+      m.t = t
+      return
+    }
+    const dt = t - m.t
+    if (dt <= 0) return
+    const dx = x - m.x
+    const dy = y - m.y
+    m.x = x
+    m.y = y
+    m.t = t
+    if (dt > 0.18) {
+      m.dirX = 0
+      m.dirY = 0
+      m.marks.length = 0
+    }
+    const vx = dx / dt
+    const vy = dy / dt
+    const speed = Math.hypot(vx, vy)
+    if (speed < SNOW_PLAY.shake.minSpeed) return
+    let flip = false
+    if (Math.abs(vx) >= SNOW_PLAY.shake.minSpeed) {
+      const d = Math.sign(vx)
+      if (m.dirX && m.dirX !== d) flip = true
+      m.dirX = d
+    }
+    if (Math.abs(vy) >= SNOW_PLAY.shake.minSpeed) {
+      const d = Math.sign(vy)
+      if (m.dirY && m.dirY !== d) flip = true
+      m.dirY = d
+    }
+    if (!flip) return
+    m.marks.push(t)
+    m.marks = m.marks.filter((at) => t - at <= SNOW_PLAY.shake.window)
+    if (m.marks.length < SNOW_PLAY.shake.reversals || t < m.cool) return
+    const s = state.current.s
+    if (s) shakeSnow(s, vx, vy, 1 + Math.min(SNOW_PLAY.shake.powerMax - 1, Math.max(0, speed / SNOW_PLAY.shake.minSpeed - 1) * 0.5))
+    m.cool = t + SNOW_PLAY.shake.cooldown
+    m.marks.length = 0
+  }
+
+  useEffect(() => {
+    const move = (e: PointerEvent) => {
+      const s = state.current.s
+      if (s) moveHand(s, e.clientX / SNOW_CELL, e.clientY / SNOW_CELL, performance.now() / 1000)
+    }
+    const away = () => {
+      const s = state.current.s
+      if (s) liftHand(s)
+    }
+    const out = (e: PointerEvent) => {
+      if (!e.relatedTarget) away()
+    }
+    const hidden = () => {
+      if (document.hidden) away()
+    }
+    let offMoved: (() => void) | undefined
+    const win = tauri()?.window?.getCurrentWindow() as unknown as
+      | { onMoved?: (handler: (event: { payload: { x: number; y: number } }) => void) => Promise<() => void> }
+      | undefined
+    if (win?.onMoved) {
+      movedEvent.current = true
+      void win
+        .onMoved((event) => {
+          const dpr = window.devicePixelRatio || 1
+          feedMove(event.payload.x / dpr / SNOW_CELL, event.payload.y / dpr / SNOW_CELL, performance.now() / 1000)
+        })
+        .then((off) => {
+          offMoved = off
+        })
+        .catch(() => {
+          movedEvent.current = false
+        })
+    }
+    window.addEventListener('pointermove', move, { passive: true })
+    window.addEventListener('pointerout', out)
+    window.addEventListener('blur', away)
+    document.addEventListener('visibilitychange', hidden)
+    return () => {
+      offMoved?.()
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerout', out)
+      window.removeEventListener('blur', away)
+      document.removeEventListener('visibilitychange', hidden)
+      away()
+    }
+  }, [])
 
   useFrames(
     (t, dt) => {
       const canvas = ref.current
-      const g = canvas?.getContext('2d')
-      if (!canvas || !g) return
+      if (!canvas || document.hidden) return
       const st = state.current
       const w = Math.max(1, Math.floor(canvas.clientWidth / SNOW_CELL))
       const h = Math.max(1, Math.floor(canvas.clientHeight / SNOW_CELL))
       if (!st.s || st.s.w !== w || st.s.h !== h) {
-        canvas.width = w
-        canvas.height = h
+        canvas.width = w * SNOW_CELL
+        canvas.height = h * SNOW_CELL
         const tier = currentDeviceTier()
-        st.s = makeSnowfall(w, h, (tier === 'low' ? 0.55 : tier === 'mid' ? 0.8 : 1) * (liteOn() ? 0.45 : 1))
+        const prev = st.s
+        const next = makeSnowfall(w, h, (tier === 'low' ? 0.55 : tier === 'mid' ? 0.8 : 1) * (liteOn() ? 0.45 : 1))
+        if (prev) {
+          next.surfaces = prev.surfaces
+          next.park = prev.park
+          next.ball = prev.ball
+          next.crumbs = prev.crumbs
+          next.hand = prev.hand
+          next.time = prev.time
+          next.acc = 0
+        }
+        st.s = next
         setSurfaces(st.s, measureSurfaces())
         st.drifts = document.createElement('canvas')
         st.drifts.width = w
         st.drifts.height = h
         st.driftAt = -Infinity
+        st.playDrawn = false
       }
       const s = st.s
+      const g = canvas.getContext('2d')
+      if (!g) return
+      g.setTransform(SNOW_CELL, 0, 0, SNOW_CELL, 0, 0)
+      g.imageSmoothingEnabled = false
       
-      if (t - st.measured > 300) {
+      const hasRow = !!document.querySelector('.lobby-row')
+      if (!hasRow) {
+        if (s.surfaces.length) {
+          setSurfaces(s, [])
+          st.driftAt = -Infinity
+        }
+      } else if (t - st.measured > 300 || !s.surfaces.some((entry) => entry.pile)) {
         st.measured = t
+        const hadPile = s.surfaces.some((entry) => entry.pile)
         setSurfaces(s, measureSurfaces())
+        if (!hadPile) st.driftAt = -Infinity
       }
-      stepSnowfall(s, dt, t)
+      advanceSnow(s, dt)
+      if (!movedEvent.current) feedMove(window.screenX / SNOW_CELL, window.screenY / SNOW_CELL, t / 1000)
       const fireworks = scene === 'newyear'
       const leftover = !fireworks && st.sparks.length > 0
       if (leftover) st.sparks.length = 0
-      
-      
       const driftDue = s.dirty && !!st.drifts && t - st.driftAt >= DRIFT_MS
       if (driftDue && st.drifts) {
         drawDrifts(st.drifts.getContext('2d')!, s)
         s.dirty = false
         st.driftAt = t
       }
-      if (driftDue || fireworks || leftover) {
+      const playLive = s.surfaces.some((entry) => entry.pile) && (!!s.ball || s.crumbs.length > 0)
+      if (driftDue || fireworks || leftover || playLive || st.playDrawn) {
         g.clearRect(0, 0, w, h)
         if (st.drifts) g.drawImage(st.drifts, 0, 0)
+        if (playLive) drawSnowPlay(g, s)
+        st.playDrawn = playLive
+        if (fireworks) {
+          if (t > st.nextBurst) {
+            burst(st.sparks, w, h, s.rnd)
+            st.nextBurst = t + 900 + s.rnd() * 1500
+          }
+          stepSparks(st.sparks, dt)
+          drawSparks(g, st.sparks)
+        }
       }
       const fc = flakesRef.current
       const fg = fc?.getContext('2d')
@@ -169,15 +291,6 @@ function Snow({ scene }: { scene: FestiveScene }) {
         }
         fg.clearRect(0, 0, w, h)
         drawFlakes(fg, s)
-      }
-      
-      if (fireworks) {
-        if (t > st.nextBurst) {
-          burst(st.sparks, w, h, s.rnd)
-          st.nextBurst = t + 900 + s.rnd() * 1500
-        }
-        stepSparks(st.sparks, dt)
-        drawSparks(g, st.sparks)
       }
     },
     currentSceneFpsCap(),
@@ -264,10 +377,16 @@ export function FestiveLayer() {
   const snow = useSnowOn()
   if (!scene) return null
   return (
-    <div className="fx-layer" aria-hidden="true">
-      <Garland />
-      {snow ? <Snow scene={scene} /> : null}
-      <FestiveSound />
-    </div>
+    <>
+      {snow ? (
+        <div className="fx-layer fx-back" aria-hidden="true">
+          <Snow scene={scene} />
+        </div>
+      ) : null}
+      <div className="fx-layer" aria-hidden="true">
+        <Garland />
+        <FestiveSound />
+      </div>
+    </>
   )
 }
