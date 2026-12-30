@@ -13,10 +13,11 @@ const { GFX_PRESETS, epicAllowed, forBattery, globalChoice, presetChunks, preset
 const CORE_KEYS = new Set([
   'graphicsMode', 'fancyGraphics', 'graphicsPreset', 'renderDistance', 'simulationDistance',
   'entityDistanceScaling', 'entityShadows', 'particles', 'ao', 'mipmapLevels', 'biomeBlendRadius',
-  'renderClouds', 'cloudRange', 'enableVsync', 'maxFps', 'bobView', 'screenEffectScale', 'guiScale',
+  'renderClouds', 'cloudRange', 'enableVsync', 'maxFps', 'screenEffectScale',
   'textureFiltering', 'maxAnisotropyBit', 'cutoutLeaves', 'weatherRadius', 'improvedTransparency',
   'prioritizeChunkUpdates',
 ])
+const INTERFACE_KEYS = new Set(['guiScale', 'bobView', 'chatVisibility', 'chatOpacity', 'chatScale', 'chatWidth', 'chatHeightFocused', 'chatHeightUnfocused'])
 const coreValueOk = (v: string) =>
   (/^-?[\d.]+$/.test(v) && v.length <= 8) || v === 'true' || v === 'false' || /^"[a-z_]{1,16}"$/.test(v)
 
@@ -42,7 +43,13 @@ test('дальность растёт от «Картошки» к «Эпиче�
   expect(standard.renderDistance, 'дальность ванильной игры').toBe('12')
   expect(standard.graphicsMode, 'красивая графика, как в ванилле').toBe('1')
   expect(standard.enableVsync, 'кадры не упираются в частоту монитора').toBe('false')
-  expect(standard.guiScale, 'масштаб интерфейса — авто, как в ванилле').toBe('0')
+})
+
+test('пресеты не меняют настройки интерфейса и управления', () => {
+  for (const id of GFX_PRESETS) {
+    const keys = presetVideo(id, FHD).map(([key]) => key)
+    for (const key of keys) expect(INTERFACE_KEYS.has(key), `${id}: ${key}`).toBe(false)
+  }
 })
 
 test('на 4K слабые уровни рисуют ближе: пикселей вчетверо больше', () => {

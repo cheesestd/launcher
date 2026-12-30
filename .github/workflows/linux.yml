@@ -6,7 +6,7 @@ on:
       tag:
         description: Release tag to attach the Linux assets to
         required: true
-        default: v2.4.2
+        default: v2.4.3
         type: string
 
 permissions:

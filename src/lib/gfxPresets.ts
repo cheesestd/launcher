@@ -17,7 +17,7 @@ const VIDEO: Record<GfxPresetId, Record<string, string>> = {
     renderDistance: '4', simulationDistance: '5', entityDistanceScaling: '0.5', entityShadows: 'false',
     particles: '2', ao: 'false', mipmapLevels: '0', biomeBlendRadius: '0', renderClouds: q('false'),
     cutoutLeaves: 'false', weatherRadius: '3', improvedTransparency: 'false', textureFiltering: '0',
-    enableVsync: 'false', maxFps: '260', prioritizeChunkUpdates: '0', bobView: 'false',
+    enableVsync: 'false', maxFps: '260', prioritizeChunkUpdates: '0',
   },
   low: {
     graphicsMode: '0', fancyGraphics: 'false', graphicsPreset: q('fast'),
@@ -49,9 +49,6 @@ const VIDEO: Record<GfxPresetId, Record<string, string>> = {
   },
 }
 
-const GUI_SCALE: Record<ScreenClass, string> = { '768': '2', '1080': '3', '1440': '3', '2160': '4' }
-
-
 const DISTANCE_ON_SCREEN: Partial<Record<GfxPresetId, Partial<Record<ScreenClass, string>>>> = {
   potato: { '1440': '3', '2160': '2' },
   low: { '1440': '5', '2160': '4' },
@@ -62,7 +59,7 @@ const DISTANCE_ON_SCREEN: Partial<Record<GfxPresetId, Partial<Record<ScreenClass
 
 export function presetVideo(id: GfxPresetId, hw: Hardware = {}): Row[] {
   const screen = screenClass(hw.screenW, hw.screenH)
-  const v: Record<string, string> = { ...VIDEO[id], guiScale: id === 'standard' ? '0' : GUI_SCALE[screen] }
+  const v: Record<string, string> = { ...VIDEO[id] }
   const distance = DISTANCE_ON_SCREEN[id]?.[screen]
   if (distance) v.renderDistance = distance
   return Object.entries(v)

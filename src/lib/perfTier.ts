@@ -87,13 +87,10 @@ const BASE: Record<PerfTier, Record<string, string>> = {
   },
 }
 
-const GUI_SCALE: Record<ScreenClass, string> = { '768': '2', '1080': '3', '1440': '3', '2160': '4' }
-
-
 export function videoTuning(hw: Hardware): Row[] {
   const tier = perfTier(hw)
   const screen = screenClass(hw.screenW, hw.screenH)
-  const v: Record<string, string> = { ...BASE[tier], guiScale: GUI_SCALE[screen] }
+  const v: Record<string, string> = { ...BASE[tier] }
   if (tier === 'low' && screen === '1440') v.renderDistance = '5'
   if (tier === 'low' && screen === '2160') v.renderDistance = '4'
   if (tier === 'mid' && screen === '1440') v.renderDistance = '10'

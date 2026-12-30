@@ -55,11 +55,11 @@ describe('Уровень ПК целиком', () => {
 
 describe('Настройки графики', () => {
   const row = (rows: [string, string][], k: string) => rows.find(([key]) => key === k)?.[1]
-  test('слабый ноутбук на 1080p: дальность 6, быстрая графика, интерфейс 3', () => {
+  test('слабый ноутбук на 1080p: дальность 6, быстрая графика, масштаб интерфейса не трогаем', () => {
     const v = videoTuning({ gpu: 'Intel(R) UHD Graphics 620', ramMb: 8192, cores: 4, screenW: 1920, screenH: 1080 })
     expect(row(v, 'renderDistance')).toBe('6')
     expect(row(v, 'graphicsMode')).toBe('0')
-    expect(row(v, 'guiScale')).toBe('3')
+    expect(row(v, 'guiScale')).toBeUndefined()
   })
   test('встройка на 1440p — дальность ниже: пиксели съедают FPS', () => {
     const v = videoTuning({ gpu: 'Intel(R) Iris(R) Xe Graphics', ramMb: 16384, cores: 8, screenW: 2560, screenH: 1440 })

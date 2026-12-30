@@ -276,6 +276,7 @@ pub fn apply_gfx_preset(
         Some(list) if !list.is_empty() => list,
         _ => default_video_rows(&preset),
     };
+    let rows = sanitize_video_rows(&rows);
     let root = backup_root(&profile);
     apply_profile_files(&dir, &preset, &rows, &mut state, &root, false)?;
 
@@ -349,6 +350,8 @@ pub(crate) fn reapply_after_sync(profile: &str) -> Result<(), String> {
     } else {
         state.video.clone()
     };
+    let rows = sanitize_video_rows(&rows);
+    state.video = rows.clone();
     let root = backup_root(profile);
     let dir = profile_dir(profile);
     apply_profile_files(&dir, &preset, &rows, &mut state, &root, true)?;
@@ -356,7 +359,10 @@ pub(crate) fn reapply_after_sync(profile: &str) -> Result<(), String> {
 }
 
 pub(crate) fn seed_video(profile: &str, video: Option<Vec<(String, String)>>) -> Result<bool, String> {
-    let Some(rows) = video.filter(|rows| !rows.is_empty()) else {
+    let Some(rows) = video
+        .map(|rows| sanitize_video_rows(&rows))
+        .filter(|rows| !rows.is_empty())
+    else {
         return Ok(false);
     };
     if !applicable(profile) {
@@ -418,12 +424,103 @@ fn ensure_backup(
     Ok(())
 }
 
+const PRESET_OPTION_KEYS: &[&str] = &[
+    "graphicsMode",
+    "fancyGraphics",
+    "graphicsPreset",
+    "renderDistance",
+    "simulationDistance",
+    "entityDistanceScaling",
+    "entityShadows",
+    "particles",
+    "ao",
+    "mipmapLevels",
+    "biomeBlendRadius",
+    "renderClouds",
+    "cloudRange",
+    "cutoutLeaves",
+    "weatherRadius",
+    "improvedTransparency",
+    "textureFiltering",
+    "enableVsync",
+    "maxFps",
+    "prioritizeChunkUpdates",
+];
+
+fn sanitize_video_rows(rows: &[(String, String)]) -> Vec<(String, String)> {
+    rows.iter()
+        .filter(|(key, _)| PRESET_OPTION_KEYS.contains(&key.as_str()))
+        .cloned()
+        .collect()
+}
+
+fn managed_keys_from_rows(rows: &[(String, String)]) -> Vec<String> {
+    let mut out = Vec::new();
+    for (key, _) in rows {
+        if PRESET_OPTION_KEYS.contains(&key.as_str()) && !out.contains(key) {
+            out.push(key.clone());
+        }
+    }
+    out
+}
+
+fn is_legacy_interface_config(rel: &str) -> bool {
+    let lower = rel.to_lowercase();
+    let name = lower.rsplit('/').next().unwrap_or("");
+    (name == "options.txt" && lower.contains("fancymenu"))
+        || name == "sodiumextras-client.toml"
+        || name == "embeddiumextras-client.toml"
+}
+
+fn is_managed_option_line<'a>(line: &str, managed: &'a [String]) -> Option<&'a str> {
+    let (key, _) = line.split_once(':')?;
+    managed.iter().find(|name| name.as_str() == key).map(String::as_str)
+}
+
+fn strip_managed_options(current: &str, managed: &[String]) -> String {
+    let (lines, eol) = lines_of(current);
+    let kept: Vec<String> = lines
+        .into_iter()
+        .filter(|line| is_managed_option_line(line, managed).is_none())
+        .collect();
+    join_lines(&kept, eol)
+}
+
+/// Restores the pre-preset values only for keys the preset owns, keeping every
+/// other option (interface scale, chat, keybinds, language, ...) from the
+/// current file. A pack update or re-apply must never wipe settings the player
+/// changed after choosing a preset.
+fn merge_restored_managed_options(current: &str, restored: &str, managed: &[String]) -> String {
+    let (current_lines, eol) = lines_of(current);
+    let (restored_lines, _) = lines_of(restored);
+    let mut out: Vec<String> = current_lines
+        .into_iter()
+        .filter(|line| is_managed_option_line(line, managed).is_none())
+        .collect();
+    for line in restored_lines {
+        if is_managed_option_line(&line, managed).is_some() {
+            out.push(line);
+        }
+    }
+    join_lines(&out, eol)
+}
+
 fn restore_baseline(
     dir: &Path,
     state: &mut State,
     root: &Path,
     refresh_missing: bool,
+    managed_options: &[String],
 ) -> Result<(), String> {
+    let legacy: Vec<String> = state
+        .backups
+        .keys()
+        .filter(|rel| is_legacy_interface_config(rel))
+        .cloned()
+        .collect();
+    for rel in legacy {
+        state.backups.remove(&rel);
+    }
     let entries: Vec<(String, bool)> = state.backups.iter().map(|(k, v)| (k.clone(), *v)).collect();
     for (rel, existed) in entries {
         let target = dir.join(&rel);
@@ -436,6 +533,30 @@ fn restore_baseline(
             fs::copy(&target, &saved).map_err(|e| format!("{e}"))?;
             state.backups.insert(rel.clone(), true);
             existed = true;
+        }
+        if rel == "options.txt" {
+            if existed && saved.is_file() {
+                if let Some(parent) = target.parent() {
+                    fs::create_dir_all(parent).map_err(|e| format!("{e}"))?;
+                }
+                if target.is_file() {
+                    let current = fs::read_to_string(&target).map_err(|e| format!("{e}"))?;
+                    let restored = fs::read_to_string(&saved).map_err(|e| format!("{e}"))?;
+                    let merged = merge_restored_managed_options(&current, &restored, managed_options);
+                    write_atomic(&target, merged.as_bytes())?;
+                } else {
+                    fs::copy(&saved, &target).map_err(|e| format!("{e}"))?;
+                }
+            } else if !existed && target.is_file() {
+                let current = fs::read_to_string(&target).map_err(|e| format!("{e}"))?;
+                let stripped = strip_managed_options(&current, managed_options);
+                if stripped.trim().is_empty() {
+                    let _ = fs::remove_file(&target);
+                } else if stripped != current {
+                    write_atomic(&target, stripped.as_bytes())?;
+                }
+            }
+            continue;
         }
         if existed {
             if saved.is_file() {
@@ -454,7 +575,18 @@ fn restore_baseline(
 fn restore_profile_files(profile: &str, state: &mut State) -> Result<(), String> {
     let dir = profile_dir(profile);
     let root = backup_root(profile);
-    restore_baseline(&dir, state, &root, false)
+    let fallback = state
+        .preset
+        .as_deref()
+        .map(default_video_rows)
+        .unwrap_or_default();
+    let rows = if state.video.is_empty() {
+        fallback.as_slice()
+    } else {
+        state.video.as_slice()
+    };
+    let managed = managed_keys_from_rows(rows);
+    restore_baseline(&dir, state, &root, false, &managed)
 }
 
 fn clear_backup_files(profile: &str, state: &mut State) {
@@ -515,7 +647,15 @@ fn apply_profile_files(
     root: &Path,
     refresh_missing: bool,
 ) -> Result<(), String> {
-    restore_baseline(dir, state, root, refresh_missing)?;
+    let rows = sanitize_video_rows(rows);
+    let rows = rows.as_slice();
+    let mut managed = managed_keys_from_rows(&state.video);
+    for key in managed_keys_from_rows(rows) {
+        if !managed.contains(&key) {
+            managed.push(key);
+        }
+    }
+    restore_baseline(dir, state, root, refresh_missing, &managed)?;
 
     let options_path = dir.join("options.txt");
     if options_path.is_file() {
@@ -837,18 +977,6 @@ fn patch_mod_configs(
             modify_file(dir, &rel, state, root, |text| {
                 patch_toml_any(text, &[("disableMonitorRendering", "true")])
             })?;
-        } else if name.ends_with(".toml")
-            && (name == "sodiumextras-client.toml" || name == "embeddiumextras-client.toml")
-        {
-            modify_file(dir, &rel, state, root, |text| {
-                patch_toml(
-                    text,
-                    &[(
-                        "embeddiumextras.performance",
-                        &[("hideJREI", "true"), ("fontShadows", "false")],
-                    )],
-                )
-            })?;
         } else if name.ends_with(".json") && name.starts_with("entity_model_features") {
             modify_file(dir, &rel, state, root, |text| {
                 patch_json_text(text, |value| {
@@ -886,10 +1014,6 @@ fn patch_mod_configs(
                     text,
                     &[("advanced", &[("extraDimensionShaderCacheSize", "0")])],
                 )
-            })?;
-        } else if name == "options.txt" && lower.contains("fancymenu") {
-            modify_file(dir, &rel, state, root, |text| {
-                patch_fancymenu_animations(text, false)
             })?;
         }
     }
@@ -1041,32 +1165,6 @@ where
     text
 }
 
-fn patch_fancymenu_animations(original: &str, enabled: bool) -> String {
-    let (mut lines, eol) = lines_of(original);
-    let want = if enabled { "true" } else { "false" };
-    let mut found = false;
-    for line in &mut lines {
-        if let Some(pos) = line.find("B:enable_ui_animations") {
-            let rest = &line[pos..];
-            if let Some(eq) = rest.find('=') {
-                let after = &rest[eq + 1..];
-                if let Some(start) = after.find('\'') {
-                    if let Some(end) = after[start + 1..].find('\'') {
-                        let value_start = pos + eq + 1 + start + 1;
-                        let value_end = value_start + end;
-                        line.replace_range(value_start..value_end, want);
-                        found = true;
-                    }
-                }
-            }
-        }
-    }
-    if !found {
-        return original.to_string();
-    }
-    join_lines(&lines, eol)
-}
-
 fn default_video_rows(preset: &str) -> Vec<(String, String)> {
     let table: Vec<(&str, &str)> = match preset {
         "potato" => vec![
@@ -1089,8 +1187,6 @@ fn default_video_rows(preset: &str) -> Vec<(String, String)> {
             ("enableVsync", "false"),
             ("maxFps", "260"),
             ("prioritizeChunkUpdates", "0"),
-            ("bobView", "false"),
-            ("guiScale", "3"),
         ],
         "low" => vec![
             ("graphicsMode", "0"),
@@ -1112,7 +1208,6 @@ fn default_video_rows(preset: &str) -> Vec<(String, String)> {
             ("enableVsync", "false"),
             ("maxFps", "260"),
             ("prioritizeChunkUpdates", "0"),
-            ("guiScale", "3"),
         ],
         "standard" => vec![
             ("graphicsMode", "1"),
@@ -1133,7 +1228,6 @@ fn default_video_rows(preset: &str) -> Vec<(String, String)> {
             ("enableVsync", "false"),
             ("maxFps", "260"),
             ("prioritizeChunkUpdates", "0"),
-            ("guiScale", "0"),
         ],
         "high" => vec![
             ("graphicsMode", "1"),
@@ -1155,7 +1249,6 @@ fn default_video_rows(preset: &str) -> Vec<(String, String)> {
             ("enableVsync", "false"),
             ("maxFps", "260"),
             ("prioritizeChunkUpdates", "0"),
-            ("guiScale", "3"),
         ],
         _ => vec![
             ("graphicsMode", "1"),
@@ -1177,7 +1270,6 @@ fn default_video_rows(preset: &str) -> Vec<(String, String)> {
             ("enableVsync", "false"),
             ("maxFps", "260"),
             ("prioritizeChunkUpdates", "0"),
-            ("guiScale", "3"),
         ],
     };
     table
@@ -1573,20 +1665,55 @@ mod tests {
     }
 
     #[test]
-    fn fancymenu_animations_toggle_keeps_format() {
-        let original = "##[ui]\nB:enable_ui_animations = 'true';\nB:ui_theme = 'dark';\n";
-        let out = patch_fancymenu_animations(original, false);
-        assert!(out.contains("B:enable_ui_animations = 'false';"));
-        assert!(out.contains("B:ui_theme = 'dark';"));
-    }
-
-    #[test]
     fn default_videos_cover_all_presets() {
         for preset in PRESETS {
             let rows = default_video_rows(preset);
             assert!(rows.iter().any(|(k, _)| k == "renderDistance"));
             assert!(rows.iter().any(|(k, _)| k == "particles"));
+            for (key, _) in rows {
+                assert!(
+                    key != "guiScale" && key != "bobView",
+                    "{preset} must not change interface or view settings: {key}"
+                );
+            }
         }
+    }
+
+    #[test]
+    fn legacy_video_rows_cannot_touch_interface_keys() {
+        let legacy = vec![
+            ("renderDistance".to_string(), "6".to_string()),
+            ("guiScale".to_string(), "3".to_string()),
+            ("bobView".to_string(), "false".to_string()),
+            ("chatOpacity".to_string(), "0.4".to_string()),
+        ];
+        let clean = sanitize_video_rows(&legacy);
+        assert_eq!(clean, vec![("renderDistance".to_string(), "6".to_string())]);
+        let merged = merge_restored_managed_options(
+            "renderDistance:6\nguiScale:2\n",
+            "renderDistance:16\nguiScale:3\n",
+            &managed_keys_from_rows(&legacy),
+        );
+        assert!(merged.contains("renderDistance:16\n"));
+        assert!(merged.contains("guiScale:2\n"));
+    }
+
+    #[test]
+    fn options_restore_keeps_interface_settings_and_strips_managed_keys() {
+        let managed = vec!["renderDistance".to_string(), "cloudRange".to_string()];
+        let restored = "renderDistance:16\ncloudRange:64\nlang:ru_ru\nguiScale:2\n";
+        let current = "renderDistance:4\nlang:ru_ru\nguiScale:3\nchatOpacity:0.4\n";
+        let merged = merge_restored_managed_options(current, restored, &managed);
+        assert!(merged.contains("renderDistance:16\n"));
+        assert!(merged.contains("cloudRange:64\n"));
+        assert!(merged.contains("lang:ru_ru\n"));
+        assert!(merged.contains("guiScale:3\n"));
+        assert!(merged.contains("chatOpacity:0.4\n"));
+        assert!(!merged.contains("renderDistance:4"));
+        let stripped = strip_managed_options(current, &managed);
+        assert!(!stripped.contains("renderDistance"));
+        assert!(stripped.contains("guiScale:3\n"));
+        assert!(stripped.contains("chatOpacity:0.4\n"));
     }
 
     #[test]
@@ -1638,9 +1765,30 @@ mod tests {
         assert_eq!(fs::read_to_string(dir.join("config/unrelated.properties")).unwrap(), untouched);
         assert!(state.backups.contains_key("options.txt"));
         assert!(!state.backups.contains_key("config/unrelated.properties"));
-
-        restore_baseline(&dir, &mut state, &backup, false).unwrap();
-        assert_eq!(fs::read_to_string(dir.join("options.txt")).unwrap(), "renderDistance:16\nrenderClouds:\"true\"\nlang:ru_ru\n");
+        // Interface settings changed by the player after applying the preset
+        // must survive restoring/applying it.
+        let managed: Vec<String> = rows.iter().map(|(key, _)| key.clone()).collect();
+        let modified = "renderDistance:6\nrenderClouds:\"false\"\nlang:ru_ru\nguiScale:2\nchatOpacity:0.4\n";
+        fs::write(dir.join("options.txt"), modified).unwrap();
+        restore_baseline(&dir, &mut state, &backup, false, &managed).unwrap();
+        let restored = fs::read_to_string(dir.join("options.txt")).unwrap();
+        assert!(restored.contains("renderDistance:16\n"));
+        assert!(restored.contains("renderClouds:\"true\"\n"));
+        assert!(restored.contains("lang:ru_ru\n"));
+        assert!(restored.contains("guiScale:2\n"));
+        assert!(restored.contains("chatOpacity:0.4\n"));
+        // Apply again and verify the interface values stay untouched.
+        apply_profile_files(&dir, "low", &rows, &mut state, &backup, false).unwrap();
+        let applied = fs::read_to_string(dir.join("options.txt")).unwrap();
+        assert!(applied.contains("renderDistance:6\n"));
+        assert!(applied.contains("guiScale:2\n"));
+        assert!(applied.contains("chatOpacity:0.4\n"));
+        restore_baseline(&dir, &mut state, &backup, false, &managed).unwrap();
+        let options = fs::read_to_string(dir.join("options.txt")).unwrap();
+        assert!(options.contains("renderDistance:16\n"));
+        assert!(options.contains("renderClouds:\"true\"\n"));
+        assert!(options.contains("lang:ru_ru\n"));
+        assert!(options.contains("guiScale:2\n"));
         assert_eq!(fs::read_to_string(dir.join("config/particular-custom.toml")).unwrap(), particular);
         assert_eq!(fs::read_to_string(dir.join("config/iris.properties")).unwrap(), iris);
         let _ = fs::remove_dir_all(&base);
