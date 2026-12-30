@@ -77,8 +77,16 @@ async function verifyRelease() {
   const sums = parseSums(await (await get(`https://github.com/${REPO}/releases/download/v${version}/SHA256SUMS`)).text())
   if (!sums.size) throw new Error(`SHA256SUMS of release v${version} is empty`)
   console.log(`Manifest: ${version}, release SHA256SUMS lists ${sums.size} files`)
-  for (const [key, entry] of Object.entries(manifest.platforms || {})) {
+  const entries = [
+    ...Object.entries(manifest.platforms || {}).map(([key, entry]) => [key, entry, true]),
+    ...Object.entries(manifest.downloads || {}).map(([key, entry]) => [key, entry, false]),
+  ]
+  for (const [key, entry, needsSignature] of entries) {
     const url = entry.url || entry.github
+    if (needsSignature && (typeof entry.signature !== 'string' || !entry.signature.trim())) {
+      fail(`${key}: update platform entry has no signature`)
+      continue
+    }
     if (!url) {
       fail(`${key}: the manifest entry has no url`)
       continue

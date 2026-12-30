@@ -54,7 +54,7 @@ export const changesFromSubjects = changesFromCommits
 
 const fileName = (url) => decodeURIComponent(new URL(url).pathname.split('/').pop())
 
-export function releaseNotes({ version, changes = [], platforms = {} }) {
+export function releaseNotes({ version, changes = [], platforms = {}, downloads = {} }) {
   const buttons = DOWNLOADS.map(
     ({ os, label }) =>
       `<a href="${SITE}/dl/${os}"><img src="${PUBLIC_REPO_RAW}/v${version}/.github/readme/download-${os}-en.png" width="260" alt="Download for ${label}"></a>`,
@@ -73,8 +73,9 @@ export function releaseNotes({ version, changes = [], platforms = {} }) {
     parts.push(`### What's new\n\n${shown.join('\n')}`)
   }
 
-  const rows = VERSION_FILES.filter(({ key }) => platforms[key]?.url).map(
-    ({ key, label }) => `| ${label} | [${fileName(platforms[key].url)}](${platforms[key].url}) |`,
+  const files = { ...downloads, ...platforms }
+  const rows = VERSION_FILES.filter(({ key }) => files[key]?.url).map(
+    ({ key, label }) => `| ${label} | [${fileName(files[key].url)}](${files[key].url}) |`,
   )
   if (rows.length) {
     parts.push(`<details>\n<summary>Files of this exact version</summary>\n\n| System | File |\n| --- | --- |\n${rows.join('\n')}\n</details>`)

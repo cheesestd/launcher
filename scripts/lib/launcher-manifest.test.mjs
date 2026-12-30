@@ -76,6 +76,32 @@ describe('mergeReleaseManifest', () => {
       mergeReleaseManifest({ version: '2.3.1', platforms: {} }, { version: '2.3.2', release: {}, platforms: {} }),
     ).toThrow()
   })
+
+  test('выбрасывает записи без подписи обновления из platforms', () => {
+    const existing = {
+      version: '2.4.3',
+      platforms: {
+        'windows-x86_64': { url: 'https://x/setup.exe', signature: 'w', sha256: 'a'.repeat(64) },
+        'linux-x86_64-deb': { url: 'https://x/app.deb', sha256: 'b'.repeat(64) },
+      },
+    }
+    const merged = mergeReleaseManifest(existing, {
+      version: '2.4.3',
+      platforms: { 'linux-x86_64': { url: 'https://x/app.AppImage', signature: 'l', sha256: 'c'.repeat(64) } },
+      downloads: { 'linux-x86_64-deb': { url: 'https://x/app.deb', sha256: 'b'.repeat(64) } },
+    })
+    expect(Object.keys(merged.platforms)).toEqual(['windows-x86_64', 'linux-x86_64'])
+    expect(merged.downloads['linux-x86_64-deb']).toEqual({ url: 'https://x/app.deb', sha256: 'b'.repeat(64) })
+  })
+
+  test('не пропускает платформу без подписи', () => {
+    expect(() =>
+      mergeReleaseManifest(null, {
+        version: '2.4.3',
+        platforms: { 'linux-x86_64-rpm': { url: 'https://x/app.rpm', sha256: 'd'.repeat(64) } },
+      }),
+    ).toThrow()
+  })
 })
 
 describe('updateReleaseSums', () => {
@@ -143,8 +169,21 @@ describe('buildReleaseManifest', () => {
       url: 'https://x/appimage',
       sha256: '1'.repeat(64),
     })
-    expect(built.manifest.platforms['linux-x86_64-deb']).toEqual({ url: 'https://x/deb', sha256: '3'.repeat(64) })
-    expect(built.manifest.platforms['linux-x86_64-rpm']).toEqual({ url: 'https://x/rpm', sha256: '4'.repeat(64) })
+    for (const opKey of ['linux-x86_64', 'linux-aarch64']) {
+      const entry = built.manifest.platforms[opKey]
+      if (entry) {
+        expect(typeof entry.signature).toBe('string')
+        expect(entry.signature.trim().length).toBeGreaterThan(0)
+      }
+    }
+    expect(built.manifest.platforms['linux-x86_64-deb']).toBeUndefined()
+    expect(built.manifest.platforms['linux-x86_64-rpm']).toBeUndefined()
+    for (const [key, entry] of Object.entries(built.manifest.platforms)) {
+      expect(typeof entry.signature, `${key} must keep an update signature`).toBe('string')
+      expect(entry.signature.length).toBeGreaterThan(0)
+    }
+    expect(built.manifest.downloads['linux-x86_64-deb']).toEqual({ url: 'https://x/deb', sha256: '3'.repeat(64) })
+    expect(built.manifest.downloads['linux-x86_64-rpm']).toEqual({ url: 'https://x/rpm', sha256: '4'.repeat(64) })
     expect(built.manifest.platforms['darwin-aarch64']).toBeUndefined()
   })
 })

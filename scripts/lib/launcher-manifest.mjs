@@ -71,21 +71,41 @@ export function findLinuxAssets(assets, version) {
   return out
 }
 
-export function mergeReleaseManifest(existing, { version, release = {}, platforms }) {
+const isUpdaterPlatform = (entry) =>
+  entry &&
+  typeof entry === 'object' &&
+  !Array.isArray(entry) &&
+  typeof entry.signature === 'string' &&
+  entry.signature.trim() !== ''
+
+export function mergeReleaseManifest(existing, { version, release = {}, platforms, downloads = {} }) {
   if (!version) throw new Error('нужна версия релиза')
   if (existing && existing.version && existing.version !== version) {
     throw new Error(`latest.json от версии ${existing.version}, а релиз ${version}`)
   }
   const base = existing && typeof existing === 'object' && !Array.isArray(existing) ? existing : {}
-  const basePlatforms =
+  const rawPlatforms =
     base.platforms && typeof base.platforms === 'object' && !Array.isArray(base.platforms) ? base.platforms : {}
-  return {
+  // Tauri requires every entry in `platforms` to have a `signature`; drop
+  // legacy entries (deb/rpm/packages) that broke update parsing for everyone.
+  const basePlatforms = Object.fromEntries(Object.entries(rawPlatforms).filter(([, entry]) => isUpdaterPlatform(entry)))
+  const rawDownloads =
+    base.downloads && typeof base.downloads === 'object' && !Array.isArray(base.downloads) ? base.downloads : {}
+  const nextPlatforms = { ...basePlatforms, ...platforms }
+  const nextDownloads = { ...rawDownloads, ...downloads }
+  const manifest = {
     ...base,
     version,
     notes: base.notes || `Epoch Launcher ${version}`,
     pub_date: base.pub_date || release.published_at || new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
-    platforms: { ...basePlatforms, ...platforms },
+    platforms: nextPlatforms,
   }
+  for (const key of Object.keys(nextPlatforms)) {
+    if (!isUpdaterPlatform(nextPlatforms[key])) throw new Error(`у платформы ${key} нет подписи обновления`)
+  }
+  if (Object.keys(nextDownloads).length) manifest.downloads = nextDownloads
+  else delete manifest.downloads
+  return manifest
 }
 
 export function updateReleaseSums({ existingText, assets, manifestText, hashes = new Map() }) {
@@ -117,6 +137,7 @@ export async function buildReleaseManifest({
 }) {
   const assets = release.assets || []
   const platforms = {}
+  const downloads = {}
   const hashes = new Map()
 
   // macOS releases are paused from time to time: add darwin entries only when
@@ -146,8 +167,9 @@ export async function buildReleaseManifest({
     }
   }
 
-  // Linux: AppImage is the updater payload; deb/rpm are direct downloads and
-  // do not have an updater signature.
+  // Linux: AppImage is the updater payload (with a Tauri signature); deb/rpm
+  // are direct downloads only and go under `downloads`. Putting them in
+  // `platforms` broke the updater for every OS with "missing field signature".
   const linuxAssets = findLinuxAssets(assets, version)
   for (const { key } of LINUX_PLATFORMS) {
     const found = linuxAssets[key]
@@ -173,14 +195,14 @@ export async function buildReleaseManifest({
       let extraHash = assetDigest(asset)
       if (!extraHash) extraHash = sha256(await fetchBytes(asset.browser_download_url))
       hashes.set(asset.name, extraHash)
-      platforms[extraKey] = {
+      downloads[extraKey] = {
         url: asset.browser_download_url,
         sha256: extraHash,
       }
     }
   }
 
-  const manifest = mergeReleaseManifest(existing, { version, release, platforms })
+  const manifest = mergeReleaseManifest(existing, { version, release, platforms, downloads })
   const manifestText = JSON.stringify(manifest, null, 2) + '\n'
-  return { manifest, manifestText, platforms, hashes }
+  return { manifest, manifestText, platforms, downloads, hashes }
 }

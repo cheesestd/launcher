@@ -68,7 +68,7 @@ npm ci
 npm run build:linux
 ```
 
-Workflow [.github/workflows/linux.yml](.github/workflows/linux.yml) собирает обе архитектуры (`x86_64` и `aarch64`) в контейнерах Ubuntu 22.04, перепаковывает AppImage без встроенных `libwayland` и `libsoup2`, проверяет, что deb и AppImage содержат рабочий ELF, собирает Linux-загрузчик (`epoch-launcher-setup-linux-<arch>`), подписывает сырой AppImage ключом minisign (`TAURI_SIGNING_PRIVATE_KEY`) и прикладывает файлы к выбранному тегу релиза. Запускается вручную с тегом (например, `v2.4.2`) или из GitHub Actions. `scripts/launcher-manifest.mjs` добавляет в `latest.json` записи Linux `AppImage` и `deb`/`rpm`.
+Workflow [.github/workflows/linux.yml](.github/workflows/linux.yml) собирает обе архитектуры (`x86_64` и `aarch64`) в контейнерах Ubuntu 22.04, перепаковывает AppImage без встроенных `libwayland` и `libsoup2`, проверяет, что deb и AppImage содержат рабочий ELF, собирает Linux-загрузчик (`epoch-launcher-setup-linux-<arch>`), подписывает сырой AppImage ключом minisign (`TAURI_SIGNING_PRIVATE_KEY`) и прикладывает файлы к выбранному тегу релиза. Запускается вручную с тегом (например, `v2.4.2`) или из GitHub Actions. `scripts/launcher-manifest.mjs` добавляет в `latest.json` записи Linux `AppImage` в `platforms` (обновлятору нужна подпись у каждой записи `platforms`), а пакеты `deb`/`rpm` — отдельно в `downloads`.
 
 В GitHub Actions настроен workflow [.github/workflows/macos.yml](.github/workflows/macos.yml): при публикации релиза или ручном запуске он собирает DMG для Apple Silicon и Intel на macOS-раннерах и прикладывает их к релизу. Если в секретах репозитория задан `TAURI_SIGNING_PRIVATE_KEY`, туда же попадают подписанные `.app.tar.gz` и `.sig` для автообновления.
 
