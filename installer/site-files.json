@@ -11,17 +11,17 @@
     },
     {
       "name": "epoch-launcher-setup-linux-x86_64",
-      "sha256": "c3fd6eeefad8e6a78f92b29ed9bc2c69159ab9349b7b322dddd226ae03d138c3",
+      "sha256": "abcdd396e88dbd8982ba7c01d2f3588b7e9f3fa296b7f481b1aa752567dd0a30",
       "signed": "none",
       "signer": "Cheese Studio (Linux stub, checksum-verified)",
-      "built": "GitHub Actions, 30.12.2026"
+      "built": "GitHub Actions, 31.12.2026"
     },
     {
       "name": "epoch-launcher-setup-linux-aarch64",
-      "sha256": "fb5527557560312a6a9239b0bbc88d873ee2a0b5244bedcf23030483db148524",
+      "sha256": "544a9bb4b8ab26ccfe2a776af5d90e7b56b21cef5e4482993685c75c84905265",
       "signed": "none",
       "signer": "Cheese Studio (Linux stub, checksum-verified)",
-      "built": "GitHub Actions, 30.12.2026"
+      "built": "GitHub Actions, 31.12.2026"
     }
   ]
 }
