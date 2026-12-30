@@ -31,20 +31,40 @@
 .ch-tile-rar {
   display: inline-flex;
   align-items: center;
-  height: 20px;
-  padding: 0 7px;
-  font-size: 11px;
+  gap: 5px;
+  align-self: center;
+  max-width: 100%;
+  min-height: 18px;
+  padding: 2px 6px 2px 5px;
+  font-size: 10px;
   font-weight: 900;
-  letter-spacing: 0.01em;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   white-space: nowrap;
-  background: var(--rar);
-  color: #0b0d0c;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: color-mix(in srgb, var(--rar, var(--m-rarity-common)) 22%, var(--m-inset));
+  color: var(--rar, var(--m-fg-muted));
   --px-n: 4px;
   clip-path: var(--px-4);
 }
-.ch-tile-rar[data-rar='EPIC'],
-.ch-tile-rar[data-rar='MYTHIC'] { color: #fff }
-.ch-tile-rar[data-rar='RELIC'] { background: #060608; color: var(--rar) }
+.ch-tile-rar::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+}
+.ch-tile-rar[data-rar='LEGENDARY'],
+.ch-tile-rar[data-rar='MYTHIC'] {
+  background: var(--rar);
+  color: #1b1300;
+}
+.ch-tile-rar[data-rar='RELIC'] {
+  background: #ffe08a;
+  color: #1b1300;
+}
 .rar-fx > .rar-rv { display: none }
 .ch-tile[data-rar='RELIC'] > .rar-fx > .rar-rv {
   display: block;
@@ -94,3 +114,18 @@
   .rar-fx > i, .rar-fx > .rar-sp::before, .rar-fx > .rar-sp::after { animation: none !important }
   .rar-fx > .rar-gl { display: none !important }
 }
+
+.rar-plate {
+  display: inline-flex; align-items: center; gap: 5px; align-self: flex-start; max-width: 100%;
+  padding: 2px 6px 2px 5px;
+  background: color-mix(in srgb, var(--rar, var(--m-rarity-common)) 22%, var(--m-inset));
+  color: var(--rar, var(--m-fg-muted));
+  font-size: 10px; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  --px-n: 4px; clip-path: var(--px-4);
+}
+.rar-plate::before { content: ''; flex: none; width: 6px; height: 6px; background: currentColor; }
+.rar-plate[data-rar='LEGENDARY'],
+.rar-plate[data-rar='MYTHIC'] { background: var(--rar); color: #1b1300; }
+.rar-plate[data-rar='RELIC'] { background: #FFE08A; color: #1b1300; }
+.rar-plate.sm { padding: 1px 5px 1px 4px; font-size: 9px; }

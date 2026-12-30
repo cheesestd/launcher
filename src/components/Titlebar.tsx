@@ -34,6 +34,7 @@ export function Titlebar() {
     <div className={'titlebar' + (IS_MAC ? ' mac' : '')}>
       <div className="tb-drag" data-tauri-drag-region="" style={{ flex: 1 }}></div>
       <div className="tb-center">
+        <img src="/brand/epoch-emblem.png" alt="" style={{ width: '22px', height: '22px', borderRadius: '6px' }} />
         <span className="tb-name">EPOCH LAUNCHER</span>
       </div>
       {IS_MAC ? null : (

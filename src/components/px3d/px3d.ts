@@ -102,6 +102,7 @@ export const VOL_OF: Record<string, string> = {
   'i-ws-head': 'hat',
   'i-ws-body': 'pants',
   'i-ws-back': 'backpack',
+  'i-ws-wings': 'wings',
   'i-ws-pet': 'paw',
   'i-ws-emote': 'like',
 }

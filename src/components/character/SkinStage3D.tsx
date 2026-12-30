@@ -16,7 +16,7 @@ import {
 import { headLook } from '../../lib/headLook'
 import { onRenderGate, renderLive } from '../../lib/renderGate'
 import { textureSource } from '../../lib/textureSource'
-import { loadCosmeticModel, modelBody } from '../../lib/wardrobeCatalog'
+import { derivedCapeTexture, loadCosmeticModel, modelBody } from '../../lib/wardrobeCatalog'
 import { cosmeticAssetUrl } from '../../lib/cosmeticsAssets'
 import { maskedSkinUrl } from '../../lib/skinMask'
 import { readAnimations } from '../../lib/cosmeticAnimation'
@@ -43,6 +43,7 @@ export interface StageCosmetic {
   modelAsset?: string | null
   textureUrl: string
   textureAsset?: string | null
+  previewUrl?: string | null
   glowUrl?: string
   glowAsset?: string | null
   animation?: string | null
@@ -251,9 +252,9 @@ export function SkinStage3D({
     }
     let alive = true
     void textureSource(cape)
-      .then((src) => engine.setCape(src))
-      .then(() => {
-        if (!alive) engine.clearCape()
+      .then((src) => {
+        if (!alive) return
+        return engine.setCape(src)
       })
       .catch(() => {
         if (alive) engine.clearCape()
@@ -274,6 +275,8 @@ export function SkinStage3D({
         (item.modelAsset || item.modelFile) +
         ':' +
         (item.textureAsset || item.textureUrl) +
+        ':' +
+        (item.previewUrl || '') +
         ':' +
         (item.glowAsset || item.glowUrl || '') +
         ':' +
@@ -300,7 +303,9 @@ export function SkinStage3D({
           item.glowAsset ? cosmeticAssetUrl(item.glowAsset) : Promise.resolve(null),
         ])
         if (!alive) return
-        const textureUrl = assetTexture || item.textureUrl
+        const derived = !item.textureAsset && !assetTexture && item.previewUrl ? await derivedCapeTexture(item.previewUrl) : null
+        if (!alive) return
+        const textureUrl = assetTexture || derived || item.textureUrl
         const glowUrl = assetGlow || item.glowUrl
         try {
           const pieces = buildCosmetic(

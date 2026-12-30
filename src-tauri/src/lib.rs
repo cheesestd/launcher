@@ -29,7 +29,9 @@ pub mod pack;
 mod picture;
 mod playtime;
 mod secrets;
+mod shots;
 mod skins;
+mod window_state;
 
 type Slot = Arc<Mutex<Child>>;
 type Slots = Mutex<HashMap<String, Slot>>;
@@ -2403,48 +2405,6 @@ async fn share_log(profile: String, name: String) -> Result<String, String> {
         .ok_or_else(|| "Сервер не вернул ссылку".to_string())
 }
 
-fn screenshots_dir(profile: &str) -> PathBuf {
-    let (dir, _) = content_dir(profile, "mod").unwrap_or((game_root(), "mods"));
-    dir.parent().map(|p| p.join("screenshots")).unwrap_or_default()
-}
-
-#[tauri::command]
-fn list_screenshots(app: AppHandle, profile: String) -> Value {
-    let base = screenshots_dir(&profile);
-    let scope = app.asset_protocol_scope();
-    let mut out = vec![];
-    if let Ok(entries) = fs::read_dir(&base) {
-        for entry in entries.flatten() {
-            let name = entry.file_name().to_string_lossy().to_string();
-            if !name.to_lowercase().ends_with(".png") {
-                continue;
-            }
-            let path = entry.path();
-            // Each screenshot is granted to the asset protocol explicitly: the
-            // webview must not be able to read the rest of the game folder.
-            let _ = scope.allow_file(&path);
-            let meta = entry.metadata().ok();
-            out.push(json!({
-                "name": name,
-                "path": path.to_string_lossy(),
-                "size": meta.as_ref().map(|m| m.len()).unwrap_or(0),
-                "at": meta.and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0),
-            }));
-        }
-    }
-    out.sort_by(|a, b| {
-        b.get("at").and_then(|v| v.as_u64()).unwrap_or(0).cmp(&a.get("at").and_then(|v| v.as_u64()).unwrap_or(0))
-    });
-    Value::Array(out)
-}
-
-#[tauri::command]
-fn open_screenshots(profile: String) -> Result<(), String> {
-    let base = screenshots_dir(&profile);
-    fs::create_dir_all(&base).ok();
-    open_native(&base, false)
-}
-
 #[tauri::command]
 fn list_logs(profile: String) -> Value {
     let (dir, _) = content_dir(&profile, "mod").unwrap_or((game_root(), "mods"));
@@ -2653,18 +2613,6 @@ fn modpack_versions(_slug: String) -> Value {
 #[tauri::command]
 fn list_backups(_profile: String) -> Value {
     json!([])
-}
-
-#[tauri::command]
-fn count_screenshots(profile: String) -> u64 {
-    fs::read_dir(screenshots_dir(&profile))
-        .map(|entries| {
-            entries
-                .flatten()
-                .filter(|entry| entry.file_name().to_string_lossy().to_lowercase().ends_with(".png"))
-                .count() as u64
-        })
-        .unwrap_or(0)
 }
 
 #[tauri::command]
@@ -3807,6 +3755,8 @@ pub fn run() {
             let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/icon.png"))?;
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.set_icon(icon.clone());
+                window_state::restore(&window);
+                window_state::watch(app.handle(), &window);
             }
             // The webview plays the player's own tracks through the asset protocol.
             // Only the music folder is opened to it; secrets and the game folder stay out.
@@ -3875,8 +3825,12 @@ pub fn run() {
             delete_build_file,
             share_log,
             reveal_build_file,
-            list_screenshots,
-            open_screenshots,
+            shots::list_screenshots,
+            shots::open_screenshots,
+            shots::crop_screenshot,
+            shots::set_screenshot_note,
+            shots::delete_screenshot,
+            shots::save_screenshot_as,
             list_logs,
             read_log,
             files::default_java,
@@ -3914,7 +3868,7 @@ pub fn run() {
             modpack_info,
             modpack_versions,
             list_backups,
-            count_screenshots,
+            shots::count_screenshots,
             free_disk_space,
             ram_check,
             seed_video_options,

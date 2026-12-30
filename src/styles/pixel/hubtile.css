@@ -95,7 +95,8 @@
 }
 
 
-.ht-shop {
+.ht-shop,
+.ht-pass {
   --ht-h: 124px;
   --ht-bg: var(--m-ruby);
   --ht-bg-hi: color-mix(in srgb, var(--m-ruby) 88%, #fff);

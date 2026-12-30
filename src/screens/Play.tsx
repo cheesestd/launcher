@@ -9,6 +9,7 @@ import { SkinCta } from '../components/lobby/SkinCta'
 import { Recommend } from '../components/lobby/Recommend'
 import { LobbyAmbience } from '../components/lobby/LobbyAmbience'
 import { HubTile } from '../components/lobby/HubTile'
+import { PlayRubies } from '../components/lobby/PlayRubies'
 import { PixelField } from '../components/lobby/PixelField'
 import { LOADER_NAME, buildTitle } from '../lib/format'
 import { VIDEOS, videoSrcOf } from '../lib/wallpaper'
@@ -31,6 +32,26 @@ import '../styles/pixel/play.css'
 import '../styles/pixel/lobby.css'
 import '../styles/epoch-lobby.css'
 import '../styles/pixel/retention.css'
+import '../styles/pixel/economy.css'
+import '../stage/lobby-dock.css'
+
+function Plate() {
+  return (
+    <span className="dk-pl" aria-hidden="true">
+      <i />
+      <i />
+      <i />
+    </span>
+  )
+}
+
+function PlayArrow() {
+  return (
+    <svg className="dk-arr" viewBox="0 0 12 14" fill="currentColor" shapeRendering="crispEdges" aria-hidden="true">
+      <path d="M0 0h2v1h2v1h2v1h2v1h2v1h2v4h-2v1h-2v1h-2v1h-2v1h-2v1h-2z" />
+    </svg>
+  )
+}
 
 
 function LobbyBackdrop({ on }: { on: boolean }) {
@@ -89,18 +110,18 @@ export function Play({ on }: { on: boolean }) {
     if (!on) return
     let ro: ResizeObserver | null = null
     const fit = () => {
-      const tile = document.querySelector<HTMLElement>('.lobby-skin-tile')
+      const nav = document.querySelector<HTMLElement>('.lobby-nav')
       const banner = (document.querySelector('.lobby-rec') || document.querySelector('.lrec-wrap')) as HTMLElement | null
       const left = document.querySelector('.lobby-left') as HTMLElement | null
-      if (!tile || !banner || !left) return
+      if (!nav || !banner || !left) return
       const zoom = parseFloat(getComputedStyle(left).zoom) || 1
       const box = banner.getBoundingClientRect()
-      tile.style.position = 'relative'
-      tile.style.top = '0px'
-      const tileBox = tile.getBoundingClientRect()
+      nav.style.position = 'relative'
+      nav.style.top = '0px'
+      const navBox = nav.getBoundingClientRect()
       const centerLine = box.top + box.height / 2
-      const tileCenter = tileBox.top + tileBox.height / 2
-      tile.style.top = (centerLine - tileCenter) / zoom + 'px'
+      const navCenter = navBox.top + navBox.height / 2
+      nav.style.top = (centerLine - navCenter) / zoom + 'px'
     }
     const watch = () => {
       const banner = (document.querySelector('.lobby-rec') || document.querySelector('.lrec-wrap')) as HTMLElement | null
@@ -135,7 +156,6 @@ export function Play({ on }: { on: boolean }) {
 
   const warmTarget = on && sel ? sel.name : null
   useEffect(() => scheduleLaunchWarm(warmTarget, launchInProgress), [warmTarget])
-  const cardKind = sel ? 'build' : null
   const packProgress =
     packPhase === 'downloading' || packPhase === 'paused'
       ? {
@@ -180,6 +200,7 @@ export function Play({ on }: { on: boolean }) {
       <div className="lobby-left">
         <nav className="lobby-nav" aria-label={t('Разделы')}>
 
+          <HubTile kind="pass" />
           <HubTile kind="wardrobe" className="lobby-skin-tile" />
         </nav>
       </div>
@@ -192,47 +213,43 @@ export function Play({ on }: { on: boolean }) {
         <Installs inLobby />
         <RunningGames />
         {}
-        <div className="lobby-side-top">
-          <span />
-          <span className="lobby-tools" />
-        </div>
         <div className="lobby-row">
-          {}
-          {}
-          <div className="lobby-mode">
-            {}
-            <span className={'lobby-mode-card' + (cardKind ? ' kind-' + cardKind : ' empty')}>
-              <span className="lobby-mode-art">
-                <img className="lobby-mode-photo" src="/bg/epochmc.png" alt="" />
-              </span>
-              <span className="lobby-mode-body">
-                <span className="lobby-mode-lab">{t('Сейчас играем')}</span>
-                <b>{buildTitle(sel || profiles[0] || null)}</b>
-                {modeMeta ? (
-                  <span className="lobby-mode-meta">
-                    <span className="meta">{modeMeta}</span>
-                    <button
-                      type="button"
-                      className="lobby-edit"
-                      onClick={() => setBuildOpen(true)}
-                      title={t('Изменить')}
-                    >
-                      <Icon id="i-edit" />
-                    </button>
-                  </span>
-                ) : null}
-                {packStatus?.update && !packStatus?.legacy ? (
-                  <span className="meta" id="lobbyPackUpdate">
-                    <span className="hero-num">
-                      <Icon id="i-download" />
-                      {t('Доступна новая версия сборки')}
-                    </span>
-                  </span>
-                ) : null}
-              </span>
+          <div className={'dk-build' + (sel || profiles[0] ? ' has-set' : '')}>
+            <Plate />
+            <button
+              type="button"
+              className="dk-hit"
+              aria-label={t('Сменить сборку') + ': ' + buildTitle(sel || profiles[0] || null)}
+              onClick={() => setBuildOpen(true)}
+            />
+            <span className="dk-art" aria-hidden="true">
+              {sel || profiles[0] ? <img src="/bg/epochmc.png" alt="" draggable={false} /> : <Icon id="i-grid" />}
             </span>
+            <span className="dk-tx">
+              <small>{t('Сейчас играем')}</small>
+              <b className={'dk-name' + (buildTitle(sel || profiles[0] || null).length > 22 ? ' xs' : buildTitle(sel || profiles[0] || null).length > 14 ? ' sm' : '')}>
+                {buildTitle(sel || profiles[0] || null)}
+              </b>
+              {modeMeta ? <span className="dk-meta">{modeMeta}</span> : null}
+              {packStatus?.update && !packStatus?.legacy ? (
+                <span className="dk-note" id="lobbyPackUpdate">
+                  <Icon id="i-download" />
+                  {t('Доступна новая версия сборки')}
+                </span>
+              ) : null}
+            </span>
+            {sel || profiles[0] ? (
+              <button
+                type="button"
+                className="dk-set"
+                aria-label={t('Изменить')}
+                title={t('Изменить')}
+                onClick={() => setBuildOpen(true)}
+              >
+                <Icon id="i-edit" />
+              </button>
+            ) : null}
           </div>
-          {}
           <div className="play-col">
           {btn.kind === 'stop' ? (
             <button
@@ -245,6 +262,7 @@ export function Play({ on }: { on: boolean }) {
               disabled={gameStopping}
               onClick={() => stopRunningGame(btn.profile)}
             >
+              <Plate />
               <span className="lbl">
                 <Icon id="i-power" />
                 <span id="playLbl">{gameStopping ? t('Останавливаем…') : t('Остановить')}</span>
@@ -278,9 +296,10 @@ export function Play({ on }: { on: boolean }) {
                 else startPrelaunch(sel.name)
               }}
             >
+              <Plate />
               <span className="fill" style={btnBusy ? { width: btn.pct + '%' } : undefined}></span>
               <span className="lbl">
-                {btnBusy ? null : <Icon id="i-play" />}
+                {btnBusy ? null : <PlayArrow />}
                 <span id="playLbl">
                   {btnBusy ? (
                     <>
@@ -298,6 +317,7 @@ export function Play({ on }: { on: boolean }) {
               </span>
             </button>
           )}
+          <PlayRubies on={on} />
           </div>
           {btnCancel ? (
             <button

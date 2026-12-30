@@ -144,6 +144,73 @@ export async function resolveMaskUrls(
   return [...urls].sort()
 }
 
+const MANNEQUIN_CAPE = /(?:^|\/)[A-Z0-9]+_[A-Z0-9_]+_CAPE\.png(?:\?|$)/i
+const derivedCapes = new Map<string, Promise<string | null>>()
+
+export const hasCapePreviewFallback = (item: Pick<WardrobeItem, 'slot' | 'previewUrl'>): boolean =>
+  item.slot === 'CAPE' && !!item.previewUrl && MANNEQUIN_CAPE.test(item.previewUrl)
+
+export function derivedCapeTexture(previewUrl: string): Promise<string | null> {
+  if (!MANNEQUIN_CAPE.test(previewUrl)) return Promise.resolve(null)
+  const hit = derivedCapes.get(previewUrl)
+  if (hit) return hit
+  const task = new Promise<string | null>((resolve) => {
+    const img = new Image()
+    if (/^https?:/i.test(previewUrl)) img.crossOrigin = 'anonymous'
+    img.onerror = () => resolve(null)
+    img.onload = () => {
+      try {
+        const probe = document.createElement('canvas')
+        probe.width = img.naturalWidth
+        probe.height = img.naturalHeight
+        const pg = probe.getContext('2d', { willReadFrequently: true })
+        if (!pg) return resolve(null)
+        pg.drawImage(img, 0, 0)
+        const data = pg.getImageData(0, 0, probe.width, probe.height).data
+        let x0 = probe.width
+        let y0 = probe.height
+        let x1 = -1
+        let y1 = -1
+        for (let y = 0; y < probe.height; y++) {
+          for (let x = 0; x < probe.width; x++) {
+            if (data[(y * probe.width + x) * 4 + 3]! > 20) {
+              if (x < x0) x0 = x
+              if (x > x1) x1 = x
+              if (y < y0) y0 = y
+              if (y > y1) y1 = y
+            }
+          }
+        }
+        if (x1 < x0 || y1 < y0) return resolve(null)
+        const bw = x1 - x0 + 1
+        const bh = y1 - y0 + 1
+        const sy = y0 + Math.round(bh * 0.258)
+        const sh = y1 - sy + 1
+        if (sh < 4) return resolve(null)
+        const out = document.createElement('canvas')
+        out.width = 64
+        out.height = 32
+        const g = out.getContext('2d')
+        if (!g) return resolve(null)
+        g.imageSmoothingEnabled = true
+        g.imageSmoothingQuality = 'high'
+        g.drawImage(img, x0, sy, bw, sh, 1, 1, 10, 16)
+        g.drawImage(img, x0, sy, bw, sh, 12, 1, 10, 16)
+        g.drawImage(out, 1, 1, 1, 16, 0, 1, 1, 16)
+        g.drawImage(out, 10, 1, 1, 16, 11, 1, 1, 16)
+        g.drawImage(out, 1, 1, 10, 1, 1, 0, 10, 1)
+        g.drawImage(out, 12, 16, 10, 1, 11, 0, 10, 1)
+        resolve(out.toDataURL('image/png'))
+      } catch {
+        resolve(null)
+      }
+    }
+    img.src = previewUrl
+  })
+  derivedCapes.set(previewUrl, task)
+  return task
+}
+
 export async function resolveItemAssets(
   item: WardrobeItem,
   variant?: string | null,
@@ -154,8 +221,13 @@ export async function resolveItemAssets(
     textureAsset ? cosmeticAssetUrl(textureAsset) : Promise.resolve(null),
     glowAsset ? cosmeticAssetUrl(glowAsset) : Promise.resolve(null),
   ])
+  let textureUrl = texture || itemTexture(item, variant)
+  if (!texture && !textureAsset && !item.textureFile && !item.textureAsset && item.previewUrl && hasCapePreviewFallback(item)) {
+    const derived = await derivedCapeTexture(item.previewUrl)
+    if (derived) textureUrl = derived
+  }
   return {
-    textureUrl: texture || itemTexture(item, variant),
+    textureUrl,
     glowUrl: glow || itemGlow(item, variant),
   }
 }
@@ -217,8 +289,20 @@ export const chipHas = (chip: WardrobeChip, item: { slot: string; tags?: string[
 
 const BASE_SECTIONS = (t: (key: string) => string): WardrobeSection[] => [
   {
+    key: 'cape',
+    name: t('Плащи'),
+    icon: 'ws-cape',
+    chips: [{ key: 'CAPE', name: t('Плащи'), slots: ['CAPE'] }],
+  },
+  {
+    key: 'wings',
+    name: t('Крылья'),
+    icon: 'ws-wings',
+    chips: [{ key: 'WINGS', name: t('Крылья'), slots: ['WINGS'] }],
+  },
+  {
     key: 'head',
-    name: t('Голова'),
+    name: t('Шапки'),
     icon: 'ws-head',
     chips: [
       { key: 'HAT', name: t('Шляпы'), slots: ['HAT'] },
@@ -229,7 +313,7 @@ const BASE_SECTIONS = (t: (key: string) => string): WardrobeSection[] => [
   },
   {
     key: 'body',
-    name: t('Тело'),
+    name: t('Одежда'),
     icon: 'ws-body',
     chips: [
       { key: 'FULL_BODY', name: t('Костюмы'), slots: ['FULL_BODY'] },
@@ -243,10 +327,7 @@ const BASE_SECTIONS = (t: (key: string) => string): WardrobeSection[] => [
     key: 'back',
     name: t('Спина'),
     icon: 'ws-back',
-    chips: [
-      { key: 'WINGS', name: t('Крылья'), slots: ['WINGS'] },
-      { key: 'BACK', name: t('За спиной'), slots: ['BACK'] },
-    ],
+    chips: [{ key: 'BACK', name: t('За спиной'), slots: ['BACK'] }],
   },
   {
     key: 'pet',
@@ -255,14 +336,26 @@ const BASE_SECTIONS = (t: (key: string) => string): WardrobeSection[] => [
     chips: [{ key: 'PET', name: t('Питомцы'), slots: ['PET'] }],
   },
   {
-    key: 'aura',
-    name: t('Ауры'),
+    key: 'emote',
+    name: t('Эмоции'),
     icon: 'ws-emote',
-    chips: [{ key: 'EFFECT', name: t('Ауры'), slots: ['EFFECT', 'AURA', 'ICON'] }],
+    chips: [{ key: 'EMOTE', name: t('Эмоции'), slots: ['EMOTE'] }],
+  },
+  {
+    key: 'kill',
+    name: t('Убийства'),
+    icon: 'ws-kill',
+    chips: [{ key: 'KILL', name: t('Убийства'), slots: ['KILL'] }],
+  },
+  {
+    key: 'aura',
+    name: t('Эффекты'),
+    icon: 'ws-fx',
+    chips: [{ key: 'EFFECT', name: t('Эффекты'), slots: ['EFFECT', 'AURA', 'ICON'] }],
   },
 ]
 
-const HIDDEN_SLOTS = ['EMOTE', 'CAPE']
+const HIDDEN_SLOTS: string[] = []
 
 const KNOWN_SLOTS = new Set([...HIDDEN_SLOTS, ...BASE_SECTIONS((key) => key).flatMap((s) => s.chips.flatMap((c) => c.slots))])
 

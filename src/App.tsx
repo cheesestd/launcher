@@ -32,6 +32,7 @@ import { refreshGameNick } from './state/gameNick'
 import { warmHeads } from './lib/heads'
 import { Guard } from './components/Guard'
 import { useUi, closeModal, showToast } from './state/ui'
+import { useEconomy } from './state/economy'
 import { modalToClose, openLayers } from './lib/escClose'
 import { useWallpaper } from './state/wallpaper'
 import { claimJoin } from './lib/joinClaim'
@@ -138,6 +139,11 @@ export function App() {
   const prelaunchOpen = useUi((s) => s.prelaunch.open)
   const navPending = useUi((s) => s.navPending)
   const setScreen = useUi((s) => s.setScreen)
+  useEffect(() => {
+    if (!logged || !hasEpochSession()) return
+    void useEconomy.getState().enterDay()
+    void useEconomy.getState().refreshPlay()
+  }, [logged])
   
   useEffect(() => {
     
@@ -265,6 +271,8 @@ export function App() {
       warmHeads(useAccounts.getState().list.filter((x) => !x.avatar).map((x) => x.nick))
       void refreshGameNick()
       void refreshMsAccounts()
+      void useEconomy.getState().enterDay()
+      void useEconomy.getState().refreshPlay()
       void flushNativeCrashes()
       hideBoot()
       void windowReopened()
@@ -459,7 +467,7 @@ export function App() {
 
         <Login on={!logged} />
 
-        <div className="app" id="scr-app" style={{ display: logged ? 'flex' : 'none' }}>
+        <div className={'app' + (screen === 'play' ? '' : ' is-inner is-titled')} id="scr-app" style={{ display: logged ? 'flex' : 'none' }}>
           {(() => {
             const onNav = (s: ScreenId) => {
               setScreen(s)

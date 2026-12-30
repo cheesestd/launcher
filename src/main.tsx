@@ -28,8 +28,11 @@ import './styles/pixel/build-page.css'
 import './styles/pixel/build-extras.css'
 import { App } from './App'
 import './styles/classic.css'
+import './styles/pixel/layers.css'
 
 import './styles/13-lite.css'
+import './styles/pixel/backdrop.css'
+import './styles/pixel/shell-c6.css'
 
 import './styles/epoch-theme.css'
 import './styles/themes/emerald.css'
@@ -83,3 +86,4 @@ installBrokenImageGuard()
 
 const root = createRoot(document.getElementById('root')!)
 root.render(<App />)
+void import('./lib/backdrop').then((m) => m.initBackdrop())

@@ -71,6 +71,7 @@ function useFrames(draw: (t: number, dt: number) => void, fps: number, deps: unk
 const LOBBY_ROW_KEY = {}
 
 function measureSurfaces() {
+  if (document.documentElement.hasAttribute('data-stage-page')) return []
   const row = document.querySelector('.lobby-row')
   if (!(row instanceof HTMLElement)) return []
   const r = row.getBoundingClientRect()
@@ -97,7 +98,11 @@ function Snow({ scene }: { scene: FestiveScene }) {
     
     const look = () => {
       if (document.hidden) return
-      setHost(document.querySelector('.welcome') ?? document.querySelector('.hero-live'))
+      setHost(
+        document.querySelector('.welcome') ??
+          document.querySelector('.instance-page .inst-live') ??
+          document.querySelector('.hero-live'),
+      )
     }
     look()
     const id = setInterval(look, 500)

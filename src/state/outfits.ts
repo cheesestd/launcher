@@ -51,7 +51,7 @@ export function parseOutfits(raw: unknown): Outfit[] {
       skin: { url: source.url, slim: source.slim === true },
       cosmetics: Array.isArray(cosmetics)
         ? cosmetics
-            .filter((c): c is WornCosmetic => !!c && isStr(c.id) && isStr(c.slot) && c.slot !== 'EMOTE' && c.slot !== 'CAPE')
+            .filter((c): c is WornCosmetic => !!c && isStr(c.id) && isStr(c.slot) && c.slot !== 'EMOTE')
             .map((c) => ({ id: c.id, slot: c.slot, variant: isStr(c.variant) ? c.variant : undefined }))
         : [],
     })
@@ -83,7 +83,7 @@ export function parseWorn(raw: unknown): WornCosmetic[] {
   for (const value of raw) {
     if (!value || typeof value !== 'object') continue
     const { id, slot, variant } = value as Record<string, unknown>
-    if (!isStr(id) || !isStr(slot) || slot === 'EMOTE' || slot === 'CAPE' || slots.has(slot)) continue
+    if (!isStr(id) || !isStr(slot) || slot === 'EMOTE' || slots.has(slot)) continue
     slots.add(slot)
     out.push({ id, slot, variant: isStr(variant) ? variant : undefined })
   }

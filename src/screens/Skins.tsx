@@ -1,14 +1,17 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Icon } from '../components/Icon'
 import { SkinStage3D, type StageCosmetic } from '../components/character/SkinStage3D'
 import { FeedSection } from '../components/character/FeedSection'
 import { ItemGrid, ItemTile } from '../components/character/ItemTile'
 import { Outfits } from '../components/character/Outfits'
 import { FittingBar, type FitPiece } from '../components/character/FittingBar'
-import { WearShot } from '../components/character/WearShot'
-import { SectionBar, type Section } from '../components/character/Sections'
+import { SoloShot } from '../components/character/WearShot'
+import { SectionBar, type Chip, type Section } from '../components/character/Sections'
+import { WardrobeSearch, WardrobeSortSelect } from '../components/character/WardrobeTools'
+import { KillFeed } from '../components/character/KillFeed'
+import { CasesSection } from '../components/cases/CasesSection'
 import { SkinBody } from '../components/SkinBody'
-import { PixelField } from '../components/lobby/PixelField'
+import { normRarity, RARITY_TONE } from '../lib/rarity'
 import { hasTauri } from '../ipc/tauri'
 import {
   deleteTexture,
@@ -50,6 +53,7 @@ import {
   resolveMaskUrls,
   wardrobeSections,
   type WardrobeItem,
+  type WardrobeSection,
 } from '../lib/wardrobeCatalog'
 import { pieceCover } from '../lib/cosmeticCover'
 import { defaultVariant } from '../lib/cosmeticVariants'
@@ -67,12 +71,23 @@ import {
   type WornCosmetic,
 } from '../state/outfits'
 import { starredFirst, starredIds, toggleStar } from '../state/cosmeticStars'
-import { showToast } from '../state/ui'
+import { showToast, useUi } from '../state/ui'
+import { Pass } from './Pass'
+import { useEconomy } from '../state/economy'
 import { useT } from '../i18n'
 import { EPOCH_USER_KEY, getAccount, isEpochKind, useAccounts } from '../state/accounts'
 import { SKINS_TAKE_OFF_EVENT, SKINS_UPLOAD_EVENT, useTopBar } from '../state/topbar'
 import { UNLOAD_EVENT } from '../lib/window'
+import '../styles/17-v8-kit.css'
+import '../styles/19-v8-shop.css'
+import '../styles/pixel/wardrobe-bar.css'
+import '../styles/pixel/shop-card.css'
+import '../styles/pixel/rarity.css'
 import '../styles/pixel/character.css'
+import '../styles/pixel/wardrobe-stage.css'
+import '../styles/pixel/economy.css'
+
+const FxCanvas = lazy(() => import('../components/fx/FxCanvas'))
 
 interface StageSkin {
   skin: string
@@ -87,6 +102,11 @@ const FIRST_PAGE = 24
 const PAGE = 24
 const CAPE_CELLS = 16
 const snapCapePx = (px: number) => Math.max(1, Math.round(px / CAPE_CELLS)) * CAPE_CELLS
+
+const priceOf = (item: WardrobeItem): number | null => {
+  const base = item.priceRubies ?? item.variants.find((tone) => typeof tone.priceRubies === 'number')?.priceRubies ?? null
+  return base !== null && base > 0 ? base : null
+}
 
 const SKIN_UNDO_MS = 7000
 const pendingSkinDeletes = new Map<string, { timer: ReturnType<typeof setTimeout>; run: () => void }>()
@@ -236,6 +256,7 @@ function CosmeticArt({ item, variant, className }: { item: WardrobeItem; variant
   return (
     <img
       className={className}
+      data-cut={/(?:^|\/)[A-Z0-9]+_[A-Z0-9_]+_CAPE\b/i.test(src) ? 'head' : undefined}
       src={src}
       alt=""
       loading="lazy"
@@ -259,6 +280,8 @@ const OUTFIT_TONE = [
 export function Skins({ on }: { on: boolean }) {
   const t = useT()
   const { list, active } = useAccounts()
+  const skinsTab = useUi((s) => s.skinsTab)
+  const skinsAnchor = useUi((s) => s.skinsAnchor)
   const acc = getAccount()
   const accountId = active || acc?.id || 'guest'
   const epochUserId = localStorage.getItem(EPOCH_USER_KEY) || ''
@@ -290,11 +313,34 @@ export function Skins({ on }: { on: boolean }) {
   const [fitting, setFitting] = useState<WornCosmetic[]>([])
   const [outfits, setOutfits] = useState<Outfit[]>(() => loadOutfits(accountId))
   const [outfitBusy, setOutfitBusy] = useState<string | null>(null)
+  const [buyingId, setBuyingId] = useState<string | null>(null)
+  const [hoverRar, setHoverRar] = useState<string | null>(null)
+  const [hoverTry, setHoverTry] = useState<{ id: string; variant: string | null } | null>(null)
+  const [hoverFx, setHoverFx] = useState<{ style: string; rarity: string } | null>(null)
+  const rubies = useEconomy((state) => state.play?.balance ?? state.pass?.balance ?? 0)
   const fileRef = useRef<HTMLInputElement>(null)
-  const panelRef = useRef<HTMLDivElement>(null)
   const pickSkinRef = useRef<() => void>(() => {})
   const takeOffAllRef = useRef<() => void>(() => {})
   const spyQuiet = useRef(0)
+  const prevTab = useRef(skinsTab)
+  const hoverLeaveTimer = useRef(0)
+  useEffect(() => () => window.clearTimeout(hoverLeaveTimer.current), [])
+
+  useEffect(() => {
+    if (prevTab.current === skinsTab) return
+    prevTab.current = skinsTab
+    setCosmeticQuery('')
+    setQuery('')
+    setHoverRar(null)
+    setHoverTry(null)
+    setHoverFx(null)
+    window.clearTimeout(hoverLeaveTimer.current)
+    setFitting([])
+    setSection(skinsTab === 'skins' ? 'looks' : skinsTab === 'mine' ? 'cape' : 'cases')
+    spyQuiet.current = Date.now() + 500
+    const content = document.querySelector<HTMLElement>('.app > .content')
+    content?.scrollTo({ top: 0, behavior: 'auto' })
+  }, [skinsTab])
 
   useEffect(() => {
     const up = () => pickSkinRef.current()
@@ -315,6 +361,13 @@ export function Skins({ on }: { on: boolean }) {
     void loadWardrobe()
       .then((w) => setWardrobe(w.items.filter((i) => i.kind === 'skin')))
       .catch(() => undefined)
+  }, [])
+
+  useEffect(() => {
+    if (!serverCosmetics() || !hasEpochAccount()) return
+    const economy = useEconomy.getState()
+    if (!economy.pass) void economy.refreshPass()
+    if (!economy.play) void economy.refreshPlay()
   }, [])
 
   useEffect(() => {
@@ -585,13 +638,18 @@ export function Skins({ on }: { on: boolean }) {
         .filter((entry): entry is { worn: WornCosmetic; item: WardrobeItem } => !!entry.item && !entry.item.development),
     [fitting, byId],
   )
-  const previewItems = useMemo(
-    () => [
+  const previewItems = useMemo(() => {
+    const base = [
       ...wornItems.filter(({ worn: entry }) => !fittingItems.some(({ worn: fit }) => fit.slot === entry.slot)),
       ...fittingItems,
-    ],
-    [wornItems, fittingItems],
-  )
+    ]
+    const hover = hoverTry ? byId.get(hoverTry.id) : null
+    if (!hover) return base
+    return [
+      ...base.filter((entry) => entry.item.slot !== hover.slot && entry.item.id !== hover.id),
+      { worn: { id: hover.id, slot: hover.slot, variant: hoverTry?.variant ?? undefined }, item: hover },
+    ]
+  }, [wornItems, fittingItems, hoverTry, byId])
   const [skinMasks, setSkinMasks] = useState<string[]>([])
   useEffect(() => {
     let alive = true
@@ -615,6 +673,7 @@ export function Skins({ on }: { on: boolean }) {
         modelAsset: item.modelAsset,
         textureUrl: itemTexture(item, entry.variant),
         textureAsset: itemTextureAsset(item, entry.variant),
+        previewUrl: item.previewUrl ?? null,
         glowUrl: itemGlow(item, entry.variant),
         glowAsset: itemGlowAsset(item, entry.variant),
         animation: item.animation,
@@ -1008,8 +1067,48 @@ export function Skins({ on }: { on: boolean }) {
     })
   }
 
+  const reloadOwned = async () => {
+    try {
+      const answer = await loadServerOwned()
+      const restricted = new Set(Object.keys(answer.variants || {}))
+      const flags = new Set<string>()
+      for (const id of answer.items || []) {
+        if (!restricted.has(id)) {
+          flags.add(id)
+          continue
+        }
+        for (const variant of answer.variants?.[id] || []) flags.add(id + '~' + variant)
+      }
+      setOwned(flags)
+    } catch {
+    }
+  }
+
+  const purchaseCosmetic = async (item: WardrobeItem) => {
+    if (buyingId) return
+    if (!hasEpochAccount()) {
+      showToast(t('Войди в аккаунт Epoch'), 'error')
+      return
+    }
+    setBuyingId(item.id)
+    try {
+      await useEconomy.getState().buy(item.id)
+      setOwned((now) => new Set(now).add(item.id))
+      showToast(t('Куплено: {name}', { name: item.name }))
+      void reloadOwned()
+    } catch (error) {
+      const reason = String(error)
+      if (reason.includes('402')) showToast(t('Не хватает рубинов'), 'error')
+      else if (reason.includes('409')) {
+        setOwned((now) => new Set(now).add(item.id))
+        showToast(t('Эта вещь уже есть'))
+      } else showToast(t('Не удалось купить: {error}', { error: reason }), 'error')
+    } finally {
+      setBuyingId(null)
+    }
+  }
+
   const toggleCosmetic = (item: WardrobeItem) => {
-    if (item.slot === 'CAPE') return
     if (item.development) {
       showToast(t('В разработке...'))
       return
@@ -1024,8 +1123,16 @@ export function Skins({ on }: { on: boolean }) {
       return
     }
     const locked = !isOwned(item, defaultTone?.name)
+    if (item.slot === 'CAPE' && !locked) {
+      keepWorn([
+        ...worn.filter((entry) => entry.slot !== 'CAPE' && entry.id !== item.id),
+        { id: item.id, slot: item.slot, variant: defaultTone?.name },
+      ])
+      setFitting((now) => now.filter((entry) => entry.slot !== 'CAPE'))
+      showToast(t('Надето'))
+      return
+    }
     if (locked || fitting.some((entry) => entry.id === item.id)) {
-      if (locked && !fitting.some((entry) => entry.id === item.id)) showToast(t('Предпросмотр: вещь недоступна'))
       setFitting((now) =>
         now.some((entry) => entry.id === item.id)
           ? now.filter((entry) => entry.id !== item.id)
@@ -1074,8 +1181,83 @@ export function Skins({ on }: { on: boolean }) {
     showToast(t('Надето'))
   }
 
+  const wearOne = (item: WardrobeItem) => {
+    if (item.development) {
+      showToast(t('В разработке...'))
+      return
+    }
+    const tone = item.variants.length
+      ? item.variants.find((entry) => isOwned(item, entry.name)) || defaultVariant(item.variants)
+      : null
+    if (!isOwned(item, tone?.name)) {
+      toggleCosmetic(item)
+      return
+    }
+    const entry = { id: item.id, slot: item.slot, variant: tone?.name }
+    const next =
+      item.slot === 'CAPE'
+        ? [...worn.filter((wornEntry) => wornEntry.slot !== 'CAPE' && wornEntry.id !== item.id), entry]
+        : [...worn.filter((wornEntry) => wornEntry.slot !== item.slot && wornEntry.id !== item.id), entry]
+    keepWorn(next)
+    setFitting((now) => now.filter((fit) => fit.slot !== item.slot && fit.id !== item.id))
+    showToast(t('Надето'))
+  }
+
   const toneOf = (id: string, tone: string) => {
     setFitting((now) => now.map((entry) => (entry.id === id ? { ...entry, variant: tone } : entry)))
+  }
+
+  const previewToneOf = (item: WardrobeItem): string | undefined => {
+    if (!item.variants.length) return undefined
+    const wornEntry = worn.find((entry) => entry.id === item.id)
+    if (wornEntry) return wornEntry.variant ?? undefined
+    const fit = fitting.find((entry) => entry.id === item.id)
+    if (fit) return fit.variant ?? undefined
+    return (item.variants.find((entry) => isOwned(item, entry.name)) || defaultVariant(item.variants))?.name ?? undefined
+  }
+
+  const previewCosmetic = (item: WardrobeItem) => {
+    if (item.development) {
+      showToast(t('В разработке...'))
+      return
+    }
+    const wornEntry = worn.find((entry) => entry.id === item.id)
+    if (skinsTab === 'mine') {
+      if (wornEntry) {
+        keepWorn(worn.filter((entry) => entry !== wornEntry))
+        setFitting((now) => now.filter((entry) => entry.id !== item.id))
+        showToast(t('Снято'))
+        return
+      }
+      if (isOwned(item) && item.variants.length <= 1) {
+        wearOne(item)
+        return
+      }
+    }
+    const tone = previewToneOf(item)
+    if (wornEntry) {
+      if (fitting.some((entry) => entry.id === item.id)) setFitting((now) => now.filter((entry) => entry.id !== item.id))
+      return
+    }
+    setFitting((now) =>
+      now.some((entry) => entry.id === item.id)
+        ? now.filter((entry) => entry.id !== item.id)
+        : [...now.filter((entry) => entry.slot !== item.slot), { id: item.id, slot: item.slot, variant: tone }],
+    )
+  }
+
+  const hoverCard = (item: WardrobeItem | null, rarity?: string | null) => {
+    window.clearTimeout(hoverLeaveTimer.current)
+    if (item) {
+      setHoverFx(null)
+      setHoverTry({ id: item.id, variant: previewToneOf(item) ?? null })
+      setHoverRar(rarity ?? item.rarity)
+      return
+    }
+    hoverLeaveTimer.current = window.setTimeout(() => {
+      setHoverTry(null)
+      setHoverRar(null)
+    }, 90)
   }
 
   const currentLook = (): Outfit | null => {
@@ -1132,33 +1314,58 @@ export function Skins({ on }: { on: boolean }) {
     showToast(t('Образ «{name}» удалён', { name: outfit.name }))
   }
 
-  const sections = useMemo(() => wardrobeSections(catalog, t), [catalog, t])
-  const sectionList: Section[] = [
+  const sections = useMemo(() => {
+    const list = wardrobeSections(catalog, t).filter((sec) => sec.key !== 'kill')
+    const kill: WardrobeSection = {
+      key: 'kill',
+      name: t('Убийства'),
+      icon: 'ws-kill',
+      chips: [{ key: 'KILL', name: t('Убийства'), slots: ['KILL'] }],
+    }
+    const at = list.findIndex((sec) => sec.key === 'emote')
+    if (at >= 0) list.splice(at + 1, 0, kill)
+    else list.push(kill)
+    return list
+  }, [catalog, t])
+  const skinSectionList: Section[] = [
     { key: 'looks', name: t('Образы'), icon: 'ws-looks' },
     { key: 'skin', name: t('Скины'), icon: 'ws-skin' },
-    { key: 'cape', name: t('Плащи'), icon: 'ws-cape' },
-    ...sections.map((entry) => ({ key: entry.key, name: entry.name, icon: entry.icon })),
   ]
 
   const pickSection = (key: string) => {
     setSection(key)
     if (key === 'skin') setQuery('')
-    const panel = panelRef.current
+    const content = document.querySelector<HTMLElement>('.app > .content')
     const el = document.getElementById('ch-feed-' + key)
-    if (!panel || !el) return
-    const sticky = panel.querySelector('.ch-sticky') as HTMLElement | null
-    const offset = (sticky?.getBoundingClientRect().height ?? 0) + 8
-    const top = el.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop - offset
+    if (!content || !el) return
+    const bar = document.querySelector<HTMLElement>('#s-skins .wd-line')
+    const offset = 56 + (bar?.offsetHeight ?? 56) + 10
+    const top = el.getBoundingClientRect().top - content.getBoundingClientRect().top + content.scrollTop - offset
     spyQuiet.current = Date.now() + 900
-    // Мгновенный переход не даёт промежуточным ленивым секциям изменить
-    // раскладку и увести прокрутку в соседнюю категорию.
-    panel.scrollTo({ top: Math.max(0, top), behavior: 'auto' })
+    content.scrollTo({ top: Math.max(0, top), behavior: 'auto' })
   }
 
   useEffect(() => {
+    if (!on || skinsTab !== 'shop' || !skinsAnchor) return
+    let tries = 0
+    let timer = 0
+    const jump = () => {
+      const el = document.getElementById('ch-feed-' + skinsAnchor)
+      if (!el) {
+        if (++tries < 12) timer = window.setTimeout(jump, 100)
+        return
+      }
+      pickSection(skinsAnchor)
+      useUi.getState().setSkinsTab('shop')
+    }
+    timer = window.setTimeout(jump, 60)
+    return () => window.clearTimeout(timer)
+  }, [on, skinsTab, skinsAnchor])
+
+  useEffect(() => {
     if (!on) return
-    const panel = panelRef.current
-    if (!panel || typeof IntersectionObserver === 'undefined') return
+    const content = document.querySelector<HTMLElement>('.app > .content')
+    if (!content || typeof IntersectionObserver === 'undefined') return
     const io = new IntersectionObserver(
       (entries) => {
         if (Date.now() < spyQuiet.current) return
@@ -1167,50 +1374,67 @@ export function Skins({ on }: { on: boolean }) {
         const key = (top.target as HTMLElement).dataset.feed?.replace('ch-feed-', '')
         if (key) setSection((now) => (now === key ? now : key))
       },
-      { root: panel, rootMargin: '-150px 0px -55% 0px', threshold: 0 },
+      { root: content, rootMargin: '-140px 0px -55% 0px', threshold: 0 },
     )
-    for (const el of panel.querySelectorAll<HTMLElement>('.ch-feed-sec')) io.observe(el)
+    for (const el of content.querySelectorAll<HTMLElement>('#s-skins .ch-feed-sec')) io.observe(el)
     return () => io.disconnect()
-  }, [on, catalog, sections])
+  }, [on, catalog, sections, skinsTab, cosmeticQuery, feedSort, owned])
 
   const cosmeticNorm = cosmeticQuery.trim().toLowerCase()
-  const cosmeticPool = useMemo(() => catalog.filter((item) => item.slot !== 'EMOTE' && item.slot !== 'CAPE'), [catalog])
+  const cosmeticAll = useMemo(() => catalog.filter((item) => !item.development), [catalog])
+  const shopPool = cosmeticAll
+  const minePool = useMemo(() => cosmeticAll.filter((item) => isOwned(item)), [cosmeticAll, owned, skinsTab])
+  const cosmeticPool = skinsTab === 'mine' ? minePool : shopPool
 
   const order = (items: WardrobeItem[]) => {
     const kept = cosmeticNorm ? items.filter((item) => item.name.toLowerCase().includes(cosmeticNorm)) : items
     const sorted =
       feedSort === 'new'
         ? kept.slice().sort((a, b) => (b.releasedAt || '').localeCompare(a.releasedAt || ''))
-        : kept.slice().sort((a, b) => b.sales30d - a.sales30d)
-    const withStars = starredFirst(sorted, (item) => item.id, stars)
-    const unlocked = withStars.filter((item) => isOwned(item))
-    const locked = withStars.filter((item) => !isOwned(item))
-    return [...unlocked, ...locked]
+        : kept.slice().sort((a, b) => b.sales30d - a.sales30d || (b.releasedAt || '').localeCompare(a.releasedAt || ''))
+    return starredFirst(sorted, (item) => item.id, stars)
   }
 
   const feedBlocks = useMemo(() => {
-    const rest = sections.map((sec) => {
-      const picked = chipBy['feed:' + sec.key] ?? '*'
-      const def = sec.chips.find((chip) => chip.key === picked)
-      const own = cosmeticPool.filter((item) => sec.chips.some((chip) => chipHas(chip, item)))
-      return {
-        key: sec.key,
-        name: sec.name,
-        chips: [
-          { key: '*', name: t('Все'), count: own.length },
-          ...sec.chips.map((chip) => ({
-            key: chip.key,
-            name: chip.name,
-            count: cosmeticPool.filter((item) => chipHas(chip, item)).length,
-          })),
-        ],
-        chip: def ? picked : '*',
-        slots: sec.chips.flatMap((chip) => chip.slots),
-        list: order(def ? own.filter((item) => chipHas(def, item)) : own),
-      }
-    })
-    return rest
-  }, [cosmeticPool, sections, chipBy, cosmeticNorm, feedSort, stars, owned, t])
+    return sections
+      .map((sec) => {
+        if (sec.key === 'cape') return null
+        if (sec.key === 'kill') {
+          return {
+            key: 'kill',
+            name: sec.name,
+            icon: sec.icon,
+            chips: [] as Chip[],
+            chip: '*',
+            slots: [] as string[],
+            list: [] as WardrobeItem[],
+            kill: true,
+          }
+        }
+        const own = cosmeticPool.filter((item) => sec.chips.some((chip) => chipHas(chip, item)))
+        if (!own.length) return null
+        const chipCounts = sec.chips
+          .map((chip) => ({ key: chip.key, name: chip.name, count: own.filter((item) => chipHas(chip, item)).length }))
+          .filter((chip) => chip.count > 0)
+        const chips = [{ key: '*', name: t('Все'), count: own.length }, ...chipCounts]
+        const picked = chipBy['feed:' + sec.key] ?? '*'
+        const pickedChip = picked !== '*' ? sec.chips.find((chip) => chip.key === picked) : null
+        const filtered = pickedChip ? own.filter((item) => chipHas(pickedChip, item)) : own
+        const list = order(filtered)
+        if (!list.length) return null
+        return {
+          key: sec.key,
+          name: sec.name,
+          icon: sec.icon,
+          chips,
+          chip: pickedChip ? pickedChip.key : '*',
+          slots: sec.chips.flatMap((chip) => chip.slots),
+          list,
+          kill: false,
+        }
+      })
+      .filter((block): block is NonNullable<typeof block> => block !== null)
+  }, [cosmeticPool, sections, chipBy, cosmeticNorm, feedSort, stars, t])
 
   const shownIn = (key: string) => shownBy[key] ?? FIRST_PAGE
   const showMoreIn = (key: string) => setShownBy((now) => ({ ...now, [key]: (now[key] ?? FIRST_PAGE) + PAGE }))
@@ -1224,19 +1448,33 @@ export function Skins({ on }: { on: boolean }) {
     const entry = worn.find((worn) => worn.id === item.id)
     const trying = !item.development && !entry && fitting.some((fit) => fit.id === item.id)
     const variant = entry?.variant ?? fitting.find((fit) => fit.id === item.id)?.variant
-    const locked = item.development || (serverCosmetics() && !isOwned(item, variant))
+    const ownedNow = isOwned(item, variant)
+    const price = priceOf(item)
+    const inShop = skinsTab === 'shop'
+    const forSale = serverCosmetics() && !ownedNow && !item.development && price !== null && (inShop || hasEpochAccount())
+    const locked = item.development || (serverCosmetics() && !ownedNow && !forSale)
+    const status = ownedNow
+      ? undefined
+      : item.development
+        ? t('В разработке...')
+        : locked
+          ? t('Недоступно')
+          : undefined
+    const action = ownedNow
+      ? entry
+        ? { actionLabel: t('Снять'), actionSecondary: true, onAction: () => toggleCosmetic(item) }
+        : { actionLabel: t('Надеть'), onAction: () => wearOne(item) }
+      : null
     return (
       <ItemTile
         key={item.id}
         art={
-          item.development || !stage ? (
+          item.development ? (
             <CosmeticArt item={item} variant={variant} />
           ) : (
-            <WearShot
+            <SoloShot
               item={item}
-              variant={variant}
-              skin={stage.skin}
-              slim={stage.slim}
+              variant={variant ?? defaultVariant(item.variants)?.name ?? null}
               fallback={<CosmeticArt item={item} variant={variant} />}
             />
           )
@@ -1244,13 +1482,29 @@ export function Skins({ on }: { on: boolean }) {
         name={item.name}
         rarity={item.rarity}
         locked={locked}
-        status={item.development ? t('В разработке...') : locked ? t('Недоступно') : undefined}
+        status={status}
+        actionLabel={action?.actionLabel}
+        actionSecondary={action?.actionSecondary}
+        onAction={action?.onAction}
+        buy={
+          forSale && price !== null
+            ? {
+                amount: price,
+                canAfford: rubies >= price,
+                busy: buyingId === item.id,
+                label: rubies >= price ? t('Купить') : t('Не хватает {n}', { n: price - rubies }),
+                onBuy: () => void purchaseCosmetic(item),
+              }
+            : undefined
+        }
         on={!!entry}
         trying={trying}
         track={entry ? 'item_take_off' : trying ? 'item_try_on' : 'item_wear'}
         kind="item"
         itemId={item.id}
-        onClick={() => toggleCosmetic(item)}
+        onEnter={() => hoverCard(item)}
+        onLeave={() => hoverCard(null)}
+        onClick={() => previewCosmetic(item)}
         star={{ on: stars.includes(item.id), toggle: () => setStars(toggleStar(item.id)) }}
       />
     )
@@ -1287,15 +1541,7 @@ export function Skins({ on }: { on: boolean }) {
   )
 
   const searchBox = (placeholder: string, value: string, set: (value: string) => void) => (
-    <div className="input sm ch-search">
-      <Icon id="i-search" />
-      <input placeholder={placeholder} value={value} onChange={(event) => set(event.target.value)} />
-      {value ? (
-        <button className="ch-search-x" aria-label={t('Очистить')} onClick={() => set('')}>
-          <Icon id="i-x" />
-        </button>
-      ) : null}
-    </div>
+    <WardrobeSearch value={value} onChange={set} label={placeholder} track="wardrobe_search_clear" />
   )
 
   const skinChips = [
@@ -1337,6 +1583,10 @@ export function Skins({ on }: { on: boolean }) {
     useTopBar.getState().setSkinsWorn(canTakeOff)
   }, [canTakeOff])
 
+  const serverCapes = serverCosmetics() ? catalog.filter((item) => item.slot === 'CAPE' && !item.development) : []
+  const ownedServerCapes = hasEpochAccount() ? order(serverCapes.filter((item) => isOwned(item))) : []
+  const shopCapes = order(serverCapes.filter((item) => priceOf(item) !== null))
+
   const capePanel = (
     <FeedSection id="ch-feed-cape" title={t('Плащи')} height={260}>
       {() => {
@@ -1371,11 +1621,6 @@ export function Skins({ on }: { on: boolean }) {
               available: !!ownedCape || open || !!grant,
             }
           })
-          const available = entries.filter((entry) => entry.available)
-          const ordered =
-            available.length > 0 && available.length < entries.length
-              ? [...available, ...entries.filter((entry) => !entry.available)]
-              : entries
           const renderPreset = ({
             preset,
             ownedCape,
@@ -1383,21 +1628,17 @@ export function Skins({ on }: { on: boolean }) {
             open,
             grant,
             active,
-            available: canUse,
           }: (typeof entries)[number]) => (
             <ItemTile
               key={preset.id}
               art={<CapePreview url={preset.url} h={128} />}
               name={t(preset.name)}
-              locked={!canUse}
               status={
                 active ? (
                   <span className="ch-tile-account">{t('Выбрано')}</span>
                 ) : owned || grant ? (
                   <span className="ch-tile-account">{t('На аккаунте')}</span>
-                ) : open ? undefined : (
-                  <span className="ch-tile-soon">{t('Скоро...')}</span>
-                )
+                ) : undefined
               }
               on={active}
               loading={capeBusy === (ownedCape?.id ?? grant?.id ?? preset.id)}
@@ -1423,7 +1664,7 @@ export function Skins({ on }: { on: boolean }) {
                   on={!msLocalCape && !activeMsCape}
                   onClick={() => void applyMsCape(null)}
                 />
-                {ordered.filter((entry) => entry.available).map(renderPreset)}
+                {entries.filter((entry) => entry.available).map(renderPreset)}
                 {customAccountCapes.map((cape) => {
                   const active = msLocalCape ? msLocalCape.url === cape.url : cape.active
                   return (
@@ -1444,7 +1685,7 @@ export function Skins({ on }: { on: boolean }) {
                     />
                   )
                 })}
-                {ordered.filter((entry) => !entry.available).map(renderPreset)}
+                {ownedServerCapes.map(cosmeticTile)}
               </ItemGrid>
             </>
           )
@@ -1457,31 +1698,22 @@ export function Skins({ on }: { on: boolean }) {
             const owned = !!grant || open
             return { preset, active, open, grant, owned, available: active || owned }
           })
-          const available = entries.filter((entry) => entry.available)
-          const ordered =
-            available.length > 0 && available.length < entries.length
-              ? [...available, ...entries.filter((entry) => !entry.available)]
-              : entries
           const renderPreset = ({
             preset,
             active,
             open,
             grant,
-            available: canUse,
           }: (typeof entries)[number]) => (
             <ItemTile
               key={preset.id}
               art={<CapePreview url={preset.url} h={128} />}
               name={t(preset.name)}
-              locked={!canUse}
               status={
                 active ? (
                   <span className="ch-tile-account">{t('Выбрано')}</span>
                 ) : grant ? (
                   <span className="ch-tile-account">{t('На аккаунте')}</span>
-                ) : open ? undefined : (
-                  <span className="ch-tile-soon">{t('Скоро...')}</span>
-                )
+                ) : undefined
               }
               on={active}
               loading={capeBusy === (grant?.id ?? preset.id)}
@@ -1503,7 +1735,7 @@ export function Skins({ on }: { on: boolean }) {
                 on={!activeCapeHash}
                 onClick={() => void applyEpochCape(null)}
               />
-              {ordered.filter((entry) => entry.available).map(renderPreset)}
+              {entries.filter((entry) => entry.available).map(renderPreset)}
               {customAccountCapes.map((cape) => (
                 <ItemTile
                   key={cape.id}
@@ -1521,14 +1753,7 @@ export function Skins({ on }: { on: boolean }) {
                   onClick={() => void applyGrantedCape(cape)}
                 />
               ))}
-              {ordered.filter((entry) => !entry.available).map(renderPreset)}
-              <ItemTile
-                action
-                locked
-                art={<span className="ch-upload-art brush"><Icon id="i-upload" /></span>}
-                name={t('Загрузить плащ')}
-                status={<span className="ch-tile-soon">{t('Скоро...')}</span>}
-              />
+              {ownedServerCapes.map(cosmeticTile)}
             </ItemGrid>
           )
         }
@@ -1548,7 +1773,6 @@ export function Skins({ on }: { on: boolean }) {
     >
       {() => (
         <>
-          <div className="ch-bar">{searchBox(t('Ник или название…'), query, setQuery)}</div>
           {uploadOpen ? (
             <div className="ch-import">
               <div className="segs">
@@ -1633,150 +1857,239 @@ export function Skins({ on }: { on: boolean }) {
     </FeedSection>
   )
 
+  const isSkinsTab = skinsTab === 'skins'
+  const isShopTab = skinsTab === 'shop'
+  const isMineTab = skinsTab === 'mine'
+  const activeSections: Section[] = isSkinsTab
+    ? skinSectionList
+    : [
+        ...(isShopTab ? [{ key: 'cases', name: t('Сундуки'), icon: 'ws-cases' }] : []),
+        ...(isShopTab ? [{ key: 'calendar', name: t('Календарь'), icon: 'calendar' }] : []),
+        ...(isMineTab || shopCapes.length
+          ? [{ key: 'cape', name: t('Плащи'), icon: 'ws-cape' }]
+          : []),
+        ...feedBlocks.map((block) => ({ key: block.key, name: block.name, icon: block.icon })),
+      ]
+  const activeKey = activeSections.some((s) => s.key === section) ? section : activeSections[0]?.key ?? ''
+  const hoveredRarity = normRarity(hoverFx?.rarity ?? hoverRar)
+  const lastFitRarity = normRarity(fittingItems[fittingItems.length - 1]?.item.rarity)
+  const stageTone = hoveredRarity
+    ? RARITY_TONE[hoveredRarity]
+    : lastFitRarity
+      ? RARITY_TONE[lastFitRarity]
+      : 'var(--m-accent)'
+  const calendarPanel = (
+    <FeedSection id="ch-feed-calendar" title={t('Календарь')} height={480}>
+      {() => <Pass on={on} embedded />}
+    </FeedSection>
+  )
+  const shopCapePanel =
+    isShopTab && shopCapes.length ? (
+      <FeedSection id="ch-feed-cape" title={t('Плащи')} height={260}>
+        {() => <ItemGrid>{shopCapes.map(cosmeticTile)}</ItemGrid>}
+      </FeedSection>
+    ) : null
   return (
-    <section className={'screen' + (on ? ' on' : '')} id="s-skins">
-      <div className="ch-grid">
-        <div className="ch-center">
-          <div className="ch-stage-bg" aria-hidden="true" style={{ top: 0, height: '100%' }}>
-            <PixelField on={on} />
-          </div>
-          {stage ? (
-            <SkinStage3D
-              texture={stage.skin}
-              slim={stage.slim}
-              on={on}
-              cape={activeCapeUrl}
-              cosmetics={stageCosmetics}
-              emote={null}
-              skinMasks={skinMasks}
-            />
-          ) : (
-            <div className="ch-stage">
-              <div className="skin-aura" aria-hidden="true"></div>
-              <span className="skin-loader" aria-label={t('Загружаем модель')}></span>
-            </div>
-          )}
-          <FittingBar
-            pieces={fittingItems.map(
-              ({ worn: entry, item }): FitPiece => ({
-                id: item.id,
-                name: item.name,
-                slot: item.slot,
-                art: <CosmeticArt item={item} variant={entry.variant} />,
-                note: isOwned(item, entry.variant) ? undefined : t('Недоступно'),
-                tone: entry.variant,
-                tones: item.variants.length
-                  ? item.variants.map((tone) => ({ name: tone.name, color: tone.color, title: tone.title }))
-                  : undefined,
-              }),
+    <section className={'screen v8-shop' + (on ? ' on' : '')} id="s-skins">
+      <div className="v8-shop-body">
+        <div className="v8-shop-main">
+          {activeSections.length ? (
+            <nav className="wd-line" aria-label={t('Гардероб')}>
+              <SectionBar sections={activeSections} active={activeKey} onPick={pickSection} />
+            </nav>
+          ) : null}
+          <div className="wd-tools">
+            {isSkinsTab ? (
+              searchBox(t('Ник или название…'), query, setQuery)
+            ) : (
+              <>
+                <WardrobeSortSelect sort={feedSort} onSort={setFeedSort} />
+                {searchBox(t('Поиск'), cosmeticQuery, setCosmeticQuery)}
+              </>
             )}
-            canWear={fittingItems.some(({ worn: entry, item }) => isOwned(item, entry.variant))}
-            onPick={(id) => {
-              const item = fittingItems.find((entry) => entry.item.id === id)?.item
-              if (!item) return
-              const sec = sections.find((entry) => entry.chips.some((chip) => chip.slots.includes(item.slot)))
-              if (!sec) return
-              const chip = sec.chips.find((entry) => entry.slots.includes(item.slot))
-              if (chip) setChipBy((now) => ({ ...now, ['feed:' + sec.key]: chip.key }))
-              pickSection(sec.key)
-            }}
-            onRemove={(id) => setFitting((now) => now.filter((entry) => entry.id !== id))}
-            onTone={toneOf}
-            onClear={() => setFitting([])}
-            onWear={wearFitting}
-          />
-        </div>
-
-        <div className="ch-panel" ref={panelRef}>
-          {!catalog.length ? (
-            <p className="faint-note" style={{ padding: '12px 16px 0' }}>
+          </div>
+          {!isSkinsTab && !catalog.length ? (
+            <p className="faint-note" style={{ padding: '0 0 12px' }}>
               {t('Косметика пока отключена: каталог и гардероб появятся, когда её включат на сервере. Скины и образы работают.')}
             </p>
           ) : null}
-          <div className="ch-sticky">
-            <SectionBar sections={sectionList} active={section} onPick={pickSection} />
-            <div className="ch-feed-tools">
-              {searchBox(t('Поиск'), cosmeticQuery, setCosmeticQuery)}
-              <div className="segs ch-sort" role="tablist" aria-label={t('Сортировка')}>
-                {(['popular', 'new'] as FeedSort[]).map((key) => (
-                  <button
-                    key={key}
-                    role="tab"
-                    aria-selected={feedSort === key}
-                    className={'seg' + (feedSort === key ? ' on' : '')}
-                    data-track={'wardrobe_sort_' + key}
-                    onClick={() => setFeedSort(key)}
-                  >
-                    {key === 'popular' ? t('Популярные') : t('Новое')}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
           <div className="ch-feed">
-            <FeedSection id="ch-feed-looks" title={t('Образы')} height={300}>
-              {() => (
-                <Outfits
-                  list={outfits}
-                  activeId={activeOutfit}
-                  busyId={outfitBusy}
-                  art={outfitArt}
-                  currentArt={currentArt}
-                  onSave={saveOutfit}
-                  onWear={wearOutfit}
-                  onRename={(id, name) => keepOutfits(renameOutfit(outfits, id, name))}
-                  onRemove={dropOutfit}
-                />
-              )}
-            </FeedSection>
-
-            {skinPanel}
-
-            {capePanel}
-
-            {catalogFailed ? (
-              <div className="ch-nothing">{t('Косметика не загрузилась')}</div>
-            ) : !catalog.length ? (
-              <div className="ch-nothing">{t('Загружаем…')}</div>
+            {isSkinsTab ? (
+              <>
+                <FeedSection id="ch-feed-looks" title={t('Образы')} height={300}>
+                  {() => (
+                    <Outfits
+                      list={outfits}
+                      activeId={activeOutfit}
+                      busyId={outfitBusy}
+                      art={outfitArt}
+                      currentArt={currentArt}
+                      onSave={saveOutfit}
+                      onWear={wearOutfit}
+                      onRename={(id, name) => keepOutfits(renameOutfit(outfits, id, name))}
+                      onRemove={dropOutfit}
+                    />
+                  )}
+                </FeedSection>
+                {skinPanel}
+              </>
             ) : (
-              feedBlocks.map((block) => {
-                const count = shownIn('feed:' + block.key)
-                const off = block.slots.some(
-                  (slot) => worn.some((entry) => entry.slot === slot) || fitting.some((entry) => entry.slot === slot),
-                )
-                return (
-                  <FeedSection
-                    key={block.key}
-                    id={'ch-feed-' + block.key}
-                    title={block.name}
-                    chips={block.chips}
-                    chip={block.chip}
-                    onChip={
-                      block.chips.length > 1
-                        ? (key) => setChipBy((now) => ({ ...now, ['feed:' + block.key]: key }))
-                        : undefined
+              <>
+                {isShopTab ? (
+                  <CasesSection
+                    onChanged={() => void reloadOwned()}
+                    itemOf={(code) => byId.get(code)}
+                    stageSkin={stage}
+                    onWear={(code) => {
+                      setOwned((now) => new Set(now).add(code))
+                      const item = byId.get(code)
+                      if (!item) return
+                      const tone = item.variants.length
+                        ? item.variants.find((entry) => owned.has(item.id + '~' + entry.name)) ?? defaultVariant(item.variants)
+                        : null
+                      const entry = { id: item.id, slot: item.slot, variant: tone?.name }
+                      const next =
+                        item.slot === 'CAPE'
+                          ? [...worn.filter((wornEntry) => wornEntry.slot !== 'CAPE' && wornEntry.id !== item.id), entry]
+                          : [...worn.filter((wornEntry) => wornEntry.slot !== item.slot && wornEntry.id !== item.id), entry]
+                      keepWorn(next)
+                      setFitting((now) => now.filter((fit) => fit.slot !== item.slot && fit.id !== item.id))
+                      showToast(t('Надето'))
+                    }}
+                  />
+                ) : null}
+                {isShopTab ? calendarPanel : null}
+                {isMineTab ? capePanel : shopCapePanel}
+                {!isMineTab && !shopCapePanel && !feedBlocks.length ? (
+                  <div className="ch-nothing">{cosmeticNorm ? t('Ничего не нашли') : t('Пусто')}</div>
+                ) : null}
+                {catalogFailed ? (
+                  <div className="ch-nothing">{t('Косметика не загрузилась')}</div>
+                ) : !catalog.length ? (
+                  <div className="ch-nothing">{t('Загружаем…')}</div>
+                ) : cosmeticNorm && !feedBlocks.length && !shopCapePanel ? (
+                  <div className="ch-nothing">{t('Ничего не нашли')}</div>
+                ) : (
+                  feedBlocks.map((block) => {
+                    if (block.kill) {
+                      return (
+                        <KillFeed
+                          key="kill"
+                          mine={isMineTab}
+                          onHoverEffect={(item) =>
+                            setHoverFx(item ? { style: item.style, rarity: item.rarity } : null)
+                          }
+                        />
+                      )
                     }
-                    height={Math.min(24, block.list.length) * 52 + 40}
-                    tools={
-                      off ? (
-                        <button className="btn sm secondary" data-track="take_off_section" onClick={() => takeOff(block.slots)}>
-                          <Icon id="i-x" /> {t('Снять')}
-                        </button>
-                      ) : null
-                    }
-                  >
-                    {() => (
-                      <>
-                        <ItemGrid>{block.list.slice(0, count).map(cosmeticTile)}</ItemGrid>
-                        {block.list.length > count ? <LoadMore key={block.key + ':' + count} onMore={() => showMoreIn('feed:' + block.key)} /> : null}
-                        {!block.list.length ? <div className="ch-nothing">{cosmeticNorm ? t('Ничего не нашли') : t('Пусто')}</div> : null}
-                      </>
-                    )}
-                  </FeedSection>
-                )
-              })
+                    const count = shownIn('feed:' + block.key)
+                    const off = block.slots.some(
+                      (slot) => worn.some((entry) => entry.slot === slot) || fitting.some((entry) => entry.slot === slot),
+                    )
+                    return (
+                      <FeedSection
+                        key={block.key}
+                        id={'ch-feed-' + block.key}
+                        title={block.name}
+                        chips={block.chips}
+                        chip={block.chip}
+                        onChip={
+                          block.chips.length > 1
+                            ? (key) => setChipBy((now) => ({ ...now, ['feed:' + block.key]: key }))
+                            : undefined
+                        }
+                        height={Math.min(24, block.list.length) * 52 + 40}
+                        tools={
+                          off ? (
+                            <button className="btn sm secondary" data-track="take_off_section" onClick={() => takeOff(block.slots)}>
+                              <Icon id="i-x" /> {t('Снять')}
+                            </button>
+                          ) : null
+                        }
+                      >
+                        {() => (
+                          <>
+                            <ItemGrid>{block.list.slice(0, count).map(cosmeticTile)}</ItemGrid>
+                            {block.list.length > count ? <LoadMore key={block.key + ':' + count} onMore={() => showMoreIn('feed:' + block.key)} /> : null}
+                            {!block.list.length ? <div className="ch-nothing">{cosmeticNorm ? t('Ничего не нашли') : t('Пусто')}</div> : null}
+                          </>
+                        )}
+                      </FeedSection>
+                    )
+                  })
+                )}
+              </>
             )}
+          </div>
+        </div>
+
+        <div className="v8-shop-figcol">
+          <div
+            className={'v8-shop-fig' + (hoveredRarity ? ' is-rar' : '')}
+            style={{ ['--fig-tone' as string]: stageTone } as CSSProperties}
+            data-tone={hoveredRarity || undefined}
+          >
+            <div className="ch-stage-bg" aria-hidden="true" />
+            {hoverFx ? (
+              <div className="fx-stage fg-fx" data-fxkind="kill_effect" aria-hidden="true">
+                <Suspense fallback={null}>
+                  <FxCanvas kind="kill_effect" style={hoverFx.style} big bare />
+                </Suspense>
+              </div>
+            ) : null}
+            {stage ? (
+              <SkinStage3D
+                texture={stage.skin}
+                slim={stage.slim}
+                on={on}
+                cape={activeCapeUrl}
+                cosmetics={stageCosmetics}
+                emote={null}
+                skinMasks={skinMasks}
+              />
+            ) : (
+              <div className="ch-stage">
+                <div className="skin-aura" aria-hidden="true"></div>
+                <span className="skin-loader" aria-label={t('Загружаем модель')}></span>
+              </div>
+            )}
+            <span className="mk-px-ring" aria-hidden="true" />
+          </div>
+          <div className="fg-under">
+            <FittingBar
+              pieces={fittingItems.map(
+                ({ worn: entry, item }): FitPiece => ({
+                  id: item.id,
+                  name: item.name,
+                  slot: item.slot,
+                  art: <CosmeticArt item={item} variant={entry.variant} />,
+                  note: isOwned(item, entry.variant) ? undefined : priceOf(item) !== null ? t('Купить') : t('Недоступно'),
+                  tone: entry.variant,
+                  tones: item.variants.length
+                    ? item.variants.map((tone) => ({ name: tone.name, color: tone.color, title: tone.title }))
+                    : undefined,
+                }),
+              )}
+              canWear={fittingItems.some(({ worn: entry, item }) => isOwned(item, entry.variant))}
+              buy={(() => {
+                const fit = fittingItems.find(({ worn: entry, item }) => !isOwned(item, entry.variant) && priceOf(item) !== null)
+                if (!fit) return null
+                return { amount: priceOf(fit.item) ?? 0, label: t('Купить'), onBuy: () => void purchaseCosmetic(fit.item) }
+              })()}
+              onPick={(id) => {
+                const item = fittingItems.find((entry) => entry.item.id === id)?.item
+                if (!item) return
+                const sec = sections.find((entry) => entry.chips.some((chip) => chip.slots.includes(item.slot)))
+                if (!sec) return
+                const chip = sec.chips.find((entry) => entry.slots.includes(item.slot))
+                if (chip) setChipBy((now) => ({ ...now, ['feed:' + sec.key]: chip.key }))
+                pickSection(sec.key)
+              }}
+              onRemove={(id) => setFitting((now) => now.filter((entry) => entry.id !== id))}
+              onTone={toneOf}
+              onClear={() => setFitting([])}
+              onWear={wearFitting}
+            />
           </div>
         </div>
       </div>

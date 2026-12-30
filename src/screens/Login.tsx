@@ -10,11 +10,18 @@ import { isEpochKind, isGameAccountKind, useAccounts } from '../state/accounts'
 import { refreshGameNick } from '../state/gameNick'
 import { hasEpochAccount, openExt } from '../lib/api'
 import { SECRETS_CHANGED_EVENT } from '../lib/secure'
-import { cancelWebLogin, copyUserCode, startWebLogin, useLogin } from '../state/login'
-import { PixelField } from '../components/lobby/PixelField'
+import { cancelWebLogin, copyUserCode, copyVerifyLink, startWebLogin, useLogin } from '../state/login'
 import '../styles/pixel/login.css'
 
 const SAFETY_URL = 'https://t.me/siiam96'
+
+function Brand() {
+  return (
+    <div className="brand-lockup">
+      <img src="/brand/epoch-emblem.png" alt="Epoch Launcher" draggable={false} />
+    </div>
+  )
+}
 
 function EpochAuthStep({ onAuthed }: { onAuthed: () => void }) {
   const t = useT()
@@ -32,39 +39,51 @@ function EpochAuthStep({ onAuthed }: { onAuthed: () => void }) {
   const code = login.userCode
 
   return (
-    <div className="login-form lg2-card">
-      <img className="lg2-emblem" src="/brand/epoch-emblem.png" alt="" />
-      <LangPicker className="lg2-lang" />
+    <div className="login-form lg3-form">
+      <Brand />
       <h1>{t('Вход в Epoch')}</h1>
       <p className="sub">{t('Нет аккаунта — создастся при входе')}</p>
 
-      {busy && code ? (
+      {busy ? (
         <>
-          <button className="acc-code" aria-label={t('Скопировать код')} onClick={() => void copyUserCode()}>
-            <span>{code}</span>
-            <Icon id="i-copy" />
-          </button>
-          <div className="lg2-actions">
-            <button className="btn sm secondary" style={{ flex: 1 }} onClick={() => void startWebLogin(true)}>
-              {t('Открыть страницу')}
+          {code ? (
+            <button className="lg3-code" aria-label={t('Скопировать код')} data-notip onClick={() => void copyUserCode()}>
+              {code.split('').map((c, i) => (c === '-' ? <i key={i} /> : <b key={i}>{c}</b>))}
             </button>
-            <button className="btn sm ghost" onClick={cancelWebLogin}>
+          ) : null}
+          <div className="lg3-acts">
+            {code ? (
+              <button className="btn lg primary lg3-main" data-autofocus onClick={() => void startWebLogin(true)}>
+                <Icon id="i-shield" />
+                {t('Открыть страницу')}
+              </button>
+            ) : null}
+            {code ? (
+              <button className="btn lg secondary" onClick={copyVerifyLink}>
+                {t('Копировать ссылку')}
+              </button>
+            ) : null}
+            <button className="btn lg secondary" onClick={cancelWebLogin}>
               {t('Отмена')}
             </button>
           </div>
-          {login.hintText ? <p className="faint-note lg2-hint">{login.hintText}</p> : null}
+          {!code ? <p className="lg3-hint">{t('Ждём подтверждения…')}</p> : null}
         </>
       ) : (
-        <button className="btn lg primary lg2-main" disabled={busy} onClick={() => void startWebLogin()}>
-          <Icon id="i-shield" />
-          {busy ? t('Ждём подтверждения…') : t('Войти через аккаунт Epoch')}
-        </button>
+        <div className="lg3-acts">
+          <button className="btn lg primary lg3-main" data-autofocus onClick={() => void startWebLogin()}>
+            <Icon id="i-shield" />
+            {t('Войти через аккаунт Epoch')}
+          </button>
+        </div>
       )}
 
-      <div className="lg2-secure">
+      {login.hintShown && login.hintText ? <p className="lg3-hint">{login.hintText}</p> : null}
+
+      <p className="lg3-trust">
         <Icon id="i-shield" />
-        <span>{t('Пароль — только на сайте Epoch')}</span>
-      </div>
+        {t('Пароль — только на сайте Epoch')}
+      </p>
     </div>
   )
 }
@@ -83,24 +102,27 @@ function GameAccountStep() {
   }, [added])
 
   return (
-    <div className="login-form lg2-card">
-      <img className="lg2-emblem" src="/brand/epoch-emblem.png" alt="" />
-      <LangPicker className="lg2-lang" />
+    <div className="login-form lg3-form">
+      <Brand />
       <h1>{t('Игровой аккаунт')}</h1>
       <p className="sub">{t('Как будешь играть?')}</p>
       {kind ? (
-        <KindPanel kind={kind} onBack={() => setKind(null)} onDone={() => undefined} onSafety={() => openExt(SAFETY_URL)} />
+        <div className="lg3-plate">
+          <KindPanel kind={kind} onBack={() => setKind(null)} onDone={() => undefined} onSafety={() => openExt(SAFETY_URL)} />
+        </div>
       ) : (
         <>
-          <button className="btn lg primary lg2-main" data-track="first_run_licence" onClick={() => setKind('microsoft')}>
-            <PxIcon name="mc-grass" size={24} />
-            {t('Лицензия')}
-          </button>
-          <button className="btn md secondary lg2-guest lg2-offline" data-track="first_run_offline" onClick={() => setKind('offline')}>
-            <b>{t('Офлайн')}</b>
-            <span>{t('нет Realms и нет лицензионных серверов')}</span>
-          </button>
-          <LicenceBuyLink className="lg2-buy" track="first_run" />
+          <div className="lg3-acts lg3-acts-col">
+            <button className="btn lg primary lg3-main" data-track="first_run_licence" onClick={() => setKind('microsoft')}>
+              <PxIcon name="mc-grass" size={24} />
+              {t('Лицензия')}
+            </button>
+            <button className="btn lg secondary lg3-offline" data-track="first_run_offline" onClick={() => setKind('offline')}>
+              <b>{t('Офлайн')}</b>
+              <span>{t('нет Realms и нет лицензионных серверов')}</span>
+            </button>
+          </div>
+          <LicenceBuyLink className="lg3-buy" track="first_run" />
         </>
       )}
     </div>
@@ -129,16 +151,14 @@ export function Login({ on }: { on: boolean }) {
   }
 
   return (
-    <div id="scr-login" className={'lg2' + (on ? ' on' : '')} onMouseMove={onMove}>
-      {}
-      <PixelField on={on} />
-      <div className="login-wrap lg2-wrap">
-        {stage === 'epoch' ? <EpochAuthStep onAuthed={() => setStage('game')} /> : <GameAccountStep />}
-        <div className="login-art lg2-art">
-          <img ref={artRef} src="/plus/hero-gold.webp" alt="" />
-          <span className="lg2-shadow" aria-hidden="true" />
-        </div>
+    <div id="scr-login" className={'lg3' + (on ? ' on' : '')} onMouseMove={onMove}>
+      <img className="lg3-bg" src="/bg/bg2-wide.webp" alt="" draggable={false} />
+      <i className="lg3-shade" aria-hidden="true" />
+      <LangPicker className="lg3-lang" />
+      <div className="lg3-art">
+        <img ref={artRef} src="/plus/hero-gold.webp" alt="" draggable={false} />
       </div>
+      {stage === 'epoch' ? <EpochAuthStep onAuthed={() => setStage('game')} /> : <GameAccountStep />}
     </div>
   )
 }

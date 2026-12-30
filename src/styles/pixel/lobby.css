@@ -746,26 +746,36 @@
 
 
 .lrec-wrap { position: absolute; z-index: 5; right: 20px; top: 50%; transform: translateY(-58%); width: 300px; touch-action: pan-y; user-select: none; }
+@media (min-width: 1800px) and (min-height: 860px) { .lrec-wrap { zoom: 1.3; } }
+@media (min-width: 2400px) and (min-height: 1100px) { .lrec-wrap { zoom: 1.6; } }
+@media (max-width: 1239px) { .lrec-wrap { zoom: .8; } }
+@media (max-height: 660px) { .lrec-wrap { zoom: .74; } }
+@media (max-height: 580px) { .lrec-wrap { zoom: .62; } }
 .lrec-wrap .lobby-rec { position: relative; right: auto; top: auto; transform: none; animation: none; }
 .lrec-slide { animation: lrec-from-r 260ms var(--m-ease-smooth) both; }
 .lrec-slide.from-l { animation-name: lrec-from-l; }
 @keyframes lrec-from-r { 0% { opacity: 0; transform: translateX(26px); } 100% { opacity: 1; transform: none; } }
 @keyframes lrec-from-l { 0% { opacity: 0; transform: translateX(-26px); } 100% { opacity: 1; transform: none; } }
 .lrec-arrow {
-  position: absolute; top: 50%; z-index: 6; display: grid; place-items: center; width: 30px; height: 44px; margin-top: -30px;
+  position: absolute; top: calc(50% - 4px); z-index: 6; display: grid; place-items: center; width: 32px; height: 56px; margin-top: -28px;
   color: #fff; background: rgba(8, 10, 12, 0.72); cursor: pointer; opacity: 0; transition: opacity var(--m-t-fast);
   --px-n: 4px; clip-path: var(--px-4);
 }
-.lrec-arrow svg { width: 16px; height: 16px; }
-.lrec-arrow.l { left: -12px; }
+.lrec-arrow svg { width: 20px; height: 20px; }
+.lrec-arrow.l { left: -16px; }
 .lrec-arrow.l svg { transform: scaleX(-1); }
-.lrec-arrow.r { right: -12px; }
+.lrec-arrow.r { right: -16px; }
+:root[dir='rtl'] .lrec-arrow svg { scale: none; }
 .lrec-wrap:hover .lrec-arrow, .lrec-arrow:focus-visible { opacity: 1; }
-.lrec-dots { display: flex; justify-content: center; gap: 5px; margin-top: 8px; }
-.lrec-dots button { width: 8px; height: 8px; padding: 0; background: rgba(255, 255, 255, 0.35); cursor: pointer; transition: width 160ms var(--m-ease-smooth), background-color 160ms; }
-.lrec-dots button.on { width: 20px; background: #fff; }
-@media (hover: hover) and (pointer: fine) { .lrec-dots button:hover { background: rgba(255, 255, 255, 0.7); } }
-@media (max-height: 640px) { .lrec-wrap { display: none; } }
+.lrec-wrap:has(:focus-visible) .lrec-arrow { opacity: 1; }
+.lrec-wrap .lobby-an > :is(.lan-co, .lan-title, .lan-foot) { left: 18px; }
+.lrec-wrap .lobby-pr > .lan-foot { left: 14px; }
+.lrec-dots { display: flex; justify-content: center; gap: 0; margin-top: 0; margin-bottom: -16px; }
+.lrec-dots button { position: relative; width: 24px; height: 24px; margin-inline: -5px; padding: 0; background: none; cursor: pointer; }
+.lrec-dots button.on { width: 32px; }
+.lrec-dots button::before { content: ''; position: absolute; top: 8px; left: 8px; width: 8px; height: 8px; background: rgba(255, 255, 255, 0.35); transition: width 160ms var(--m-ease-smooth), background-color 160ms; }
+.lrec-dots button.on::before { left: 6px; width: 20px; background: #fff; }
+@media (hover: hover) and (pointer: fine) { .lrec-dots button:hover::before { background: rgba(255, 255, 255, 0.7); } }
 @media (prefers-reduced-motion: reduce) { .lrec-slide { animation: none; } }
 
 .lobby-chat.is-reward .lch-logo { right: auto; left: 14px; top: 14px; width: 34px; height: 34px; }
@@ -798,7 +808,9 @@
 .lobby-season { image-rendering: pixelated; }
 
 
-body:has(#s-play.on) #toast { bottom: auto; top: 72px; }
+body:has(#s-play.on) #toast { bottom: auto; top: max(128px, var(--inst-low, 0px)); }
+@media (min-width: 1800px) { body:has(#s-play.on) #toast { top: max(150px, var(--inst-low, 0px)); } }
+@media (min-width: 2400px) { body:has(#s-play.on) #toast { top: max(176px, var(--inst-low, 0px)); } }
 
 
 

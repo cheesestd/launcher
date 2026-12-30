@@ -80,6 +80,8 @@ import { TAB_MS_DEFAULT, useViewPrefs } from '../state/viewPrefs'
 import type { PerfMode } from '../state/viewPrefs'
 import { ThemePicker } from '../components/ThemePicker'
 import { AppIconPicker } from '../components/AppIconPicker'
+import { PageHeader } from '../components/PageHeader'
+import '../styles/pixel/settings-stage.css'
 
 type SecId = 'look' | 'sound' | 'game' | 'files' | 'about'
 
@@ -228,9 +230,37 @@ export function Settings({ on }: { on: boolean }) {
     try {
       localStorage.setItem('m-set-tab', id)
     } catch {}
-    const c = document.querySelector('.content')
-    if (c) c.scrollTop = 0
+    document.getElementById('set-sec-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
+
+  const sectionKey = sections().map((s) => s.id).join(',')
+  useEffect(() => {
+    if (!on) return
+    const ids = sectionKey.split(',') as SecId[]
+    let raf = 0
+    const pick = () => {
+      raf = 0
+      const nav = document.querySelector('#s-settings .c6-anchors')
+      const line = (nav?.getBoundingClientRect().bottom ?? 120) + 24
+      let best = ids[0]
+      for (const id of ids) {
+        const el = document.getElementById('set-sec-' + id)
+        if (el && el.getBoundingClientRect().top <= line) best = id
+      }
+      const sc = document.querySelector('#s-settings')?.closest('.content') as HTMLElement | null
+      if (sc && sc.scrollHeight > sc.clientHeight && sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 4) best = ids[ids.length - 1]
+      if (best) setSecState(best)
+    }
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(pick)
+    }
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true })
+    pick()
+    return () => {
+      document.removeEventListener('scroll', onScroll, { capture: true })
+      cancelAnimationFrame(raf)
+    }
+  }, [on, sectionKey])
 
   const hasEpoch = useHasEpoch()
 
@@ -949,12 +979,12 @@ export function Settings({ on }: { on: boolean }) {
   }
   const q = query.trim()
   const shown: SecId = sec
+  const blocks = sections()
 
   return (
     <section className={'screen' + (on ? ' on' : '')} id="s-settings">
       <div className="s2">
-        <div className="s2-head">
-          <h1 className="s2-title">{t('Настройки')}</h1>
+        <PageHeader title={t('Настройки')}>
           <label className="input sm s2-search">
             <Icon id="i-search" />
             <input
@@ -972,34 +1002,42 @@ export function Settings({ on }: { on: boolean }) {
               </button>
             ) : null}
           </label>
-        </div>
-        <nav className="set-tabs s2-tabs" role="tablist" aria-label={t('Разделы настроек')}>
-          {sections().map((s) => (
-            <button
-              key={s.id}
-              role="tab"
-              aria-selected={!q && shown === s.id}
-              className={'set-tab' + (!q && shown === s.id ? ' on' : '')}
-              onClick={() => {
-                
-                
-                document.querySelector('.content')?.scrollTo({ top: 0 })
-                setSec(s.id)
-              }}
-            >
-              <Icon id={s.icon} />
-              {s.label}
-            </button>
-          ))}
-        </nav>
+        </PageHeader>
+
+        {!q ? (
+          <div className="c6-anchors-wrap">
+            <nav className="c6-anchors" aria-label={t('Разделы настроек')}>
+              <span className="mk-px-ring" />
+              {blocks.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  className={'c6-anchor' + (shown === s.id ? ' on' : '')}
+                  aria-current={shown === s.id ? 'true' : undefined}
+                  data-sound="nav"
+                  onClick={() => setSec(s.id)}
+                >
+                  <Icon id={s.icon} />
+                  {s.label}
+                </button>
+              ))}
+            </nav>
+          </div>
+        ) : null}
 
         <Query.Provider value={q}>
           <div className="s2-body">
             {q ? (
               <>
-                {sections().map((s) => (
+                {blocks.map((s) => (
                   <div className="s2-found" key={s.id}>
-                    <button className="s2-found-sec" onClick={() => setSec(s.id)}>
+                    <button
+                      className="s2-found-sec"
+                      onClick={() => {
+                        setQuery('')
+                        setSec(s.id)
+                      }}
+                    >
                       <Icon id={s.icon} />
                       {s.label}
                       <Icon id="i-chev-r" />
@@ -1013,7 +1051,12 @@ export function Settings({ on }: { on: boolean }) {
                 </div>
               </>
             ) : (
-              views[shown]
+              blocks.map((s) => (
+                <section className="c6-sec" id={'set-sec-' + s.id} key={s.id}>
+                  <h2 className="c6-sec-h">{s.label}</h2>
+                  {views[s.id]}
+                </section>
+              ))
             )}
           </div>
         </Query.Provider>

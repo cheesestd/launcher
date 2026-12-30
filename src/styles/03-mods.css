@@ -97,8 +97,9 @@
 .shot-card figcaption span{font-size:11px;color:var(--m-fg-faint)}
 
 
-.shot-acts{position:absolute;top:6px;right:6px;display:none;gap:4px}
-.shot-card:hover .shot-acts{display:flex}
+.shot-acts{position:absolute;top:6px;right:6px;display:flex;gap:4px;opacity:0;pointer-events:none;transition:opacity var(--m-t-fast)}
+.shot-card:hover .shot-acts,.shot-card:focus-within .shot-acts{opacity:1;pointer-events:auto}
+@media (hover:none){.shot-acts{opacity:1;pointer-events:auto}}
 .shot-acts .icon-btn{background:var(--m-surface);border-radius:var(--m-r-mini)}
 
 

@@ -8,6 +8,7 @@ import { tx } from '../i18n'
 import type { SoundEvent } from '../lib/sound'
 
 export type ScreenId = 'play' | 'skins' | 'settings'
+export type SkinsTab = 'shop' | 'mine' | 'skins'
 export type ModalId = 'accModal'
 
 export interface ModalState {
@@ -39,7 +40,8 @@ export interface ToastAction {
 interface UiState {
   logged: boolean
   screen: ScreenId
-  
+  skinsTab: SkinsTab
+  skinsAnchor: string
   navPending: boolean
   toastMsg: string
   toastKind: ToastKind
@@ -51,6 +53,7 @@ interface UiState {
   prelaunch: PrelaunchState
   setLogged: (v: boolean) => void
   setScreen: (s: ScreenId) => void
+  setSkinsTab: (tab: SkinsTab, anchor?: string) => void
   showToast: (msg: string, kind?: ToastKind, sound?: SoundEvent | false, action?: ToastAction) => void
   hideToast: () => void
   openSettings: (tab: SettingsTab, focus?: SettingsFocus) => void
@@ -85,6 +88,8 @@ const closeTimers: Partial<Record<ModalId, ReturnType<typeof setTimeout>>> = {}
 export const useUi = create<UiState>((set, get) => ({
   logged: hasStoredAccount(),
   screen: 'play',
+  skinsTab: 'mine',
+  skinsAnchor: '',
   navPending: false,
   toastMsg: 'Скопировано',
   toastKind: 'ok',
@@ -106,6 +111,7 @@ export const useUi = create<UiState>((set, get) => ({
     set({ navPending: true })
     startTransition(() => set({ screen: s, navPending: false }))
   },
+  setSkinsTab: (tab, anchor) => set({ skinsTab: tab, skinsAnchor: anchor || '' }),
   showToast: (msg, kind, sound, action) => {
     const k = kind || (ERROR_RE.test(msg) ? 'error' : 'ok')
     

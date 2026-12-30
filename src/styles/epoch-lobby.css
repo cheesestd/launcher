@@ -75,4 +75,3 @@
   --run-mid: var(--an-lava);
   --run-hi: color-mix(in srgb, var(--an-lava) 15%, #fff);
 }
-

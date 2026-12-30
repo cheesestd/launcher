@@ -43,6 +43,7 @@
 
   
   --m-bg: var(--bg-main);
+  --scene-h: 220;
   --m-surface: var(--panel);
   --m-surface-2: color-mix(in srgb, var(--panel) 82%, var(--slot));
   --m-raised: var(--panel-hover);

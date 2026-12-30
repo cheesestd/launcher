@@ -569,9 +569,28 @@ export interface ScreenshotFile {
   path: string
   size: number
   at: number
+  width: number
+  height: number
+  caption: string
+  album: string
+}
+
+export interface CropRect {
+  x: number
+  y: number
+  width: number
+  height: number
 }
 
 export const listScreenshots = (profile: string) => invoke<ScreenshotFile[]>('list_screenshots', { profile })
+export const deleteScreenshot = (profile: string, name: string) =>
+  invoke<void>('delete_screenshot', { profile, name })
+export const saveScreenshotAs = (profile: string, name: string) =>
+  invoke<string | null>('save_screenshot_as', { profile, name })
+export const setScreenshotNote = (profile: string, name: string, caption: string, album: string) =>
+  invoke<{ caption: string; album: string }>('set_screenshot_note', { profile, name, caption, album })
+export const cropScreenshot = (profile: string, name: string, rect: CropRect) =>
+  invoke<string>('crop_screenshot', { profile, name, rect })
 
 export const listLoaderVersions = (loader: string, mcVersion: string) =>
   invoke<LoaderBuild[]>('list_loader_versions', { loader, mcVersion })

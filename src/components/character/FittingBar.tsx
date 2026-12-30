@@ -19,6 +19,7 @@ export function FittingBar({
   pieces,
   busy,
   canWear = true,
+  buy,
   onPick,
   onRemove,
   onTone,
@@ -28,6 +29,7 @@ export function FittingBar({
   pieces: FitPiece[]
   busy?: boolean
   canWear?: boolean
+  buy?: { amount: number; label: string; onBuy: () => void } | null
   onPick?: (id: string) => void
   onRemove: (id: string) => void
   onTone: (id: string, tone: string) => void
@@ -82,11 +84,19 @@ export function FittingBar({
           </div>
         ))}
       </div>
-      {canWear ? (
+      {canWear || buy ? (
         <div className="ch-fit-buy">
-          <button className="btn md primary" disabled={busy} data-track="fitting_wear" onClick={onWear}>
-            {t('Надеть')}
-          </button>
+          {canWear ? (
+            <button className="btn md primary" disabled={busy} data-track="fitting_wear" onClick={onWear}>
+              {t('Надеть')}
+            </button>
+          ) : null}
+          {buy ? (
+            <button className="btn md secondary" disabled={busy} data-track="fitting_buy" onClick={buy.onBuy}>
+              <img src="/currency/ruby.png" alt="" style={{ width: 16, height: 16, objectFit: 'contain' }} />
+              <b>{buy.amount}</b> {buy.label}
+            </button>
+          ) : null}
         </div>
       ) : null}
     </div>

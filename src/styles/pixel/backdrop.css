@@ -1,0 +1,4 @@
+#mo-bg { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.mo-wave { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: auto; display: block; }
+#win { isolation: isolate; }
+:root:root #heroLive.hero-live { background: transparent; }

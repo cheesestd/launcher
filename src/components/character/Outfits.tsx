@@ -62,23 +62,26 @@ export function Outfits({
       ) : null}
       {list.map((outfit) =>
         editing === outfit.id ? (
-          <div key={outfit.id} className="ch-tile on">
-            <div className="ch-tile-hit">
-              <span className="ch-tile-art">{art(outfit)}</span>
-              <input
-                className="ch-look-input"
-                value={draft}
-                maxLength={OUTFIT_NAME_MAX}
-                autoFocus
-                onFocus={(e) => e.currentTarget.select()}
-                onChange={(e) => setDraft(e.target.value)}
-                onBlur={commit}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') commit()
-                  if (e.key === 'Escape') setEditing(null)
-                }}
-              />
+          <div key={outfit.id} className="sic sic-v on">
+            <div className="sic-pick">
+              <span className="sic-art">{art(outfit)}</span>
+              <span className="sic-name sic-edit-name">
+                <input
+                  className="ch-look-input"
+                  value={draft}
+                  maxLength={OUTFIT_NAME_MAX}
+                  autoFocus
+                  onFocus={(e) => e.currentTarget.select()}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onBlur={commit}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') commit()
+                    if (e.key === 'Escape') setEditing(null)
+                  }}
+                />
+              </span>
             </div>
+            <span className="mk-px-ring sic-ring" aria-hidden="true" />
           </div>
         ) : (
           <div key={outfit.id} className="ch-look-wrap" onDoubleClick={() => startEdit(outfit)}>

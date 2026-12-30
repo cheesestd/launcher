@@ -161,6 +161,7 @@
   
   .ch-look-input, .ch-tile.on, .ch-tile.trying, .ch-looks, .ch-stage, .ch-fit, .ch-tile, .ch-slot.on,
   
+  .bp-mark, .bp-take, .bp-plus, .lg3-plate,
   .bp-card, .bp-day, .bp-arrow,
     .sp-card, .sp-node > b, .sp-take, .sp-late, .sp-out-box, .sp-diamond, .sp-diamond-btn, .sp-flag,
   
@@ -267,6 +268,13 @@
   font-weight: 800;
 }
 :root:root .btn.primary svg { color: var(--px-on-accent); }
+:root:root:root:root .btn.wear-on:not(:disabled) { background-color: var(--m-accent); color: var(--px-on-accent); }
+:root:root:root:root .btn.wear-on:not(:disabled) svg { color: var(--px-on-accent); }
+:root:root:root:root .btn:is(.primary, .secondary):is(:disabled, [disabled], .disabled) {
+  opacity: 1; background-color: #343941; color: #c9ced6;
+  --px-img: none; --px-ft: rgba(255, 255, 255, 0.06); --px-fb: rgba(0, 0, 0, 0.3);
+}
+:root:root:root:root .btn:is(.primary, .secondary):is(:disabled, [disabled], .disabled) svg { color: #c9ced6; }
 :root:root .btn.secondary {
   background-color: var(--m-surface-2);
   box-shadow: none;
@@ -350,17 +358,36 @@
 
 
 :root:root .tgl {
+  --tw: 38px; --th: 22px; --tk: 14px; --tp: 4px; --tn: 3px;
+  width: var(--tw); height: var(--th);
   border-radius: 0;
-  --px-n: 4px;
-  clip-path: var(--px-4);
+  background: var(--m-inset);
+  clip-path: polygon(var(--tn) 0, calc(100% - var(--tn)) 0, calc(100% - var(--tn)) var(--tn), 100% var(--tn), 100% calc(100% - var(--tn)), calc(100% - var(--tn)) calc(100% - var(--tn)), calc(100% - var(--tn)) 100%, var(--tn) 100%, var(--tn) calc(100% - var(--tn)), 0 calc(100% - var(--tn)), 0 var(--tn), var(--tn) var(--tn));
   box-shadow: none;
-  --px-ol: var(--px-well-ol); --px-ol-w: 1px; --px-ft: var(--px-well-t); --px-ft-w: 3px;
+  transition: background-color 120ms steps(3, end);
 }
-:root:root .tgl::after,
-:root:root .tgl::before {
+:root:root .tgl::after {
+  content: ""; position: absolute; box-sizing: border-box;
+  top: calc((var(--th) - var(--tk)) / 2); left: var(--tp);
+  width: var(--tk); height: var(--tk);
   border-radius: 0 !important;
+  background: var(--m-fg-subtle);
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.45);
+  transition: transform 120ms var(--mo-soft, ease-out), background-color 120ms steps(3, end);
 }
-:root:root .tgl.on { --px-ol: transparent; --px-ft: rgba(255, 255, 255, 0.24); --px-ft-w: 2px; --px-fb: rgba(0, 0, 0, 0.26); }
+:root:root .tgl.on { background: var(--m-accent); }
+:root:root .tgl.on::after { transform: translateX(calc(var(--tw) - var(--tk) - 2 * var(--tp))); left: var(--tp); background: var(--px-on-accent); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.35); }
+:root:root .tgl::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: 0 !important;
+  background: transparent;
+  clip-path: var(--px-ring-5);
+}
+:root:root .tgl:focus-visible::before,
+:root:root :is(button, label, [role="button"]):focus-visible > .tgl::before { background: var(--m-fg); }
+:root:root .tgl:focus-visible { outline: none; }
+html.m-lite.m-lite .tgl, html.m-lite.m-lite .tgl::after { transition: none; }
+:root:root .tgl.sm { --tw: 38px; --th: 22px; }
+:root:root .tgl.mini { --tw: 28px; --th: 16px; --tk: 10px; --tp: 3px; --tn: 2px; }
 
 
 :root:root :is(.nav-pill, .nav-badge, .nav-count, .pill, .mod-tag, .mod-ver, .mod-upd, .srv-rank, .srv-feature-badge, .host-perm) {

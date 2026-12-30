@@ -1,9 +1,12 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { Icon } from './Icon'
+import { PxIcon } from './PxIcon'
 import { AccountMenu } from './AccountMenu'
+import { useEconomy } from '../state/economy'
 import { Head } from './Head'
 import { accKindLabel } from '../lib/format'
 import { getAccount, isEpochKind, useAccounts } from '../state/accounts'
+import { hasEpochAccount } from '../lib/api'
 import { useGameNick } from '../state/gameNick'
 import { radioOn, useMusic } from '../state/music'
 import { BugPx } from './BugPx'
@@ -14,6 +17,7 @@ import { playSound, setSoundMode, soundMode, soundVolume } from '../lib/sound'
 import { writePref } from '../lib/prefs'
 import { Slider } from './Slider'
 import { SKINS_TAKE_OFF_EVENT, SKINS_UPLOAD_EVENT, useTopBar } from '../state/topbar'
+import '../styles/pixel/wardrobe-tabs.css'
 import { useUi } from '../state/ui'
 import type { ScreenId } from '../state/ui'
 import { preloadScreen } from '../screens/registry'
@@ -92,11 +96,48 @@ function QuickSound() {
 
 
 
+function NickStreak() {
+  const t = useT()
+  const pass = useEconomy((state) => state.pass)
+  const streak = pass?.streak ?? 0
+  if (streak <= 0) return null
+  const pending = pass?.activeToday === false
+  return (
+    <span
+      className={'acc-streak' + (pending ? ' pending' : '')}
+      data-tip={t('Серия: {n} дн.', { n: streak })}
+    >
+      <PxIcon name="flame" size={16} />
+      {streak}
+    </span>
+  )
+}
+
 export function Sidebar({ onNav }: { onNav: (s: ScreenId) => void }) {
   const t = useT()
   const screen = useUi((s) => s.screen)
   const topBack = useTopBar((s) => s.back)
+  const skinsTab = useUi((s) => s.skinsTab)
   const skinsWorn = useTopBar((s) => s.skinsWorn)
+  const rubies = useEconomy((state) => state.play?.balance ?? state.pass?.balance ?? 0)
+  useEffect(() => {
+    let raf = 0
+    const sync = () => {
+      raf = 0
+      const c = document.querySelector('.app > .content') as HTMLElement | null
+      document.documentElement.classList.toggle('tb-scrolled', !!c && c.scrollTop > 48)
+    }
+    const on = () => {
+      if (!raf) raf = requestAnimationFrame(sync)
+    }
+    document.addEventListener('scroll', on, { capture: true, passive: true })
+    on()
+    return () => {
+      document.removeEventListener('scroll', on, { capture: true })
+      cancelAnimationFrame(raf)
+      document.documentElement.classList.remove('tb-scrolled')
+    }
+  }, [screen])
   useAccounts()
   const acc = getAccount()
   const gameName = useGameNick((s) => s.name)
@@ -146,6 +187,7 @@ export function Sidebar({ onNav }: { onNav: (s: ScreenId) => void }) {
             <span className="lb-acc-txt">
               <span className="acc-nick-row">
                 <span className="acc-nick">{inGameNick || t('Гость')}</span>
+                <NickStreak />
               </span>
               <i>{acc ? accKindLabel(acc.kind) : t('Войти')}</i>
             </span>
@@ -187,41 +229,74 @@ export function Sidebar({ onNav }: { onNav: (s: ScreenId) => void }) {
     )
   }
 
+  const SCREEN_TITLE: Partial<Record<ScreenId, string>> = {
+    settings: 'Настройки',
+  }
   return (
-    <header className="topbar">
-      <span className="tb-back-wrap">
-        <button
-          className="tb-back"
-          data-screen="play"
-          data-sound="nav"
-          data-track={topBack ? 'nav_back' : 'nav_play'}
-          onClick={() => (topBack ? topBack() : onNav('play'))}
-        >
-          <Icon id="i-chev-l" />
-          {topBack ? t('Назад') : t('Лобби')}
-        </button>
-      </span>
-      {}
+    <header className="topbar tb-clear tb-titled">
+      <button
+        className="tb-back"
+        data-screen="play"
+        data-sound="nav"
+        data-track={topBack ? 'nav_back' : 'nav_play'}
+        aria-label={topBack ? t('Назад') : t('Лобби')}
+        onClick={() => (topBack ? topBack() : onNav('play'))}
+      >
+        <Icon id="i-chev-l" />
+      </button>
+      {screen === 'skins' ? (
+        <div className="wt" role="tablist" aria-label={t('Гардероб')}>
+          {([
+            ['shop', t('Магазин'), 'ws-shop'],
+            ['mine', t('Мои вещи'), 'ws-looks'],
+            ['skins', t('Скины'), 'ws-skin'],
+          ] as const).map(([key, name, icon]) => (
+            <button
+              key={key}
+              role="tab"
+              aria-selected={skinsTab === key}
+              className={'wt-b' + (skinsTab === key ? ' on' : '')}
+              data-sound="nav"
+              onClick={() => useUi.getState().setSkinsTab(key)}
+            >
+              <PxIcon name={icon} size={18} />
+              {name}
+              <span className="mk-px-ring" aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      ) : (
+        <b className="tb-title">{t(SCREEN_TITLE[screen] || '')}</b>
+      )}
       <div className="tb-right">
-        {}
         {screen === 'skins' ? (
           <span className="ph-bar">
-            <button
-              className="btn md secondary"
-              data-track="skin_take_off_all"
-              disabled={!skinsWorn}
-              onClick={() => window.dispatchEvent(new Event(SKINS_TAKE_OFF_EVENT))}
-            >
-              <Icon id="i-x" /> {t('Снять всё')}
-            </button>
-            <button
-              className="btn md primary"
-              data-sound="open"
-              data-track="skin_upload"
-              onClick={() => window.dispatchEvent(new Event(SKINS_UPLOAD_EVENT))}
-            >
-              <Icon id="i-upload" /> {t('Загрузить скин')}
-            </button>
+            {hasEpochAccount() ? (
+              <span className="ch-rubies" title={t('Рубины')}>
+                <img src="/currency/ruby.png" alt="" />
+                {rubies.toLocaleString()}
+              </span>
+            ) : null}
+            {skinsTab === 'mine' || skinsTab === 'skins' ? (
+              <>
+                <button
+                  className="btn md secondary"
+                  data-track="skin_take_off_all"
+                  disabled={!skinsWorn}
+                  onClick={() => window.dispatchEvent(new Event(SKINS_TAKE_OFF_EVENT))}
+                >
+                  <Icon id="i-x" /> {t('Снять всё')}
+                </button>
+                <button
+                  className="btn md primary"
+                  data-sound="open"
+                  data-track="skin_upload"
+                  onClick={() => window.dispatchEvent(new Event(SKINS_UPLOAD_EVENT))}
+                >
+                  <Icon id="i-upload" /> {t('Загрузить скин')}
+                </button>
+              </>
+            ) : null}
           </span>
         ) : null}
         <span className="tb-slot" id="tbSlot" />
