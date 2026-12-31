@@ -136,6 +136,24 @@ describe('buildReleaseManifest', () => {
     expect(built.manifestText.endsWith('\n')).toBe(true)
   })
 
+  test('добавляет Windows по exe и подписи', async () => {
+    const assets = [
+      { name: 'Epoch.Launcher_2.3.2_x64-setup.exe', digest: d('a'), browser_download_url: 'https://x/win.exe' },
+      { name: 'Epoch.Launcher_2.3.2_x64-setup.exe.sig', digest: d('b'), browser_download_url: 'https://x/win.exe.sig' },
+    ]
+    const built = await buildReleaseManifest({
+      release: { assets },
+      version: '2.3.2',
+      existing: { version: '2.3.2', notes: 'Epoch Launcher 2.3.2', pub_date: '2026-12-27T19:07:30Z', platforms: {} },
+      fetchText: async () => 'win-sig\n',
+    })
+    expect(built.manifest.platforms['windows-x86_64']).toEqual({
+      signature: 'win-sig',
+      url: 'https://x/win.exe',
+      sha256: 'a'.repeat(64),
+    })
+  })
+
   test('без digest скачивает архив и считает sha256', async () => {
     const assets = releaseAssets.map((a) =>
       a.name.includes('aarch64.app.tar.gz') && !a.name.endsWith('.sig') ? { ...a, digest: undefined } : a,

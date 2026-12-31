@@ -202,7 +202,7 @@
 .bx-audit { margin: 0 0 14px; padding: 10px 10px 10px 14px; background: var(--m-surface); }
 .bx-audit-row { display: flex; align-items: center; gap: 10px; }
 .bx-audit-row > svg.icon { width: 18px; height: 18px; color: var(--m-fg-subtle); flex: none; }
-.bx-audit-text { font-size: 13.5px; font-weight: 650; }
+.bx-audit-text { flex: 1 1 auto; min-width: 0; font-size: 13.5px; font-weight: 650; line-height: 1.35; }
 .bx-audit.ok .bx-audit-row > svg.icon { color: var(--m-accent); }
 .bx-audit.bad { background: var(--m-danger-soft); }
 .bx-audit.bad .bx-audit-row > svg.icon { color: var(--m-danger); }

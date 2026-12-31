@@ -140,6 +140,23 @@ export async function buildReleaseManifest({
   const downloads = {}
   const hashes = new Map()
 
+  const winSetup = assets.find((asset) => String(asset.name || '').endsWith(`_${version}_x64-setup.exe`))
+  const winSig = winSetup ? assets.find((asset) => asset.name === `${winSetup.name}.sig`) : null
+  if (winSetup && winSig) {
+    let sha256Value = assetDigest(winSetup)
+    if (!sha256Value) sha256Value = sha256(await fetchBytes(winSetup.browser_download_url))
+    hashes.set(winSetup.name, sha256Value)
+    const rawSig = await fetchText(winSig.browser_download_url)
+    const signature = rawSig.trim()
+    if (!signature) throw new Error(`пустая подпись ${winSig.name}`)
+    hashes.set(winSig.name, assetDigest(winSig) || sha256(rawSig))
+    platforms['windows-x86_64'] = {
+      signature,
+      url: winSetup.browser_download_url,
+      sha256: sha256Value,
+    }
+  }
+
   // macOS releases are paused from time to time: add darwin entries only when
   // both updater archives are present in the release.
   const hasMac = MAC_PLATFORMS.every(({ arch }) =>
