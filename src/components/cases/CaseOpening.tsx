@@ -139,6 +139,7 @@ export default function CaseOpening({
   const [stageFailed, setStageFailed] = useState(false)
   const [videoOk, setVideoOk] = useState(false)
   const [videoFailed, setVideoFailed] = useState(false)
+  const [videoAttempt, setVideoAttempt] = useState(0)
   const skipped = useRef(false)
   const alive = useRef(true)
   const lastAct = useRef(performance.now())
@@ -337,7 +338,7 @@ export default function CaseOpening({
         video.pause()
       } catch {}
     }
-  }, [reel, initial, videoFailed, count])
+  }, [reel, initial, videoFailed, videoAttempt, count])
 
   useEffect(() => {
     if (initial) return
@@ -597,13 +598,21 @@ export default function CaseOpening({
           ) : null}
           <video
             ref={videoRef}
+            key={`reel-${videoAttempt}`}
             className="cst-film-video"
-            src={reelUrl(reel)}
+            src={reelUrl(reel) + (videoAttempt ? `?r=${videoAttempt}` : '')}
             muted
             playsInline
             preload="auto"
             onLoadedData={() => setVideoOk(true)}
-            onError={() => setVideoFailed(true)}
+            onError={() => {
+              if (videoAttempt < 1) {
+                setVideoOk(false)
+                setVideoAttempt((n) => n + 1)
+                return
+              }
+              setVideoFailed(true)
+            }}
           />
           <span className="cst-film-shade" aria-hidden="true" />
         </div>

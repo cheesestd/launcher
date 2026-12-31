@@ -139,14 +139,26 @@ export class Sound {
         this.out.connect(c).connect(mix(a));
         this.wake();
     }
-    private async load(base: string) {
-    if (!this.ac) return;
+    private async fetchBuffer(url: string, wait: number) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), wait);
     try {
-      const res = await fetch(`${base}${this.p.sound.src}.m4a`);
-      if (!res.ok) return;
-      const data = await res.arrayBuffer();
-      this.buf = await this.ac.decodeAudioData(data);
-    } catch {}
+      const res = await fetch(url, { signal: ctl.signal });
+      if (!res.ok) throw new Error(`http ${res.status}`);
+      return await res.arrayBuffer();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  private async load(base: string) {
+    if (!this.ac) return;
+    const ogg = !!document.createElement('audio').canPlayType('audio/ogg; codecs="vorbis"');
+    for (const ext of ogg ? ['ogg', 'm4a'] : ['m4a', 'ogg'])
+      for (let i = 0; i < 2 && !this.closed; i++)
+        try {
+          this.buf = await this.ac.decodeAudioData(await this.fetchBuffer(`${base}${this.p.sound.src}.${ext}`, 20000));
+          return;
+        } catch {}
   }
   wake() {
         const a = this.ac, now = performance.now();

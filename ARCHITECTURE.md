@@ -67,7 +67,7 @@ Top-level files of the core:
 3. **Paths from external data.** File names and paths are validated before use: `build_file_path` rejects absolute paths and `..`, `safe_name` checks file names in files, `pack.rs` keeps the state in the pack folder, and `install.rs` uses fixed official URLs.
 4. **Downloads are verified.** Pack files are checked by SHA-256 from `manifest.json` before rename, Java client/libraries by Mojang hashes, Java archives by the vendor response, the launcher update by the minisign signature from `tauri.conf.json`.
 5. **Webview permissions are cut down.** [src-tauri/capabilities/default.json](src-tauri/capabilities/default.json) allows only core defaults, window controls, zoom, updater and process restart. No filesystem or shell permissions.
-6. **CSP.** In [tauri.conf.json](src-tauri/tauri.conf.json), `default-src` is `'self'`, `script-src` is `'self'` and `blob:`, `object-src` is `'none'`, `frame-ancestors` is `'none'`. External image/media hosts are limited to HTTPS data/blob.
+6. **CSP.** In [tauri.conf.json](src-tauri/tauri.conf.json), `default-src` is `'self'`, `script-src` is `'self'` and `blob:`, `object-src` is `'none'`, `frame-ancestors` is `'none'`. External image/media hosts are limited to HTTPS data/blob; `connect-src` additionally allows `https://cdn.cheesestd.xyz` for chest reel audio.
 7. **No console flash.** Internal console utilities (`reg`, `where`, Java version/installer) are spawned through `hidden_command` with `CREATE_NO_WINDOW` on Windows. User-configured launch hooks are the only place where an external command is started on purpose, after confirmation.
 
 ## How the game starts

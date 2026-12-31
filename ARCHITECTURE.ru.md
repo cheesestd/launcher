@@ -67,7 +67,7 @@ src-tauri/src/*.rs      files, install, pack, content_icons, auth, cosmetics, se
 3. **Пути из внешних данных.** Имена и пути проверяются до использования: `build_file_path` отклоняет абсолютные пути и `..`, `safe_name` проверяет имена файлов, `pack.rs` хранит состояние внутри папки пака, `install.rs` использует фиксированные официальные адреса.
 4. **Загрузки проверяются.** Файлы пака сверяются по SHA-256 из `manifest.json` до переименования, клиент и библиотеки Java — по хэшам Mojang, архивы Java — по ответу вендора, обновление лаунчера — по подписи minisign из `tauri.conf.json`.
 5. **Права вебвью урезаны.** [src-tauri/capabilities/default.json](src-tauri/capabilities/default.json) разрешает только базовые core-права, управление окном, зум, updater и перезапуск процесса. Ни файловой системы, ни shell.
-6. **CSP.** В [tauri.conf.json](src-tauri/tauri.conf.json) `default-src` — `'self'`, `script-src` — `'self'` и `blob:`, `object-src` — `'none'`, `frame-ancestors` — `'none'`. Внешние хосты изображений и медиа ограничены HTTPS, data и blob.
+6. **CSP.** В [tauri.conf.json](src-tauri/tauri.conf.json) `default-src` — `'self'`, `script-src` — `'self'` и `blob:`, `object-src` — `'none'`, `frame-ancestors` — `'none'`. Внешние хосты изображений и медиа ограничены HTTPS, data и blob; `connect-src` дополнительно разрешает `https://cdn.cheesestd.xyz` для звука роликов сундуков.
 7. **Без мелькания консоли.** Внутренние консольные утилиты (`reg`, `where`, Java-версия и установщик) запускаются через `hidden_command` с `CREATE_NO_WINDOW` в Windows. Пользовательские хуки запуска — единственное место, где внешняя команда запускается намеренно, после подтверждения.
 
 ## Как запускается игра
