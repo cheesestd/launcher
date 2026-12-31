@@ -11,7 +11,7 @@
     },
     {
       "name": "epoch-launcher-setup-linux-x86_64",
-      "sha256": "4bd3af3d6f24e496cae24e2b02692e9c20dd6d4ff5a1f7b6f2129a2c03ebbdb5",
+      "sha256": "e1d3b1b9d40b5b218313af3b787bd6bbe2cec769b6c26ed611c7bef488c4b344",
       "signed": "none",
       "signer": "Cheese Studio (Linux stub, checksum-verified)",
       "built": "GitHub Actions, 31.12.2026"
