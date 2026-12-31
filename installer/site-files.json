@@ -1,27 +1,27 @@
-{
-  "about": "Файлы, которые отдают кнопки «Скачать» Epoch Launcher. Проверка Verify downloads сверяет хранилище с этим списком при каждом прогоне: заменить файл незаметно нельзя. SHA-256 заполняется после сборки и подписи установщика; пока хеш пуст, файл пропускается с предупреждением.",
-  "base": "https://github.com/cheesestd/launcher/releases/latest/download/",
-  "files": [
-    {
-      "name": "EpochLauncherSetup.exe",
-      "sha256": "76c6d3f5df48abf68452246fa4d10b3bdf4c3c9637cf87da016b5b399f8b9307",
-      "signed": "none",
-      "signer": "Cheese Studio (SignPath pending)",
-      "built": "local build, 31.12.2026"
-    },
-    {
-      "name": "epoch-launcher-setup-linux-x86_64",
-      "sha256": "e1d3b1b9d40b5b218313af3b787bd6bbe2cec769b6c26ed611c7bef488c4b344",
-      "signed": "none",
-      "signer": "Cheese Studio (Linux stub, checksum-verified)",
-      "built": "GitHub Actions, 31.12.2026"
-    },
-    {
-      "name": "epoch-launcher-setup-linux-aarch64",
-      "sha256": "7f2e767b47254ffd265ee863d9de8a6d1dcee82e411eea76844ba70c00afaf1a",
-      "signed": "none",
-      "signer": "Cheese Studio (Linux stub, checksum-verified)",
-      "built": "GitHub Actions, 31.12.2026"
-    }
-  ]
+﻿{
+    "about":  "Файлы, которые отдают кнопки «Скачать» Epoch Launcher. Проверка Verify downloads сверяет хранилище с этим списком при каждом прогоне: заменить файл незаметно нельзя. SHA-256 заполняется после сборки и подписи установщика; пока хеш пуст, файл пропускается с предупреждением.",
+    "base":  "https://github.com/cheesestd/launcher/releases/latest/download/",
+    "files":  [
+                  {
+                      "name":  "EpochLauncherSetup.exe",
+                      "sha256":  "76c6d3f5df48abf68452246fa4d10b3bdf4c3c9637cf87da016b5b399f8b9307",
+                      "signed":  "none",
+                      "signer":  "Cheese Studio (SignPath pending)",
+                      "built":  "local build, 31.12.2026"
+                  },
+                  {
+                      "name":  "epoch-launcher-setup-linux-x86_64",
+                      "sha256":  "e7598d4fa89c1f3588829288fca6581a2d09bec26675b20f0246eed8f32d1f42",
+                      "signed":  "none",
+                      "signer":  "Cheese Studio (Linux stub, checksum-verified)",
+                      "built":  "GitHub Actions, 31.12.2026"
+                  },
+                  {
+                      "name":  "epoch-launcher-setup-linux-aarch64",
+                      "sha256":  "8d82b91937d9601905e4051f83db111bc83adff5edb98b0bce87d8c1ac2e4efe",
+                      "signed":  "none",
+                      "signer":  "Cheese Studio (Linux stub, checksum-verified)",
+                      "built":  "GitHub Actions, 31.12.2026"
+                  }
+              ]
 }
