@@ -44,6 +44,17 @@ const PROTECTED_FILES: [&str; 7] = [
 const WORKERS: usize = 6;
 const CANCEL_TEXT: &str = "Загрузка сборки отменена";
 
+fn is_protected_file(path: &str) -> bool {
+    !path.contains('/') && !path.contains('\\') && PROTECTED_FILES.contains(&path)
+}
+
+fn file_satisfied(path: &str, dest: &Path, state: &State, sha: &str) -> bool {
+    if !dest.is_file() {
+        return false;
+    }
+    is_protected_file(path) || state.files.get(path).map(String::as_str) == Some(sha)
+}
+
 fn control() -> &'static (AtomicBool, AtomicBool) {
     static CONTROL: OnceLock<(AtomicBool, AtomicBool)> = OnceLock::new();
     CONTROL.get_or_init(|| (AtomicBool::new(false), AtomicBool::new(false)))
@@ -255,8 +266,9 @@ async fn plan(client: &reqwest::Client, dir: &Path) -> Result<Plan, String> {
         // Файл считается установленным, если он записан в состоянии с тем же хэшем
         // и ещё существует на диске. Размер не сверяем: часть конфигов (iris,
         // indigo, packetfixer) игра переписывает при запуске, и это не должно
-        // выглядеть как доступное обновление сборки.
-        let same = state.files.get(path).map(String::as_str) == Some(sha) && dest.is_file();
+        // выглядеть как доступное обновление сборки. Пользовательские файлы
+        // верхнего уровня (options.txt и т. п.) не перезаписываем, если они уже есть.
+        let same = file_satisfied(path, &dest, &state, sha);
         if !same {
             queue.push((path.to_string(), size, sha.to_string()));
         }
@@ -323,6 +335,9 @@ pub async fn verify(app: Option<&AppHandle>, root: &Path) -> Result<Vec<String>,
         let dest = local_path(&dir, path)?;
         if !dest.is_file() {
             broken.push(path.clone());
+            continue;
+        }
+        if is_protected_file(path) {
             continue;
         }
         match hash_file(&dest) {
@@ -709,6 +724,29 @@ mod tests {
             .map(|path| path.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/"))
             .collect();
         assert_eq!(names, vec!["stray.txt".to_string()]);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn protected_files_keep_local_copy_on_pack_update() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let root = std::env::temp_dir().join(format!("epoch-pack-protected-{}-{stamp}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let options = root.join("options.txt");
+        fs::write(&options, b"user settings").unwrap();
+        let state = State {
+            version: "1.3.0".into(),
+            files: HashMap::from([("options.txt".to_string(), "old-sha".to_string())]),
+        };
+        assert!(file_satisfied("options.txt", &options, &state, "new-sha"));
+        assert!(!file_satisfied("options.txt", &root.join("missing.txt"), &state, "new-sha"));
+        assert!(!file_satisfied("config/mod.toml", &root.join("mod.toml"), &state, "new-sha"));
+        let cfg = root.join("mod.toml");
+        fs::write(&cfg, b"old").unwrap();
+        assert!(!file_satisfied("config/mod.toml", &cfg, &state, "new-sha"));
         let _ = fs::remove_dir_all(&root);
     }
 

@@ -22,7 +22,7 @@ src-tauri/src/*.rs      files, install, pack, content_icons, auth, cosmetics, se
 - [src-tauri/src/lib.rs](src-tauri/src/lib.rs) — сборка приложения Tauri: плагины updater и process, трей, команды в `generate_handler!`, запуск игры, настройки сборки, команды пака, список контента, логи, скриншоты и `epoch_api`.
 - [src-tauri/src/files.rs](src-tauri/src/files.rs) — папки игры, размер и кэш, поиск и скачивание Java (Temurin, Zulu, Semeru; zip и tar.gz для macOS, системные JDK через `java_home`), логи, дедупликация, бэкапы, перенос папки игры.
 - [src-tauri/src/install.rs](src-tauri/src/install.rs) — установка клиента Minecraft 1.21.1, библиотек, ассетов, Java 21 и NeoForge 21.1.268; выбор нативных библиотек под ОС и архитектуру (включая `natives-macos` и `natives-macos-arm64`).
-- [src-tauri/src/pack.rs](src-tauri/src/pack.rs) — синхронизация сборки `evolution` с `cdn.cheesestd.xyz/packs` (и удаление папки прошлой сборки `brasshorizon`), проверка SHA-256, докачка, пауза/отмена, проверка и переустановка.
+- [src-tauri/src/pack.rs](src-tauri/src/pack.rs) — синхронизация сборки `evolution` с `cdn.cheesestd.xyz/packs` (и удаление папки прошлой сборки `brasshorizon`), проверка SHA-256, докачка, пауза/отмена, проверка и переустановка; защищённые пользовательские файлы верхнего уровня вроде `options.txt` сохраняются, если уже существуют.
 - [src-tauri/src/content_icons.rs](src-tauri/src/content_icons.rs) — иконки из локальных jar/zip, Modrinth по sha1/sha512, CurseForge по fingerprint, кэш на диске.
 - [src-tauri/src/auth.rs](src-tauri/src/auth.rs) — вход Epoch, device flow Microsoft (на macOS и Linux), цепочка Xbox Live/XSTS/Minecraft.
 - [src-tauri/src/cosmetics.rs](src-tauri/src/cosmetics.rs) — обёртки токенов и ассетов косметики.
